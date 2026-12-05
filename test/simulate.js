@@ -12,7 +12,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     { id: 'a', name: 'An', color: 'r' },
     { id: 'b', name: 'Bình', color: 'g' },
     { id: 'c', name: 'Chi', color: 'b' },
-  ]);
+  ], { diceCount: gi % 2 ? 1 : 2 });
   let steps = 0;
   while (!g.winner && steps < 20000) {
     steps++;
@@ -57,6 +57,8 @@ for (let gi = 0; gi < GAMES; gi++) {
     for (const s of Object.values(g.props)) assert(s.houses >= 0 && s.houses <= 5);
     assert(!g.players[g.cur].bankrupt || g.winner, 'lượt thuộc người phá sản');
     JSON.stringify(g.toJSON());
+    assert.strictEqual(g.dice.length, g.diceCount, 'sai số xúc xắc');
+    assert(g.dice.every(d => d >= 1 && d <= 6));
   }
   if (g.winner) finished++;
   // Thử kết thúc sớm

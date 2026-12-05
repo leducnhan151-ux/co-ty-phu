@@ -13,6 +13,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
 button.gold { background: var(--gold); border-color: #c79300; font-weight: 600; }
 button.link { background: none; border: none; color: #6b7770; text-decoration: underline; }
+select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #b9b39a; width: 100%; background: #fff; }
 input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #b9b39a; width: 100%; }
 label { display: block; text-align: left; font-size: 14px; font-weight: 600; margin: 10px 0 6px; }
 .card { background: var(--paper); border-radius: 14px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }

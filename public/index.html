@@ -28,6 +28,12 @@
       <div class="code" id="roomCode"></div>
       <button id="copyBtn">📋 Sao chép link mời</button>
       <ul id="memberList"></ul>
+      <label>Số xúc xắc
+        <select id="diceSelect">
+          <option value="2">🎲🎲 2 xúc xắc (tung đôi được đi tiếp)</option>
+          <option value="1">🎲 1 xúc xắc (tung ra 6 được đi tiếp)</option>
+        </select>
+      </label>
       <button id="startBtn" class="primary">Bắt đầu ván</button>
       <p id="waitText" class="muted"></p>
       <button id="leaveBtn" class="link">Rời phòng</button>
@@ -62,11 +68,13 @@
         <summary>📖 Luật chơi</summary>
         <ul>
           <li>Mỗi người bắt đầu với <b>1.500tr</b>. Đi qua Xuất phát nhận <b>200tr</b>.</li>
-          <li>Tung 2 xúc xắc. Tung được đôi thì đi tiếp, 3 lần đôi liên tiếp thì vào tù.</li>
+          <li>Chủ phòng chọn chơi 2 xúc xắc hoặc 1 xúc xắc.</li>
+          <li>2 xúc xắc: tung được đôi thì đi tiếp, 3 lần đôi liên tiếp thì vào tù.</li>
+          <li>1 xúc xắc: tung ra 6 thì đi tiếp, 3 lần ra 6 liên tiếp thì vào tù.</li>
           <li>Dừng ở đất trống: được mua hoặc bỏ qua. Dừng ở đất người khác: trả tiền thuê.</li>
           <li>Sở hữu cả nhóm màu: tiền thuê x2 và được xây nhà (xây đều, tối đa 4 nhà rồi lên khách sạn).</li>
           <li>Sân bay: 25/50/100/200tr theo số sân bay sở hữu. Nhà máy: 4 lần (hoặc 10 lần nếu có cả 2) tổng xúc xắc.</li>
-          <li>Ở tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi. Sau 3 lượt phải nộp 50tr.</li>
+          <li>Ở tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (1 xúc xắc: ra 6, được tung thêm). Sau 3 lượt phải nộp 50tr.</li>
           <li>Thế chấp đất nhận nửa giá, chuộc lại mất nửa giá + 10%. Bán nhà nhận nửa giá xây.</li>
           <li>Hết tiền: bán nhà/thế chấp để trả nợ, nếu không được thì phá sản. Người cuối cùng còn lại thắng.</li>
           <li>Bấm vào một ô trên bàn cờ để xem chi tiết, xây nhà, bán nhà hoặc thế chấp.</li>

@@ -36,6 +36,7 @@ function publicRoom(room) {
   return {
     code: room.code,
     hostId: room.hostId,
+    settings: room.settings,
     members: room.members.map(m => ({ id: m.id, name: m.name, color: m.color, connected: m.connected })),
     game: room.game ? room.game.toJSON() : null,
     chat: room.chat.slice(-40),
@@ -66,7 +67,7 @@ io.on('connection', socket => {
 
   socket.on('create', ({ name } = {}, cb = () => {}) => {
     if (room) return cb({ error: 'Bạn đã ở trong một phòng' });
-    const r = { code: makeCode(), hostId: null, members: [], game: null, chat: [] };
+    const r = { code: makeCode(), hostId: null, members: [], game: null, chat: [], settings: { diceCount: 2 } };
     const m = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: cleanName(name), color: COLORS[0] };
     r.members.push(m);
     r.hostId = m.id;
@@ -106,7 +107,16 @@ io.on('connection', socket => {
     if (room.hostId !== member.id) return cb({ error: 'Chỉ chủ phòng mới bắt đầu được' });
     if (room.game) return cb({ error: 'Ván đã bắt đầu' });
     if (room.members.length < 2) return cb({ error: 'Cần ít nhất 2 người' });
-    room.game = new Game(room.members);
+    room.game = new Game(room.members, room.settings);
+    cb({ ok: true });
+    broadcast(room);
+  });
+
+  socket.on('settings', ({ diceCount } = {}, cb = () => {}) => {
+    if (!room) return cb({ error: 'Chưa vào phòng' });
+    if (room.hostId !== member.id) return cb({ error: 'Chỉ chủ phòng mới đổi được cài đặt' });
+    if (room.game) return cb({ error: 'Ván đã bắt đầu' });
+    room.settings.diceCount = Number(diceCount) === 1 ? 1 : 2;
     cb({ ok: true });
     broadcast(room);
   });

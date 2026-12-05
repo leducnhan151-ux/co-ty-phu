@@ -17,7 +17,8 @@ function shuffle(a) {
 }
 
 class Game {
-  constructor(members) {
+  constructor(members, opts = {}) {
+    this.diceCount = opts.diceCount === 1 ? 1 : 2;
     this.players = shuffle(members.map(m => ({
       id: m.id, name: m.name, color: m.color,
       money: START_MONEY, pos: 0, inJail: false, jailTurns: 0,
@@ -78,18 +79,24 @@ class Game {
   roll(p) {
     if (this.turn.phase !== 'roll') return 'Không thể tung xúc xắc lúc này';
     if (p.money < 0) return 'Bạn đang nợ: hãy bán nhà/thế chấp đất hoặc tuyên bố phá sản';
-    const d1 = 1 + Math.floor(Math.random() * 6);
-    const d2 = 1 + Math.floor(Math.random() * 6);
-    this.dice = [d1, d2];
+    const one = this.diceCount === 1;
+    this.dice = Array.from({ length: this.diceCount }, () => 1 + Math.floor(Math.random() * 6));
     this.seq++;
-    const dbl = d1 === d2, total = d1 + d2;
-    this.addLog(`🎲 ${p.name} tung ${d1} + ${d2} = ${total}${dbl ? ' (đôi!)' : ''}`);
+    const [d1, d2] = this.dice;
+    // "Đôi" = 2 xúc xắc giống nhau; với 1 xúc xắc thì tung ra 6
+    const dbl = one ? d1 === 6 : d1 === d2;
+    const total = one ? d1 : d1 + d2;
+    const bonus = one ? 'ra 6' : 'đôi';
+    this.addLog(one
+      ? `🎲 ${p.name} tung được ${total}${dbl ? ' (ra 6!)' : ''}`
+      : `🎲 ${p.name} tung ${d1} + ${d2} = ${total}${dbl ? ' (đôi!)' : ''}`);
     this.turn.extraRoll = false;
 
     if (p.inJail) {
       if (dbl) {
         p.inJail = false; p.jailTurns = 0;
-        this.addLog(`${p.name} tung được đôi, ra tù!`);
+        this.addLog(`${p.name} tung được ${bonus}, ra tù!`);
+        if (one) { this.turn.doubles++; this.turn.extraRoll = true; }
         this.moveBy(p, total, total);
       } else {
         p.jailTurns++;
@@ -109,7 +116,7 @@ class Game {
     if (dbl) {
       this.turn.doubles++;
       if (this.turn.doubles >= 3) {
-        this.addLog(`${p.name} tung đôi 3 lần liên tiếp, bị bắt vào tù!`);
+        this.addLog(`${p.name} tung ${bonus} 3 lần liên tiếp, bị bắt vào tù!`);
         this.sendToJail(p);
         this.afterAction();
         return null;
@@ -461,6 +468,7 @@ class Game {
       })),
       props: this.props,
       cur: this.cur,
+      diceCount: this.diceCount,
       turn: this.turn,
       dice: this.dice,
       seq: this.seq,

@@ -35,12 +35,14 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 ## Luật đã cài
 
 - Tiền khởi đầu 1.500tr. Đi qua Xuất phát nhận 200tr.
-- Tung đôi được đi tiếp. Tung đôi 3 lần liên tiếp thì vào tù.
+- Chủ phòng chọn chơi **2 xúc xắc** hoặc **1 xúc xắc** ở phòng chờ.
+- 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.
+- 1 xúc xắc: tung ra 6 được đi tiếp, ra 6 ba lần liên tiếp thì vào tù. Ở tù tung ra 6 thì được ra tù và tung thêm.
 - Mua đất hoặc bỏ qua (không có đấu giá). Dừng ở đất người khác thì trả tiền thuê. Đất đang thế chấp không thu tiền.
 - Sở hữu cả nhóm màu: tiền thuê x2 khi chưa xây và được xây nhà. Phải xây và bán đều trong nhóm, tối đa 4 nhà rồi lên khách sạn.
 - Sân bay: 25/50/100/200tr. Nhà máy điện/nước: 4× hoặc 10× tổng xúc xắc.
 - Thuế thu nhập 200tr, thuế xa xỉ 100tr. Có 13 thẻ Cơ hội và 13 thẻ Khí vận.
-- Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi. Ở tù 3 lượt thì bắt buộc nộp 50tr.
+- Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.
 - Thế chấp nhận nửa giá đất. Chuộc lại mất nửa giá đất + 10%. Bán nhà nhận nửa giá xây.
 - Nợ tiền: phải bán nhà hoặc thế chấp để trả. Không trả được thì phá sản, tài sản chuyển cho chủ nợ (hoặc về ngân hàng).
 - Người cuối cùng còn trụ lại thắng. Chủ phòng có thể kết thúc sớm, khi đó người có tổng tài sản cao nhất thắng.

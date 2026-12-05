@@ -96,6 +96,9 @@ function renderLobby() {
     <b>${esc(m.name)}</b>${m.id === S.hostId ? ' 👑' : ''}${m.id === me.id ? ' (bạn)' : ''}
     ${m.connected ? '' : '<span class="offline">mất kết nối</span>'}</li>`).join('');
   const isHost = S.hostId === me.id;
+  const sel = $('diceSelect');
+  sel.value = String(S.settings.diceCount);
+  sel.disabled = !isHost;
   $('startBtn').classList.toggle('hidden', !isHost);
   $('startBtn').disabled = S.members.length < 2;
   $('waitText').textContent = isHost
@@ -187,7 +190,8 @@ function renderCenter() {
   // Xúc xắc
   const dice = document.querySelectorAll('.die');
   dice.forEach((d, i) => {
-    d.textContent = DICE[g.dice[i]];
+    d.classList.toggle('hidden', i >= g.diceCount);
+    d.textContent = DICE[g.dice[i]] || '';
     if (g.seq !== lastSeq && lastSeq !== -1) { d.classList.remove('roll'); void d.offsetWidth; d.classList.add('roll'); }
   });
   lastSeq = g.seq;
@@ -230,9 +234,10 @@ function renderCenter() {
       if (cur.inJail) {
         btn(`Nộp phạt 50tr`, () => act('payJail'), '', cur.money < 50);
         if (cur.jailCards) btn('Dùng thẻ ra tù', () => act('useJailCard'));
-        btn('🎲 Tung (cầu đôi)', () => act('roll'), 'primary', cur.money < 0);
+        btn(g.diceCount === 1 ? '🎲 Tung (cầu ra 6)' : '🎲 Tung (cầu đôi)', () => act('roll'), 'primary', cur.money < 0);
       } else {
-        btn(g.turn.doubles ? '🎲 Tung tiếp (được đôi)' : '🎲 Tung xúc xắc', () => act('roll'), 'primary', cur.money < 0);
+        const again = g.diceCount === 1 ? '🎲 Tung tiếp (được 6)' : '🎲 Tung tiếp (được đôi)';
+        btn(g.turn.doubles ? again : '🎲 Tung xúc xắc', () => act('roll'), 'primary', cur.money < 0);
       }
     } else if (ph === 'buy') {
       const t = BOARD.tiles[g.turn.pendingBuy];
@@ -364,6 +369,9 @@ $('joinBtn').addEventListener('click', () => {
   const code = $('codeInput').value.trim().toUpperCase();
   if (!code) return toast('Hãy nhập mã phòng');
   socket.emit('join', { code, name }, res => { if (res.error) return toast(res.error); saveSession(res); });
+});
+$('diceSelect').addEventListener('change', e => {
+  socket.emit('settings', { diceCount: Number(e.target.value) }, res => { if (res.error) toast(res.error); });
 });
 $('startBtn').addEventListener('click', () => socket.emit('start', null, res => { if (res.error) toast(res.error); }));
 $('copyBtn').addEventListener('click', () => {
