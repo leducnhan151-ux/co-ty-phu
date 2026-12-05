@@ -134,4 +134,25 @@ function setup(opts = {}) {
   g.props[39].owner = B.id; A.pos = 39; g.land(A, 5);
   assert.strictEqual(A.stats.rentPaid, 50); assert.strictEqual(B.stats.rentGot, 50); assert.strictEqual(g.tileRent[39], 50);
   console.log('✔ Thống kê tiền thuê'); }
+// 11. Tự kết thúc lượt sau 3 giây, "Chờ đã" để dừng, tắt được
+{ const { g, A, B, tick } = setup();
+  A.pos = 4; g.land(A, 5); g.afterAction();          // ô thuế: đi xong
+  assert.strictEqual(g.turn.phase, 'done');
+  assert(tick(400)); assert(g.autoEndAt, 'bắt đầu đếm');
+  assert(!tick(2000)); assert.strictEqual(g.current().id, A.id);
+  assert(tick(1100)); assert.strictEqual(g.current().id, B.id, 'hết 3 giây tự chuyển lượt');
+  B.pos = 4; g.land(B, 5); g.afterAction(); tick(400);
+  assert(g.handle(A.id, { type: 'holdTurn' }), 'không phải lượt A');
+  assert.strictEqual(g.handle(B.id, { type: 'holdTurn' }), null);
+  tick(5000); tick(5000);
+  assert.strictEqual(g.current().id, B.id, 'Chờ đã thì không tự chuyển');
+  assert.strictEqual(g.handle(B.id, { type: 'endTurn' }), null);
+  // Đang nợ thì không tự chuyển
+  const C = g.current(); C.pos = 4; g.land(C, 5); g.afterAction(); C.money = -10;
+  tick(400); tick(4000); assert.strictEqual(g.current().id, C.id, 'đang nợ không tự chuyển');
+  const off = setup({ autoEnd: false });
+  off.A.pos = 4; off.g.land(off.A, 5); off.g.afterAction();
+  off.tick(400); off.tick(4000); assert.strictEqual(off.g.current().id, off.A.id, 'tắt thì không tự chuyển');
+  console.log('✔ Tự kết thúc lượt sau 3 giây, Chờ đã, đang nợ, tắt được'); }
+
 console.log('Tất cả luật OK');

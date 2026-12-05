@@ -16,7 +16,7 @@ let modal = null;          // { kind: 'tile'|'bank'|'trade'|'stats', ... }
 let board3d = null;
 let board3dLoading = false;
 let lastCardSeq = -1, logKey = '', chatKey = '';
-let turnDeadline = null, turnTotal = 1, auctionDeadline = null, stateAt = 0;
+let turnDeadline = null, turnTotal = 1, auctionDeadline = null, autoEndDeadline = null, stateAt = 0;
 let shownWinner = null;
 
 // ---------------- Helpers ----------------
@@ -39,7 +39,7 @@ function clearSession() {
   localStorage.removeItem('ctp_session');
   history.replaceState(null, '', location.pathname);
   if (board3d) { board3d.renderer.setAnimationLoop(null); board3d.renderer.domElement.remove(); board3d = null; }
-  lastCardSeq = -1; logKey = ''; chatKey = '';
+  lastCardSeq = -1; logKey = ''; chatKey = ''; actionsKey = '';
 }
 function act(type, extra = {}) {
   socket.emit('action', { type, ...extra }, res => { if (res && res.error) toast(res.error); });
@@ -207,6 +207,7 @@ function renderHud() {
   turnDeadline = g.turnMsLeft != null && !g.winner ? stateAt + g.turnMsLeft : null;
   turnTotal = (g.settings.turnSeconds || 60) * 1000;
   auctionDeadline = g.auction ? stateAt + g.auction.msLeft : null;
+  autoEndDeadline = g.autoEndMsLeft != null ? stateAt + g.autoEndMsLeft : null;
   tickClocks();
 
   $('diceText').textContent = g.seq
@@ -235,8 +236,8 @@ function renderHud() {
   renderPickBox(g, cur, mine);
   $('tradeBtn').disabled = !(mine && ['roll', 'done'].includes(g.turn.phase) && !g.trade);
 
-  const A = $('actions');
-  A.innerHTML = '';
+  // Dựng nút vào một khung tạm; chỉ thay vào trang nếu khác lần trước, để cú bấm không bị mất khi trạng thái cập nhật
+  const A = document.createElement('div');
   const btn = (label, onClick, cls = '', disabled = false) => {
     const b = document.createElement('button');
     b.textContent = label; b.className = cls; b.disabled = disabled;
@@ -250,7 +251,7 @@ function renderHud() {
     $('turnText').innerHTML = `🏆 ${pName(w)} chiến thắng!`;
     btn('📊 Xem thống kê', () => openModal({ kind: 'stats' }), 'gold');
     btn('Về trang chủ', () => { socket.emit('leave'); clearSession(); render(); }, 'primary');
-    return;
+    return commitActions(A);
   }
 
   $('turnText').innerHTML = mine
@@ -281,7 +282,8 @@ function renderHud() {
       btn(`🔁 Mua lại ${t.name} từ ${owner.name} (${money(g.buyoutPrice)})`, () => act('buyout'), 'gold', cur.money < g.buyoutPrice);
       btn('Không mua lại', () => act('skip'));
     } else if (ph === 'done') {
-      btn('Kết thúc lượt ➜', () => act('endTurn'), 'primary', cur.money < 0);
+      btn('Kết thúc lượt ➜', () => act('endTurn'), 'primary', cur.money < 0).id = 'endBtn';
+      if (autoEndDeadline) btn('✋ Chờ đã', () => act('holdTurn'));
     }
   } else {
     const m = memberById(cur.id);
@@ -295,6 +297,16 @@ function renderHud() {
       if (confirm('Kết thúc ván ngay? Người có tổng tài sản cao nhất sẽ thắng.')) act('endGame');
     }, 'link');
   }
+  commitActions(A);
+}
+
+let actionsKey = '';
+function commitActions(A) {
+  const key = A.innerHTML;
+  if (key === actionsKey) return;
+  actionsKey = key;
+  $('actions').replaceChildren(...A.childNodes);
+  tickClocks();
 }
 
 // Đồng hồ lượt, đồng hồ đấu giá, thời gian ván: cập nhật 4 lần mỗi giây
@@ -315,6 +327,8 @@ function tickClocks() {
   let rt = `Vòng ${g.round}${st.limitRounds ? '/' + st.limitRounds : ''}`;
   if (st.limitMinutes) rt += ` · còn ${mmss(st.limitMinutes * 60000 - (g.elapsedMs + (now - stateAt)))}`;
   $('roundText').textContent = g.winner ? '' : rt;
+  const endBtn = $('endBtn');
+  if (endBtn) endBtn.textContent = autoEndDeadline ? `Kết thúc lượt ➜ (${Math.max(0, Math.ceil((autoEndDeadline - now) / 1000))}s)` : 'Kết thúc lượt ➜';
   const clock = document.querySelector('#auctionBox .clock');
   if (clock && auctionDeadline) clock.textContent = `⏳ ${Math.max(0, Math.ceil((auctionDeadline - now) / 1000))} giây`;
 }
@@ -429,7 +443,13 @@ function renderChat() {
 }
 
 // ---------------- Hộp thoại ----------------
+// Đang đếm ngược tự kết thúc lượt mà mở hộp thoại để làm việc thì tạm dừng đếm
+function holdIfCounting() { if (autoEndDeadline && isMyTurn()) act('holdTurn'); }
+
 function openModal(m) {
+  const fresh = !modal || modal.kind !== m.kind || modal.i !== m.i;
+  if (fresh && (m.kind === 'bank' || m.kind === 'trade' ||
+    (m.kind === 'tile' && S.game.props[m.i] && S.game.props[m.i].owner === me.id))) holdIfCounting();
   modal = m;
   $('modalBody').classList.toggle('wideModal', m.kind === 'trade' || m.kind === 'stats');
   if (m.kind === 'tile') tileModal(m.i);

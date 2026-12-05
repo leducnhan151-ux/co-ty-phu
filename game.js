@@ -22,7 +22,9 @@ const DEFAULT_SETTINGS = {
   limitRounds: 0,      // 0 = không giới hạn
   limitMinutes: 0,
   turnSeconds: 60,     // 0 = không giới hạn thời gian mỗi lượt
+  autoEnd: true,       // đi xong tự kết thúc lượt sau 3 giây
 };
+const AUTO_END_MS = 3000;
 
 function normalizeSettings(input = {}, base = DEFAULT_SETTINGS) {
   const s = { ...base };
@@ -31,7 +33,7 @@ function normalizeSettings(input = {}, base = DEFAULT_SETTINGS) {
   pick('limitRounds', [0, 10, 15, 20, 30]);
   pick('limitMinutes', [0, 30, 45, 60, 90]);
   pick('turnSeconds', [0, 30, 60, 90, 120]);
-  for (const k of ['quickWin', 'events', 'buyout', 'auction']) if (k in input) s[k] = !!input[k];
+  for (const k of ['quickWin', 'events', 'buyout', 'auction', 'autoEnd']) if (k in input) s[k] = !!input[k];
   if (s.limitRounds && s.limitMinutes) {
     // chỉ dùng một kiểu giới hạn: kiểu vừa được chọn
     if ('limitRounds' in input && Number(input.limitRounds)) s.limitMinutes = 0; else s.limitRounds = 0;
@@ -86,6 +88,7 @@ class Game {
     this.event = null;      // sự kiện của vòng hiện tại
     this.auction = null;    // { tile, seller, floor, bid, bidder, endsAt }
     this.trade = null;      // đề nghị trao đổi đang chờ
+    this.autoEndAt = null;  // thời điểm tự kết thúc lượt
     this.tradeSeq = 0;
     this.turn = this.newTurn();
     this.addLog(`Ván bắt đầu! Thứ tự: ${this.players.map(p => p.name).join(' → ')}.`);
@@ -93,7 +96,7 @@ class Game {
     this.resetTimer();
   }
 
-  newTurn() { return { phase: 'roll', doubles: 0, extraRoll: false, pending: null, buildTile: null }; }
+  newTurn() { return { phase: 'roll', doubles: 0, extraRoll: false, pending: null, buildTile: null, hold: false }; }
   addLog(msg) { this.log.push(msg); if (this.log.length > 100) this.log.shift(); }
   player(id) { return this.players.find(p => p.id === id); }
   current() { return this.players[this.cur]; }
@@ -112,7 +115,7 @@ class Game {
     if (p.bankrupt) return 'Bạn đã phá sản';
     const isCur = this.current().id === pid;
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
-      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart'];
+      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
     if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt'].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.auction && ['sell', 'mortgage'].includes(a.type) && Number(a.tile) === this.auction.tile) return 'Ô này đang được đấu giá';
@@ -137,6 +140,11 @@ class Game {
       case 'festival': err = this.holdFestival(p, idx); break;
       case 'travel': err = this.travel(p, idx); break;
       case 'bid': err = this.bid(p, Number(a.amount)); break;
+      case 'holdTurn':
+        if (this.turn.hold) return null;
+        this.turn.hold = true; this.autoEndAt = null; err = null;
+        this.addLog(`✋ ${p.name} tạm dừng tự kết thúc lượt.`);
+        break;
       case 'auctionStart': err = this.startAuction(p, idx, Number(a.floor)); break;
       case 'tradePropose': err = this.proposeTrade(p, a); break;
       case 'tradeAccept': err = this.acceptTrade(p); break;
@@ -145,6 +153,7 @@ class Game {
       default: err = 'Hành động không hợp lệ';
     }
     if (!err) {
+      this.autoEndAt = null; // có thao tác mới: đếm lại 3 giây
       if (isCur && !this.auction) this.resetTimer();
       this.trackMoney();
     }
@@ -164,12 +173,27 @@ class Game {
       this.trackMoney();
       return true;
     }
+    // Tự kết thúc lượt sau khi đi xong
+    if (this.canAutoEnd()) {
+      if (!this.autoEndAt) { this.autoEndAt = now + AUTO_END_MS; return true; }
+      if (now >= this.autoEndAt) {
+        this.autoEndAt = null;
+        this.endTurn(this.current());
+        this.trackMoney();
+        return true;
+      }
+    } else if (this.autoEndAt) { this.autoEndAt = null; return true; }
     if (!this.auction && this.turnDeadline && now >= this.turnDeadline) {
       this.autoAct();
       this.trackMoney();
       return true;
     }
     return false;
+  }
+
+  canAutoEnd() {
+    return this.settings.autoEnd && this.turn.phase === 'done' && !this.turn.hold && !this.auction && !this.trade &&
+      this.current().money >= 0;
   }
 
   // Hết giờ: tự làm thay người chơi
@@ -909,6 +933,7 @@ class Game {
       elapsedMs: now - this.startedAt,
       diceCount: this.diceCount,
       turn: this.turn,
+      autoEndMsLeft: this.autoEndAt ? Math.max(0, this.autoEndAt - now) : null,
       turnMsLeft: this.turnDeadline && !this.auction ? Math.max(0, this.turnDeadline - now) : null,
       auction: this.auction && { tile: this.auction.tile, seller: this.auction.seller, floor: this.auction.floor, bid: this.auction.bid, bidder: this.auction.bidder, msLeft: Math.max(0, this.auction.endsAt - now) },
       trade: this.trade,

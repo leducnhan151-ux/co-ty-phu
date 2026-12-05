@@ -52,6 +52,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | 🧧 Sự kiện mỗi vòng | Bật |
 | 🔁 Mua lại đất (giá gấp đôi) | Bật |
 | 🔨 Cho phép chủ đất đem đất ra đấu giá | Bật |
+| ⏭️ Đi xong tự kết thúc lượt sau 3 giây | Bật |
 | Giới hạn ván: 10/15/20/30 vòng hoặc 30/45/60/90 phút | Không giới hạn |
 | Thời gian mỗi lượt: 30/60/90/120 giây | 60 giây |
 
@@ -70,6 +71,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌀 Bão miền Trung (thuê nhóm Bắc Trung Bộ và Miền Trung giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), ✈️ Mùa du lịch (thuê sân bay x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr), 🤝 Lá lành đùm lá rách (người giàu nhất tặng 100tr cho người nghèo nhất).
 - **Thắng nhanh:** độc quyền 3 nhóm màu, hoặc sở hữu tất cả thành phố trên 1 cạnh bàn cờ.
 - **Giới hạn ván:** hết số vòng hoặc hết giờ thì người có tổng tài sản cao nhất thắng.
+- **Tự kết thúc lượt:** đi xong (không còn phải mua/chọn gì, không nợ) thì game đếm 3 giây rồi tự chuyển lượt. Mỗi thao tác mới (xây nhà, vay...) đếm lại từ đầu. Bấm "✋ Chờ đã", hoặc mở Trao đổi/Ngân hàng/ô đất của mình, thì dừng đếm cho tới khi tự bấm Kết thúc lượt.
 - **Hết giờ lượt:** game tự làm thay (tung xúc xắc, bỏ qua, kết thúc lượt). Đang nợ mà hết giờ thì phá sản.
 - **Xây theo cấp:** khi vừa mua đất hoặc dừng ở đất của mình, chọn xây thẳng lên cấp mong muốn và trả một lần (mỗi cấp tốn bằng "giá xây" của ô). Không cần sở hữu cả nhóm màu. Mỗi lần dừng được xây một lần.
 - Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.
