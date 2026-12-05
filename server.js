@@ -5,7 +5,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const { Game } = require('./game');
-const { TILES, GROUPS } = require('./board');
+const { TILES, GROUPS, ZODIAC, LEVELS } = require('./board');
 
 const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 4;
@@ -13,7 +13,8 @@ const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835'];
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/board.json', (_req, res) => res.json({ tiles: TILES, groups: GROUPS }));
+app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
+app.get('/board.json', (_req, res) => res.json({ tiles: TILES, groups: GROUPS, zodiac: ZODIAC, levels: LEVELS }));
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -37,7 +38,7 @@ function publicRoom(room) {
     code: room.code,
     hostId: room.hostId,
     settings: room.settings,
-    members: room.members.map(m => ({ id: m.id, name: m.name, color: m.color, connected: m.connected })),
+    members: room.members.map(m => ({ id: m.id, name: m.name, color: m.color, zodiac: m.zodiac, connected: m.connected })),
     game: room.game ? room.game.toJSON() : null,
     chat: room.chat.slice(-40),
   };
@@ -68,7 +69,7 @@ io.on('connection', socket => {
   socket.on('create', ({ name } = {}, cb = () => {}) => {
     if (room) return cb({ error: 'Bạn đã ở trong một phòng' });
     const r = { code: makeCode(), hostId: null, members: [], game: null, chat: [], settings: { diceCount: 2 } };
-    const m = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: cleanName(name), color: COLORS[0] };
+    const m = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: cleanName(name), color: COLORS[0], zodiac: 0 };
     r.members.push(m);
     r.hostId = m.id;
     rooms.set(r.code, r);
@@ -95,6 +96,7 @@ io.on('connection', socket => {
     const m = {
       id: crypto.randomUUID(), token: crypto.randomUUID(),
       name: cleanName(name), color: COLORS.find(c => !used.includes(c)),
+      zodiac: ZODIAC.findIndex((_, i) => !r.members.some(x => x.zodiac === i)),
     };
     r.members.push(m);
     attach(r, m);
@@ -108,6 +110,17 @@ io.on('connection', socket => {
     if (room.game) return cb({ error: 'Ván đã bắt đầu' });
     if (room.members.length < 2) return cb({ error: 'Cần ít nhất 2 người' });
     room.game = new Game(room.members, room.settings);
+    cb({ ok: true });
+    broadcast(room);
+  });
+
+  socket.on('pickZodiac', ({ zodiac } = {}, cb = () => {}) => {
+    if (!room) return cb({ error: 'Chưa vào phòng' });
+    if (room.game) return cb({ error: 'Ván đã bắt đầu' });
+    const z = Number(zodiac);
+    if (!Number.isInteger(z) || z < 0 || z >= ZODIAC.length) return cb({ error: 'Con giáp không hợp lệ' });
+    if (room.members.some(m => m !== member && m.zodiac === z)) return cb({ error: 'Con giáp này đã có người chọn' });
+    member.zodiac = z;
     cb({ ok: true });
     broadcast(room);
   });

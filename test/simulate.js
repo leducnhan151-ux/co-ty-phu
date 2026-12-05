@@ -38,7 +38,8 @@ for (let gi = 0; gi < GAMES; gi++) {
     if (ph === 'roll') {
       if (p.inJail && Math.random() < 0.3) g.handle(p.id, { type: p.jailCards.length ? 'useJailCard' : 'payJail' });
       // thử xây nhà
-      for (const i of Object.keys(g.props)) if (Math.random() < 0.2) g.handle(p.id, { type: 'build', tile: i });
+      if (Math.random() < 0.05 && p.maxBorrowHint !== 0) g.handle(p.id, { type: 'borrow', amount: 1 + Math.floor(Math.random() * Math.max(1, g.maxBorrow(p))) });
+      if (p.loan && Math.random() < 0.2) g.handle(p.id, { type: 'repay', amount: Math.min(p.loan, Math.max(1, p.money)) });
       for (const i of Object.keys(g.props)) if (Math.random() < 0.05) g.handle(p.id, { type: 'unmortgage', tile: i });
       assert.strictEqual(g.handle(p.id, { type: 'roll' }), null);
     } else if (ph === 'buy') {
@@ -46,6 +47,12 @@ for (let gi = 0; gi < GAMES; gi++) {
       const r = (p.money >= t.price && Math.random() < 0.8) ? g.handle(p.id, { type: 'buy' }) : g.handle(p.id, { type: 'skip' });
       assert.strictEqual(r, null);
     } else if (ph === 'done') {
+      if (g.turn.buildTile != null && Math.random() < 0.6) {
+        const before = g.props[g.turn.buildTile].houses;
+        const lv = before + 1 + Math.floor(Math.random() * (5 - before));
+        const r = g.handle(p.id, { type: 'buildTo', tile: g.turn.buildTile, level: lv });
+        if (!r) assert.strictEqual(g.props[Object.keys(g.props).find(k => g.props[k].houses === lv && g.props[k].owner === p.id)].houses, lv);
+      }
       assert.strictEqual(g.handle(p.id, { type: 'endTurn' }), null);
       totalTurns++;
     }
@@ -55,6 +62,8 @@ for (let gi = 0; gi < GAMES; gi++) {
       if (pl.bankrupt) assert(Object.values(g.props).every(s => s.owner !== pl.id), 'người phá sản vẫn còn đất');
     }
     for (const s of Object.values(g.props)) assert(s.houses >= 0 && s.houses <= 5);
+    for (const pl of g.players) assert(pl.loan >= 0 && Number.isFinite(pl.money), 'nợ vay âm');
+    for (const pl of g.players) if (pl.bankrupt) assert.strictEqual(pl.loan, 0);
     assert(!g.players[g.cur].bankrupt || g.winner, 'lượt thuộc người phá sản');
     JSON.stringify(g.toJSON());
     assert.strictEqual(g.dice.length, g.diceCount, 'sai số xúc xắc');

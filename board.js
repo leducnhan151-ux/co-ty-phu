@@ -91,4 +91,23 @@ const CHEST = [
   { text: 'Nhận thừa kế 100tr.', kind: 'money', amount: 100 },
 ];
 
-module.exports = { TILES, GROUPS, CHANCE, CHEST };
+// 12 con giáp (quân cờ)
+const ZODIAC = [
+  { name: 'Tý', animal: 'Chuột', emoji: '🐭' },
+  { name: 'Sửu', animal: 'Trâu', emoji: '🐃' },
+  { name: 'Dần', animal: 'Hổ', emoji: '🐯' },
+  { name: 'Mão', animal: 'Mèo', emoji: '🐱' },
+  { name: 'Thìn', animal: 'Rồng', emoji: '🐲' },
+  { name: 'Tỵ', animal: 'Rắn', emoji: '🐍' },
+  { name: 'Ngọ', animal: 'Ngựa', emoji: '🐴' },
+  { name: 'Mùi', animal: 'Dê', emoji: '🐐' },
+  { name: 'Thân', animal: 'Khỉ', emoji: '🐵' },
+  { name: 'Dậu', animal: 'Gà', emoji: '🐓' },
+  { name: 'Tuất', animal: 'Chó', emoji: '🐶' },
+  { name: 'Hợi', animal: 'Lợn', emoji: '🐷' },
+];
+
+// Cấp công trình: chỉ số = số "nhà" (tra bảng tiền thuê rent[cấp])
+const LEVELS = ['Đất trống', 'Nhà cấp 4', 'Nhà phố', 'Biệt thự', 'Cao ốc', 'Khách sạn'];
+
+module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS };

@@ -1,0 +1,557 @@
+// Bàn cờ 3D dùng Three.js
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const C = 1.6;                 // cạnh ô góc
+const W = 1;                   // bề ngang ô thường
+const SIZE = 2 * C + 9 * W;    // 12.2
+const HALF = SIZE / 2;
+const TEX = 2048;              // độ phân giải texture mặt bàn
+const PX = TEX / SIZE;
+const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+const FONT = 'system-ui,"Segoe UI",Roboto,Arial,sans-serif';
+const ICONS = { start: '🏁', chest: '🎁', chance: '❓', tax: '💰', airport: '✈️', jail: '🚔', parking: '☕', gotojail: '👮' };
+
+// ---------- Hình học các ô ----------
+export function tileGeom(i) {
+  let x0, x1, z0, z1, side;
+  if (i === 0) { x0 = HALF - C; x1 = HALF; z0 = HALF - C; z1 = HALF; side = 'bottom'; }
+  else if (i < 10) { x1 = HALF - C - (i - 1) * W; x0 = x1 - W; z0 = HALF - C; z1 = HALF; side = 'bottom'; }
+  else if (i === 10) { x0 = -HALF; x1 = -HALF + C; z0 = HALF - C; z1 = HALF; side = 'bottom'; }
+  else if (i < 20) { x0 = -HALF; x1 = -HALF + C; z1 = HALF - C - (i - 11) * W; z0 = z1 - W; side = 'left'; }
+  else if (i === 20) { x0 = -HALF; x1 = -HALF + C; z0 = -HALF; z1 = -HALF + C; side = 'top'; }
+  else if (i < 30) { x0 = -HALF + C + (i - 21) * W; x1 = x0 + W; z0 = -HALF; z1 = -HALF + C; side = 'top'; }
+  else if (i === 30) { x0 = HALF - C; x1 = HALF; z0 = -HALF; z1 = -HALF + C; side = 'top'; }
+  else { x0 = HALF - C; x1 = HALF; z0 = -HALF + C + (i - 31) * W; z1 = z0 + W; side = 'right'; }
+  const angle = { bottom: 0, left: Math.PI / 2, top: Math.PI, right: -Math.PI / 2 }[side];
+  const n = { bottom: [0, -1], left: [1, 0], top: [0, 1], right: [-1, 0] }[side]; // hướng vào tâm bàn
+  const t = [-n[1], n[0]];                                                          // hướng dọc theo cạnh
+  return { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, side, angle, n, t, corner: i % 10 === 0 };
+}
+
+function tileAt(x, z) {
+  for (let i = 0; i < 40; i++) {
+    const g = tileGeom(i);
+    if (x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1) return i;
+  }
+  return null;
+}
+
+function wrapText(ctx, text, maxW) {
+  const words = text.split(' ');
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function emojiTexture(emoji, size = 128) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.font = `${size * 0.8}px ${EMOJI_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, size / 2, size / 2 + size * 0.05);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function diceFaceTexture(v) {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = s;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fdfdf8';
+  ctx.fillRect(0, 0, s, s);
+  ctx.strokeStyle = '#d8d4c4'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, s - 6, s - 6);
+  const P = { 1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]],
+    4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]], 5: [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]],
+    6: [[.27, .22], [.73, .22], [.27, .5], [.73, .5], [.27, .78], [.73, .78]] }[v];
+  ctx.fillStyle = v === 1 || v === 4 ? '#c62828' : '#1d2a24';
+  for (const [x, y] of P) { ctx.beginPath(); ctx.arc(x * s, y * s, v === 1 ? 17 : 11, 0, Math.PI * 2); ctx.fill(); }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Mặt xúc xắc theo thứ tự vật liệu của BoxGeometry: +x, -x, +y, -y, +z, -z
+const DIE_FACES = [1, 6, 2, 5, 3, 4];
+const FACE_UP = {
+  2: new THREE.Euler(0, 0, 0), 5: new THREE.Euler(Math.PI, 0, 0),
+  1: new THREE.Euler(0, 0, Math.PI / 2), 6: new THREE.Euler(0, 0, -Math.PI / 2),
+  3: new THREE.Euler(-Math.PI / 2, 0, 0), 4: new THREE.Euler(Math.PI / 2, 0, 0),
+};
+function dieQuaternion(v, yaw) {
+  const q = new THREE.Quaternion().setFromEuler(FACE_UP[v]);
+  return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(q);
+}
+
+// ---------- Công trình theo cấp ----------
+function mat(color, opts = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...opts }); }
+function box(w, h, d, material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y + h / 2, z);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function roof(r, h, material, y, sx = 1, sz = 0.75) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 4), material);
+  m.rotation.y = Math.PI / 4;
+  m.scale.set(sx, 1, sz);
+  m.position.y = y + h / 2;
+  m.castShadow = true;
+  return m;
+}
+
+function makeBuilding(level, groupColor) {
+  const g = new THREE.Group();
+  const accent = mat(groupColor);
+  const wall = mat('#f6ead0');
+  const win = mat('#5d8fb8', { roughness: 0.2, metalness: 0.3 });
+  if (level === 1) {                 // Nhà cấp 4
+    g.add(box(0.42, 0.22, 0.3, wall));
+    g.add(roof(0.34, 0.2, accent, 0.22, 1, 0.8));
+  } else if (level === 2) {          // Nhà phố
+    g.add(box(0.34, 0.52, 0.3, wall));
+    g.add(box(0.38, 0.05, 0.34, accent, 0, 0.52));
+    g.add(box(0.2, 0.12, 0.02, win, 0, 0.3, 0.155));
+    g.add(box(0.2, 0.12, 0.02, win, 0, 0.1, 0.155));
+  } else if (level === 3) {          // Biệt thự
+    g.add(box(0.62, 0.3, 0.32, mat('#ffffff')));
+    g.add(roof(0.5, 0.22, accent, 0.3, 1.05, 0.62));
+    g.add(box(0.18, 0.5, 0.18, mat('#ffffff'), 0.32, 0, 0.02));
+    g.add(roof(0.15, 0.14, accent, 0.5).translateX(0.32));
+  } else if (level === 4) {          // Cao ốc
+    g.add(box(0.4, 1.0, 0.32, win));
+    for (let k = 1; k < 5; k++) g.add(box(0.42, 0.03, 0.34, accent, 0, k * 0.2));
+    g.add(box(0.03, 0.25, 0.03, mat('#cccccc'), 0, 1.0));
+  } else if (level === 5) {          // Khách sạn
+    g.add(box(0.72, 1.2, 0.34, mat('#c62828')));
+    for (let k = 0; k < 5; k++) g.add(box(0.6, 0.08, 0.02, win, 0, 0.15 + k * 0.2, 0.175));
+    g.add(box(0.76, 0.08, 0.38, mat('#f2b705', { metalness: 0.6, roughness: 0.3 }), 0, 1.2));
+    g.add(box(0.3, 0.16, 0.04, mat('#f2b705', { emissive: '#7a5a00' }), 0, 1.28));
+  }
+  return g;
+}
+
+// ---------- Lớp chính ----------
+export class Board3D {
+  constructor(container, board, { onTileClick } = {}) {
+    this.board = board;
+    this.container = container;
+    this.onTileClick = onTileClick;
+    this.tokens = new Map();     // id -> { group, queue, anim, tile }
+    this.buildings = new Map();  // tile -> { key, obj }
+    this.texSig = '';
+    this.lastSeq = null;
+    this.clock = new THREE.Clock();
+
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(r.domElement);
+
+    const scene = this.scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0f3d2e');
+    scene.fog = new THREE.Fog('#0f3d2e', 30, 60);
+
+    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+    this.controls = new OrbitControls(this.camera, r.domElement);
+    this.controls.enableDamping = true;
+    this.controls.maxPolarAngle = 1.3;
+    this.controls.minDistance = 5;
+    this.controls.maxDistance = 32;
+
+    scene.add(new THREE.HemisphereLight('#ffffff', '#2c4a3a', 1.6));
+    const sun = new THREE.DirectionalLight('#fff6e0', 2.2);
+    sun.position.set(6, 16, 9);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+
+    // Mặt bàn (vẽ bằng canvas)
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = this.canvas.height = TEX;
+    this.boardTex = new THREE.CanvasTexture(this.canvas);
+    this.boardTex.colorSpace = THREE.SRGBColorSpace;
+    this.boardTex.anisotropy = r.capabilities.getMaxAnisotropy();
+    const wood = mat('#6b4423');
+    const top = new THREE.MeshStandardMaterial({ map: this.boardTex, roughness: 0.85 });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(SIZE, 0.3, SIZE), [wood, wood, top, wood, wood, wood]);
+    slab.position.y = -0.15;
+    slab.receiveShadow = true;
+    scene.add(slab);
+    const table = new THREE.Mesh(new THREE.CircleGeometry(40, 48), mat('#174d39'));
+    table.rotation.x = -Math.PI / 2;
+    table.position.y = -0.3;
+    table.receiveShadow = true;
+    scene.add(table);
+
+    // Ô đang có lượt (viền vàng nhấp nháy)
+    this.highlight = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: '#ffd54a', transparent: true, opacity: 0.45, depthWrite: false }));
+    this.highlight.rotation.x = -Math.PI / 2;
+    this.highlight.position.y = 0.01;
+    scene.add(this.highlight);
+
+    // Xúc xắc
+    const faceMats = DIE_FACES.map(v => new THREE.MeshStandardMaterial({ map: diceFaceTexture(v), roughness: 0.4 }));
+    this.dice = [0, 1].map(k => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), faceMats);
+      m.castShadow = true;
+      m.userData.home = new THREE.Vector3(k === 0 ? -0.45 : 0.45, 0.275, 2.6);
+      m.position.copy(m.userData.home);
+      scene.add(m);
+      return m;
+    });
+    this.diceAnim = [];
+
+    this.drawBoard(null);
+    this.resetView();
+    this.bindPointer();
+    new ResizeObserver(() => this.resize()).observe(container);
+    this.resize();
+    r.setAnimationLoop(() => this.frame());
+  }
+
+  // ---------- Camera / input ----------
+  resize() {
+    const w = this.container.clientWidth, h = this.container.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    if (!this.userMovedCamera) this.resetView();
+  }
+
+  resetView() {
+    const aspect = this.camera.aspect || 1;
+    const portrait = aspect < 1;
+    // Màn hình dọc: đặt camera đủ xa để vừa chiều ngang bàn cờ
+    const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    const dist = portrait ? 6.9 / (Math.tan(halfFov) * aspect) : 17.5 * Math.max(1, 1.15 / aspect);
+    const elev = portrait ? 1.2 : 0.95; // màn hình dọc nhìn từ trên xuống nhiều hơn
+    this.camera.position.set(0, Math.sin(elev) * dist, Math.cos(elev) * dist + 0.6);
+    this.controls.target.set(0, 0, 0.6);
+    this.controls.update();
+    this.userMovedCamera = false;
+  }
+
+  bindPointer() {
+    const el = this.renderer.domElement;
+    let down = null;
+    el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+    el.addEventListener('pointerup', e => {
+      if (!down) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      down = null;
+      if (moved > 6) { this.userMovedCamera = true; return; }
+      const rect = el.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, this.camera);
+      const hit = new THREE.Vector3();
+      if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) {
+        const i = tileAt(hit.x, hit.z);
+        if (i !== null && this.onTileClick) this.onTileClick(i);
+      }
+    });
+    el.addEventListener('wheel', () => { this.userMovedCamera = true; }, { passive: true });
+  }
+
+  // ---------- Vẽ mặt bàn ----------
+  drawBoard(game) {
+    const ctx = this.canvas.getContext('2d');
+    const { tiles, groups } = this.board;
+    const players = new Map((game ? game.players : []).map(p => [p.id, p]));
+
+    // Nền giữa
+    const grd = ctx.createRadialGradient(TEX / 2, TEX / 2, 100, TEX / 2, TEX / 2, TEX * 0.6);
+    grd.addColorStop(0, '#eaf6ec'); grd.addColorStop(1, '#b4d9be');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, TEX, TEX);
+
+    // Logo
+    ctx.save();
+    ctx.translate(TEX / 2, TEX / 2 - 0.5 * PX);
+    ctx.rotate(-0.12);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `900 ${0.95 * PX}px ${FONT}`;
+    ctx.fillStyle = '#f2b705'; ctx.fillText('CỜ TỶ PHÚ', 8, 8);
+    ctx.fillStyle = '#d62828'; ctx.fillText('CỜ TỶ PHÚ', 0, 0);
+    ctx.font = `800 ${0.6 * PX}px ${FONT}`;
+    ctx.fillStyle = '#1f4fb5'; ctx.fillText('VIỆT NAM', 0, 0.95 * PX);
+    ctx.restore();
+
+    // Hai chồng thẻ
+    const deck = (x, z, rot, color, icon, label) => {
+      ctx.save();
+      ctx.translate((x + HALF) * PX, (z + HALF) * PX);
+      ctx.rotate(rot);
+      const w = 2.2 * PX, h = 1.4 * PX;
+      roundRect(ctx, -w / 2, -h / 2, w, h, 24);
+      ctx.fillStyle = color; ctx.fill();
+      ctx.lineWidth = 8; ctx.setLineDash([22, 14]); ctx.strokeStyle = '#ffffffcc'; ctx.stroke(); ctx.setLineDash([]);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `${0.5 * PX}px ${EMOJI_FONT}`; ctx.fillText(icon, 0, -0.2 * PX);
+      ctx.font = `800 ${0.3 * PX}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(label, 0, 0.38 * PX);
+      ctx.restore();
+    };
+    deck(-2.3, -2.9, 0.5, '#f39c12', '❓', 'CƠ HỘI');
+    deck(2.3, -2.9, -0.5, '#2b7bd6', '🎁', 'KHÍ VẬN');
+
+    // Các ô
+    tiles.forEach((t, i) => {
+      const g = tileGeom(i);
+      const s = game && game.props[i];
+      const sideways = g.side === 'left' || g.side === 'right';
+      const w = (sideways ? g.z1 - g.z0 : g.x1 - g.x0) * PX;
+      const h = (sideways ? g.x1 - g.x0 : g.z1 - g.z0) * PX;
+      ctx.save();
+      ctx.translate((g.cx + HALF) * PX, (g.cz + HALF) * PX);
+      ctx.rotate(g.corner ? 0 : g.angle);
+      ctx.fillStyle = '#f7f3e3';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+
+      let bodyTop = -h / 2;
+      if (t.type === 'property') {
+        ctx.fillStyle = groups[t.group].color;
+        ctx.fillRect(-w / 2, -h / 2, w, h * 0.22);
+        bodyTop += h * 0.22;
+      }
+      const bodyH = h / 2 - bodyTop;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1d2a24';
+      const icon = t.type === 'utility' ? (i === 12 ? '⚡' : '💧') : ICONS[t.type];
+      if (g.corner) {
+        ctx.font = `${0.62 * PX}px ${EMOJI_FONT}`;
+        ctx.fillText(icon, 0, -0.18 * PX);
+        ctx.font = `800 ${0.2 * PX}px ${FONT}`;
+        wrapText(ctx, t.name, w - 20).forEach((l, k, a) => ctx.fillText(l, 0, 0.42 * PX + (k - (a.length - 1) / 2) * 0.22 * PX));
+      } else {
+        let y = bodyTop + bodyH * 0.18;
+        if (icon) { ctx.font = `${0.36 * PX}px ${EMOJI_FONT}`; ctx.fillText(icon, 0, bodyTop + bodyH * 0.24); y = bodyTop + bodyH * 0.5; }
+        ctx.font = `800 ${0.165 * PX}px ${FONT}`;
+        const lines = wrapText(ctx, t.name, w - 14);
+        lines.forEach((l, k) => ctx.fillText(l, 0, y + k * 0.18 * PX + (icon ? 0 : 0.12 * PX)));
+        const priceTxt = t.price ? `${t.price}tr` : (t.amount ? `Nộp ${t.amount}tr` : '');
+        if (priceTxt) {
+          ctx.font = `600 ${0.15 * PX}px ${FONT}`; ctx.fillStyle = '#555';
+          ctx.fillText(priceTxt, 0, h / 2 - 0.16 * PX);
+        }
+      }
+      // Chủ sở hữu
+      if (s && s.owner && players.get(s.owner)) {
+        const o = players.get(s.owner);
+        ctx.strokeStyle = o.color; ctx.lineWidth = 14;
+        ctx.strokeRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14);
+        const z = this.board.zodiac[o.zodiac];
+        if (z) { ctx.font = `${0.2 * PX}px ${EMOJI_FONT}`; ctx.fillText(z.emoji, -w / 2 + 0.17 * PX, h / 2 - 0.17 * PX); }
+      }
+      if (s && s.mortgaged) {
+        ctx.fillStyle = 'rgba(60,60,60,.5)'; ctx.fillRect(-w / 2, -h / 2, w, h);
+        ctx.save(); ctx.rotate(-0.6);
+        ctx.font = `900 ${0.16 * PX}px ${FONT}`; ctx.fillStyle = '#ffdddd'; ctx.fillText('THẾ CHẤP', 0, 0);
+        ctx.restore();
+      }
+      ctx.strokeStyle = '#1d2a24'; ctx.lineWidth = 4;
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.restore();
+    });
+    ctx.strokeStyle = '#1d2a24'; ctx.lineWidth = 10;
+    ctx.strokeRect((C) * PX, (C) * PX, 9 * W * PX, 9 * W * PX);
+    this.boardTex.needsUpdate = true;
+  }
+
+  // ---------- Quân cờ ----------
+  makeToken(p, isMe) {
+    const group = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.27, 0.1, 32), mat(p.color, { roughness: 0.4 }));
+    base.position.y = 0.05; base.castShadow = true;
+    group.add(base);
+    if (isMe) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.03, 8, 40), mat('#ffd54a', { emissive: '#7a5a00' }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
+      group.add(ring);
+    }
+    const z = this.board.zodiac[p.zodiac] || this.board.zodiac[0];
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(z.emoji) }));
+    sprite.scale.set(0.7, 0.7, 0.7);
+    sprite.position.y = 0.48;
+    group.add(sprite);
+    this.scene.add(group);
+    return group;
+  }
+
+  // Vị trí của quân thứ k trong m quân trên cùng một ô
+  slot(tile, k, m) {
+    const g = tileGeom(tile);
+    if (g.corner) {
+      const off = [[-0.35, 0.3], [0.35, 0.3], [-0.35, -0.3], [0.35, -0.3]][k % 4];
+      return new THREE.Vector3(g.cx + off[0], 0, g.cz + off[1]);
+    }
+    let along = 0, depth = -0.3;
+    if (m === 2) along = (k - 0.5) * 0.48;
+    else if (m > 2) { along = (k % 2 - 0.5) * 0.46; depth = k < 2 ? -0.48 : -0.05; }
+    return new THREE.Vector3(g.cx + g.t[0] * along + g.n[0] * depth, 0, g.cz + g.t[1] * along + g.n[1] * depth);
+  }
+
+  updateTokens(game, meId) {
+    const alive = game.players.filter(p => !p.bankrupt);
+    // bỏ quân của người phá sản
+    for (const [id, tk] of this.tokens) {
+      if (!alive.some(p => p.id === id)) { this.scene.remove(tk.group); this.tokens.delete(id); }
+    }
+    const byTile = {};
+    alive.forEach(p => { (byTile[p.pos] = byTile[p.pos] || []).push(p.id); });
+    alive.forEach(p => {
+      let tk = this.tokens.get(p.id);
+      const same = byTile[p.pos];
+      const final = this.slot(p.pos, same.indexOf(p.id), same.length);
+      if (!tk) {
+        tk = { group: this.makeToken(p, p.id === meId), queue: [], anim: null, tile: p.pos };
+        tk.group.position.copy(final);
+        this.tokens.set(p.id, tk);
+        return;
+      }
+      if (tk.tile === p.pos) {
+        if (!tk.queue.length && !tk.anim && tk.group.position.distanceTo(final) > 0.01) tk.queue.push({ to: final, h: 0, dur: 0.25 });
+        return;
+      }
+      const steps = (p.pos - tk.tile + 40) % 40;
+      if (steps <= 12) {
+        for (let s = 1; s < steps; s++) tk.queue.push({ to: this.slot((tk.tile + s) % 40, 0, 1), h: 0.45, dur: 0.17 });
+        tk.queue.push({ to: final, h: 0.45, dur: 0.2 });
+      } else {
+        tk.queue.push({ to: final, h: 2.2, dur: 0.8 }); // nhảy thẳng (vào tù, lùi lại...)
+      }
+      tk.tile = p.pos;
+    });
+  }
+
+  // ---------- Công trình ----------
+  updateBuildings(game) {
+    const { tiles, groups } = this.board;
+    tiles.forEach((t, i) => {
+      if (t.type !== 'property') return;
+      const level = game.props[i].houses;
+      const cur = this.buildings.get(i);
+      if (cur && cur.level === level) return;
+      if (cur) this.scene.remove(cur.obj);
+      this.buildings.delete(i);
+      if (!level) return;
+      const g = tileGeom(i);
+      const obj = makeBuilding(level, groups[t.group].color);
+      obj.position.set(g.cx + g.n[0] * 0.58, 0, g.cz + g.n[1] * 0.58);
+      obj.rotation.y = -g.angle;
+      obj.scale.setScalar(cur ? 0.2 : 1);
+      obj.userData.grow = 0;
+      this.scene.add(obj);
+      this.buildings.set(i, { level, obj });
+    });
+  }
+
+  // ---------- Xúc xắc ----------
+  updateDice(game) {
+    const n = game.diceCount || 2;
+    this.dice.forEach((d, k) => {
+      d.visible = k < n;
+      d.userData.home.x = n === 1 ? 0 : (k === 0 ? -0.45 : 0.45);
+    });
+    const first = this.lastSeq === null;
+    if (game.seq === this.lastSeq) return;
+    this.lastSeq = game.seq;
+    this.dice.slice(0, n).forEach((d, k) => {
+      const qEnd = dieQuaternion(game.dice[k], (Math.random() - 0.5) * 0.8);
+      if (first) { d.position.copy(d.userData.home); d.quaternion.copy(qEnd); return; }
+      this.diceAnim[k] = {
+        t: 0, dur: 1.1, qEnd, qMid: null,
+        from: new THREE.Vector3(d.userData.home.x - 2 + k, 0.3, d.userData.home.z + 1.5),
+        axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
+      };
+    });
+  }
+
+  update(game, meId) {
+    const sig = JSON.stringify([game.players.map(p => [p.id, p.color, p.zodiac]),
+      Object.entries(game.props).map(([i, s]) => [i, s.owner, s.mortgaged])]);
+    if (sig !== this.texSig) { this.texSig = sig; this.drawBoard(game); }
+    this.updateTokens(game, meId);
+    this.updateBuildings(game);
+    this.updateDice(game);
+    const cur = game.players[game.cur];
+    if (game.winner || !cur) this.highlight.visible = false;
+    else {
+      const g = tileGeom(cur.pos);
+      this.highlight.visible = true;
+      this.highlight.position.set(g.cx, 0.01, g.cz);
+      this.highlight.scale.set(g.x1 - g.x0, g.z1 - g.z0, 1);
+    }
+  }
+
+  // ---------- Vòng lặp vẽ ----------
+  frame() {
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const time = this.clock.elapsedTime;
+    this.highlight.material.opacity = 0.25 + 0.2 * Math.sin(time * 4);
+
+    for (const tk of this.tokens.values()) {
+      if (!tk.anim && tk.queue.length) {
+        const step = tk.queue.shift();
+        tk.anim = { ...step, from: tk.group.position.clone(), t: 0 };
+      }
+      if (tk.anim) {
+        const a = tk.anim;
+        a.t += dt;
+        const k = Math.min(a.t / a.dur, 1);
+        tk.group.position.lerpVectors(a.from, a.to, k);
+        tk.group.position.y = Math.sin(k * Math.PI) * a.h;
+        if (k >= 1) tk.anim = null;
+      }
+    }
+
+    for (const b of this.buildings.values()) {
+      if (b.obj.userData.grow < 1) {
+        b.obj.userData.grow = Math.min(1, b.obj.userData.grow + dt * 2.5);
+        const s = 1 - Math.pow(1 - b.obj.userData.grow, 3);
+        b.obj.scale.set(1, Math.max(0.05, s), 1);
+      }
+    }
+
+    this.diceAnim.forEach((a, k) => {
+      if (!a) return;
+      const d = this.dice[k];
+      a.t += dt;
+      const p = Math.min(a.t / a.dur, 1);
+      d.position.lerpVectors(a.from, d.userData.home, 1 - Math.pow(1 - p, 2));
+      d.position.y = d.userData.home.y + Math.abs(Math.sin(p * Math.PI * 2.5)) * (1 - p) * 1.6;
+      if (p < 0.72) d.rotateOnWorldAxis(a.axis, dt * 18 * (1 - p));
+      else {
+        if (!a.qMid) a.qMid = d.quaternion.clone();
+        d.quaternion.slerpQuaternions(a.qMid, a.qEnd, Math.min(1, (p - 0.72) / 0.28));
+      }
+      if (p >= 1) { d.position.copy(d.userData.home); d.quaternion.copy(a.qEnd); this.diceAnim[k] = null; }
+    });
+
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
