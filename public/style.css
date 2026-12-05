@@ -126,6 +126,8 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 #auctionBox .bidnow { font-size: 26px; font-weight: 900; color: var(--accent); }
 #auctionBox .bidbtns { display: flex; gap: 6px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
 #auctionBox .clock { font-weight: 700; }
+.auctionRow { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; flex-wrap: wrap; }
+.auctionRow label { flex: 1; min-width: 160px; }
 #tradeBox { top: 18%; border: 3px solid #1e88e5; }
 #tradeBox .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; font-size: 14px; margin: 6px 0; }
 #tradeBox .cols div { background: #fff; border-radius: 8px; padding: 6px 8px; }

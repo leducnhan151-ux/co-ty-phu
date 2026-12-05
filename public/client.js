@@ -274,7 +274,7 @@ function renderHud() {
     } else if (ph === 'buy') {
       const t = BOARD.tiles[pd.tile];
       btn(`Mua ${t.name} (${money(t.price)})`, () => act('buy'), 'gold', cur.money < t.price);
-      btn(g.settings.auction ? 'Bỏ qua (đấu giá)' : 'Bỏ qua', () => act('skip'));
+      btn('Bỏ qua', () => act('skip'));
     } else if (ph === 'buyout') {
       const t = BOARD.tiles[pd.tile];
       const owner = playerById(g.props[pd.tile].owner);
@@ -323,20 +323,24 @@ setInterval(tickClocks, 250);
 function renderAuction(g) {
   const box = $('auctionBox');
   if (!g.auction) { box.classList.add('hidden'); return; }
-  const a = g.auction, t = BOARD.tiles[a.tile];
+  const a = g.auction, t = BOARD.tiles[a.tile], s = g.props[a.tile];
   const myP = playerById(me.id);
+  const seller = playerById(a.seller);
   const leader = a.bidder ? playerById(a.bidder) : null;
-  const canBid = myP && !myP.bankrupt;
-  const steps = [10, 50, 100];
+  const isSeller = a.seller === me.id;
+  const canBid = myP && !myP.bankrupt && !isSeller;
+  // Chưa ai trả: giá sàn, sàn+50, sàn+100. Đã có người trả: +10/+50/+100
+  const opts = a.bid ? [10, 50, 100].map(d => [`+${d}`, a.bid + d]) : [['Giá sàn', a.floor], ['+50', a.floor + 50], ['+100', a.floor + 100]];
   box.className = 'floatPanel';
-  box.innerHTML = `<h4>🔨 Đấu giá: <span style="color:${tileColor(t)}">${esc(t.name)}</span> <span class="muted">(giá gốc ${money(t.price)})</span></h4>
+  box.innerHTML = `<h4>🔨 ${pName(seller)} đấu giá <span style="color:${tileColor(t)}">${esc(t.name)}</span>${s.houses ? ` (kèm ${BOARD.levels[s.houses]})` : ''}</h4>
+    <div class="muted">Giá sàn ${money(a.floor)} · tiền về người bán</div>
     <div class="bidnow">${a.bid ? money(a.bid) : 'Chưa ai trả giá'}</div>
-    <div>${leader ? `Đang dẫn: <b style="color:${leader.color}">${pName(leader)}</b>` : 'Giá khởi điểm 10tr'}</div>
+    <div>${leader ? `Đang dẫn: <b style="color:${leader.color}">${pName(leader)}</b>` : `Trả từ ${money(a.floor)} trở lên`}</div>
     <div class="clock"></div>
-    ${canBid ? `<div class="bidbtns">${steps.map(s => {
-      const amt = Math.max(10, a.bid + s);
-      return `<button data-bid="${amt}" ${amt > myP.money || a.bidder === me.id ? 'disabled' : ''}>+${s} → ${money(amt)}</button>`;
-    }).join('')}</div><div class="muted">Tiền mặt của bạn: ${money(myP.money)}</div>` : ''}`;
+    ${canBid ? `<div class="bidbtns">${opts.map(([label, amt]) =>
+      `<button data-bid="${amt}" ${amt > myP.money || a.bidder === me.id ? 'disabled' : ''}>${label} → ${money(amt)}</button>`).join('')}</div>
+      <div class="muted">Tiền mặt của bạn: ${money(myP.money)}</div>` : ''}
+    ${isSeller ? '<div class="muted">Bạn là người bán, hãy chờ mọi người trả giá.</div>' : ''}`;
   box.querySelectorAll('[data-bid]').forEach(b => b.addEventListener('click', () => act('bid', { amount: Number(b.dataset.bid) })));
   box.classList.remove('hidden');
 }
@@ -484,6 +488,16 @@ function tileModal(i) {
     if (g.tileRent[i]) html += `<div class="muted">Đã thu được: ${money(g.tileRent[i])} tiền thuê</div>`;
     html += `<div class="muted">Giá trị thế chấp: ${money(t.price / 2)}</div>`;
     if (owner && owner.id === me.id && !g.winner) {
+      const myP = playerById(me.id);
+      const canAuction = g.settings.auction && isMyTurn() && !g.auction && !g.trade && !s.mortgaged &&
+        (['roll', 'done'].includes(g.turn.phase) || myP.money < 0);
+      if (g.settings.auction && !s.mortgaged) {
+        const prevFloor = $('floorInput') ? $('floorInput').value : String(t.price + (t.houseCost || 0) * s.houses);
+        html += `<div class="auctionRow"><label>🔨 Đấu giá ô này, giá sàn (tr)
+          <input id="floorInput" type="number" min="10" step="10" value="${esc(prevFloor)}"></label>
+          <button class="gold" data-a="auction" ${canAuction ? '' : 'disabled'}>Đem ra đấu giá</button></div>
+          ${canAuction ? '' : '<div class="muted">Chỉ đấu giá được trong lượt của bạn (trước khi tung hoặc sau khi xong việc).</div>'}`;
+      }
       html += '<div class="mbtns">';
       if (t.type === 'property') {
         html += `<button data-a="sell" ${!s.houses ? 'disabled' : ''}>Hạ 1 cấp (+${money(t.houseCost / 2)})</button>`;
@@ -500,6 +514,8 @@ function tileModal(i) {
     sell: () => act('sell', { tile: i }),
     mortgage: () => act('mortgage', { tile: i }),
     unmortgage: () => act('unmortgage', { tile: i }),
+    auction: () => socket.emit('action', { type: 'auctionStart', tile: i, floor: Math.floor(Number($('floorInput').value)) },
+      res => { if (res && res.error) toast(res.error); else closeModal(); }),
   });
 }
 
@@ -601,6 +617,7 @@ function statsModal() {
   r = best('maxMoney'); add('🤑', 'Từng giàu nhất', r, r && `có lúc cầm ${money(r.stats.maxMoney)} tiền mặt`);
   r = best('buyouts'); add('🔁', 'Thánh mua lại', r, r && `${r.stats.buyouts} lần mua lại đất`);
   r = best('auctionsWon'); add('🔨', 'Vua đấu giá', r, r && `thắng ${r.stats.auctionsWon} phiên`);
+  r = best('auctionsSold'); add('🏷️', 'Nhà buôn đất', r, r && `bán được ${r.stats.auctionsSold} ô qua đấu giá`);
   const topTile = Object.entries(g.tileRent).sort((a, b) => b[1] - a[1])[0];
   if (topTile) awards.push(`<div class="award"><span class="ai">📍</span><div><b>Ô hái ra tiền</b><br>${esc(BOARD.tiles[topTile[0]].name)} · thu ${money(topTile[1])}</div></div>`);
 

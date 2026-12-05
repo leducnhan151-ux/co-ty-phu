@@ -18,7 +18,7 @@ const DEFAULT_SETTINGS = {
   quickWin: true,      // thắng ngay khi độc quyền 3 nhóm màu hoặc 1 cạnh
   events: true,        // sự kiện mỗi vòng
   buyout: true,        // mua lại đất người khác giá gấp đôi
-  auction: true,       // đấu giá khi bỏ qua đất
+  auction: true,       // chủ đất được đem đất ra đấu giá
   limitRounds: 0,      // 0 = không giới hạn
   limitMinutes: 0,
   turnSeconds: 60,     // 0 = không giới hạn thời gian mỗi lượt
@@ -61,7 +61,7 @@ class Game {
       money: START_MONEY, loan: 0, pos: 0, inJail: false, jailTurns: 0,
       jailCards: [], bankrupt: false, debtTo: null, debtLast: 0,
       stats: { rentPaid: 0, rentGot: 0, jail: 0, bought: 0, buildSpent: 0, borrowed: 0, interest: 0,
-        cards: 0, passGo: 0, maxMoney: START_MONEY, auctionsWon: 0, buyouts: 0, trades: 0, taxPaid: 0 },
+        cards: 0, passGo: 0, maxMoney: START_MONEY, auctionsWon: 0, auctionsSold: 0, buyouts: 0, trades: 0, taxPaid: 0 },
     })));
     this.props = {};
     TILES.forEach((t, i) => {
@@ -84,7 +84,7 @@ class Game {
     this.winReason = '';
     this.festival = null;   // ô đang có lễ hội (tiền thuê x2)
     this.event = null;      // sự kiện của vòng hiện tại
-    this.auction = null;    // { tile, bid, bidder, endsAt }
+    this.auction = null;    // { tile, seller, floor, bid, bidder, endsAt }
     this.trade = null;      // đề nghị trao đổi đang chờ
     this.tradeSeq = 0;
     this.turn = this.newTurn();
@@ -112,9 +112,10 @@ class Game {
     if (p.bankrupt) return 'Bạn đã phá sản';
     const isCur = this.current().id === pid;
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
-      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel'];
+      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
     if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt'].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
+    if (this.auction && ['sell', 'mortgage'].includes(a.type) && Number(a.tile) === this.auction.tile) return 'Ô này đang được đấu giá';
     if (a.type === 'borrow' && !isCur && p.money >= 0) return 'Chỉ vay được trong lượt của bạn (hoặc khi đang nợ)';
     const idx = Number(a.tile);
     let err;
@@ -136,6 +137,7 @@ class Game {
       case 'festival': err = this.holdFestival(p, idx); break;
       case 'travel': err = this.travel(p, idx); break;
       case 'bid': err = this.bid(p, Number(a.amount)); break;
+      case 'auctionStart': err = this.startAuction(p, idx, Number(a.floor)); break;
       case 'tradePropose': err = this.proposeTrade(p, a); break;
       case 'tradeAccept': err = this.acceptTrade(p); break;
       case 'tradeDecline': err = this.declineTrade(p); break;
@@ -245,8 +247,7 @@ class Game {
     const p = this.current();
     this.checkQuickWin();
     if (this.winner) return;
-    if (this.auction) this.turn.phase = 'auction';
-    else if (this.turn.pending) this.turn.phase = this.turn.pending.kind;
+    if (this.turn.pending) this.turn.phase = this.turn.pending.kind;
     else this.turn.phase = (this.turn.extraRoll && !p.inJail) ? 'roll' : 'done';
   }
 
@@ -272,7 +273,6 @@ class Game {
     this.turn.pending = null;
     if (pd.kind === 'buy') {
       this.addLog(`${p.name} không mua ${TILES[pd.tile].name}.`);
-      if (this.settings.auction) this.startAuction(pd.tile);
     } else if (pd.kind === 'buyout') {
       this.addLog(`${p.name} không mua lại ${TILES[pd.tile].name}.`);
     } else if (pd.kind === 'festival') {
@@ -548,15 +548,29 @@ class Game {
   }
 
   // ---------- Đấu giá ----------
-  startAuction(idx) {
-    this.auction = { tile: idx, bid: 0, bidder: null, endsAt: this.now() + AUCTION_MS };
-    this.addLog(`🔨 Bắt đầu đấu giá ${TILES[idx].name}! Ai trả cao nhất sẽ được mua.`);
+  // Chủ đất đem 1 ô của mình ra đấu giá (trong lượt mình, hoặc khi đang nợ)
+  startAuction(p, idx, floor) {
+    if (!this.settings.auction) return 'Luật đấu giá đang tắt';
+    if (this.trade) return 'Đang có đề nghị trao đổi chờ trả lời';
+    if (!['roll', 'done'].includes(this.turn.phase) && p.money >= 0) return 'Hãy xong việc đang làm rồi mới đấu giá';
+    const s = this.props[idx];
+    if (!s || s.owner !== p.id) return 'Đây không phải đất của bạn';
+    if (s.mortgaged) return 'Đất đang thế chấp, hãy chuộc lại trước';
+    if (!Number.isInteger(floor) || floor < 10) return 'Giá sàn tối thiểu 10tr';
+    if (!this.active().some(o => o.id !== p.id)) return 'Không có ai để trả giá';
+    this.auction = { tile: idx, seller: p.id, floor, bid: 0, bidder: null, endsAt: this.now() + AUCTION_MS };
+    if (this.turn.buildTile === idx) this.turn.buildTile = null;
+    const lv = s.houses ? ` (kèm ${LEVELS[s.houses]})` : '';
+    this.addLog(`🔨 ${p.name} đem ${TILES[idx].name}${lv} ra đấu giá, giá sàn ${floor}tr!`);
+    return null;
   }
 
   bid(p, amount) {
     const a = this.auction;
     if (!a) return 'Không có phiên đấu giá nào';
-    if (!Number.isInteger(amount) || amount < 10) return 'Giá tối thiểu 10tr';
+    if (p.id === a.seller) return 'Bạn là người bán, không thể trả giá';
+    if (!Number.isInteger(amount)) return 'Giá không hợp lệ';
+    if (amount < a.floor) return `Giá sàn là ${a.floor}tr`;
     if (amount <= a.bid) return `Phải trả cao hơn ${a.bid}tr`;
     if (amount > p.money) return 'Không đủ tiền mặt';
     a.bid = amount;
@@ -570,15 +584,19 @@ class Game {
     const a = this.auction;
     this.auction = null;
     const t = TILES[a.tile];
+    const s = this.props[a.tile];
+    const seller = this.player(a.seller);
     const w = a.bidder && this.player(a.bidder);
-    if (w && !w.bankrupt && w.money >= a.bid && this.props[a.tile].owner == null) {
+    if (w && !w.bankrupt && w.money >= a.bid && s.owner === a.seller && !s.mortgaged) {
       w.money -= a.bid;
-      this.props[a.tile].owner = w.id;
+      seller.money += a.bid;
+      s.owner = w.id;
       w.stats.auctionsWon++;
       w.stats.bought++;
-      this.addLog(`🔨 ${w.name} thắng đấu giá ${t.name} với ${a.bid}tr!`);
+      seller.stats.auctionsSold++;
+      this.addLog(`🔨 ${w.name} thắng đấu giá ${t.name} với ${a.bid}tr, trả cho ${seller.name}!`);
     } else {
-      this.addLog(`🔨 Không ai mua ${t.name}.`);
+      this.addLog(`🔨 Không ai trả đủ giá sàn, ${t.name} vẫn thuộc về ${seller.name}.`);
     }
     this.afterAction();
     this.resetTimer();
@@ -838,6 +856,7 @@ class Game {
     p.jailCards = [];
     p.money = 0; p.loan = 0; p.bankrupt = true; p.inJail = false;
     if (this.trade && (this.trade.from === p.id || this.trade.to === p.id)) this.trade = null;
+    if (this.auction && this.auction.seller === p.id) { this.auction = null; this.addLog('🔨 Phiên đấu giá bị huỷ.'); }
     if (this.auction && this.auction.bidder === p.id) { this.auction.bidder = null; this.auction.bid = 0; }
     this.addLog(`💀 ${p.name} PHÁ SẢN!${heir ? ` Tài sản chuyển cho ${heir.name}.` : ' Tài sản về ngân hàng.'}`);
 
@@ -891,7 +910,7 @@ class Game {
       diceCount: this.diceCount,
       turn: this.turn,
       turnMsLeft: this.turnDeadline && !this.auction ? Math.max(0, this.turnDeadline - now) : null,
-      auction: this.auction && { tile: this.auction.tile, bid: this.auction.bid, bidder: this.auction.bidder, msLeft: Math.max(0, this.auction.endsAt - now) },
+      auction: this.auction && { tile: this.auction.tile, seller: this.auction.seller, floor: this.auction.floor, bid: this.auction.bid, bidder: this.auction.bidder, msLeft: Math.max(0, this.auction.endsAt - now) },
       trade: this.trade,
       festival: this.festival,
       event: this.settings.events ? this.event : null,

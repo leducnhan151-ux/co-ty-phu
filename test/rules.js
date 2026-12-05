@@ -47,19 +47,39 @@ function setup(opts = {}) {
   assert.strictEqual(g.turn.pending, null, 'Khách sạn không mua lại được');
   console.log('✔ Mua lại đất x2 (không áp dụng Khách sạn)'); }
 
-// 4. Đấu giá
+// 4. Đấu giá: chủ đất đem đất ra đấu giá, tiền về chủ đất
 { const { g, A, B, C, tick } = setup();
   A.pos = 1; g.land(A, 5); g.afterAction();
   assert.strictEqual(g.handle(A.id, { type: 'skip' }), null);
-  assert.strictEqual(g.turn.phase, 'auction');
-  assert.strictEqual(g.handle(B.id, { type: 'bid', amount: 40 }), null);
-  assert(g.handle(C.id, { type: 'bid', amount: 40 }), 'phải trả cao hơn');
-  assert.strictEqual(g.handle(C.id, { type: 'bid', amount: 70 }), null);
+  assert.strictEqual(g.auction, null, 'bỏ qua đất không còn đấu giá');
+  assert.strictEqual(g.props[1].owner, null);
+  g.props[3].owner = A.id; g.props[3].houses = 2;
+  assert(g.handle(B.id, { type: 'auctionStart', tile: 3, floor: 50 }), 'chưa đến lượt B');
+  assert(g.handle(A.id, { type: 'auctionStart', tile: 1, floor: 50 }), 'không phải đất của A');
+  assert(g.handle(A.id, { type: 'auctionStart', tile: 3, floor: 5 }), 'giá sàn tối thiểu 10');
+  assert.strictEqual(g.handle(A.id, { type: 'auctionStart', tile: 3, floor: 100 }), null);
+  assert(g.handle(A.id, { type: 'bid', amount: 120 }), 'người bán không tự trả giá');
+  assert(g.handle(B.id, { type: 'bid', amount: 90 }), 'dưới giá sàn');
+  assert(g.handle(A.id, { type: 'endTurn' }), 'không làm việc khác khi đang đấu giá');
+  assert(g.handle(A.id, { type: 'mortgage', tile: 3 }), 'không thế chấp ô đang đấu giá');
+  assert.strictEqual(g.handle(B.id, { type: 'bid', amount: 100 }), null);
+  assert(g.handle(C.id, { type: 'bid', amount: 100 }), 'phải trả cao hơn');
+  assert.strictEqual(g.handle(C.id, { type: 'bid', amount: 170 }), null);
+  const a0 = A.money;
   assert(!tick(5000)); assert(g.auction);
   assert(tick(10000)); assert.strictEqual(g.auction, null);
-  assert.strictEqual(g.props[1].owner, C.id); assert.strictEqual(C.money, 1500 - 70);
-  assert.strictEqual(g.turn.phase, 'done');
-  console.log('✔ Đấu giá: người trả cao nhất được mua'); }
+  assert.strictEqual(g.props[3].owner, C.id); assert.strictEqual(g.props[3].houses, 2, 'bán kèm công trình');
+  assert.strictEqual(C.money, 1500 - 170); assert.strictEqual(A.money, a0 + 170);
+  assert.strictEqual(g.turn.phase, 'done', 'đấu giá xong quay lại bước cũ');
+  // Không ai trả giá: đất vẫn của chủ
+  g.props[5].owner = A.id;
+  assert.strictEqual(g.handle(A.id, { type: 'auctionStart', tile: 5, floor: 500 }), null);
+  tick(13000);
+  assert.strictEqual(g.props[5].owner, A.id);
+  // Đất thế chấp không đấu giá được
+  g.props[5].mortgaged = true;
+  assert(g.handle(A.id, { type: 'auctionStart', tile: 5, floor: 50 }), 'đất thế chấp');
+  console.log('✔ Đấu giá: chủ đất tự đem ra, giá sàn, tiền về chủ đất'); }
 
 // 5. Trao đổi
 { const { g, A, B } = setup();

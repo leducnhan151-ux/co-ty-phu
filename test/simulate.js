@@ -48,17 +48,26 @@ for (let gi = 0; gi < GAMES; gi++) {
     }
     if (g.winner) break;
 
-    // Đấu giá: mọi người trả giá ngẫu nhiên, rồi để hết giờ
+    // Đấu giá: người khác trả giá ngẫu nhiên, rồi để hết giờ
     if (g.auction) {
       seen.auction++;
+      const a = g.auction, seller = g.player(a.seller), tile = a.tile;
+      assert(g.handle(seller.id, { type: 'bid', amount: a.floor + 10 }), 'người bán không được tự trả giá');
+      assert(g.handle(seller.id, { type: 'mortgage', tile }), 'không thế chấp ô đang đấu giá');
       for (const p of g.active()) {
-        const amt = g.auction.bid + 10 + rnd(60);
+        if (p.id === seller.id) continue;
+        const amt = Math.max(a.floor, a.bid + 10 + rnd(60));
         if (Math.random() < 0.5 && p.money >= amt) assert.strictEqual(g.handle(p.id, { type: 'bid', amount: amt }), null);
       }
       assert(g.handle(g.current().id, { type: 'roll' }), 'không được tung khi đang đấu giá');
+      const winner = a.bidder, price = a.bid, sm = seller.money;
       clock += 13000;
       assert(g.tick(), 'đấu giá phải kết thúc');
       assert.strictEqual(g.auction, null);
+      if (winner && !g.winner) {
+        assert.strictEqual(g.props[tile].owner, winner, 'người trả cao nhất nhận đất');
+        assert.strictEqual(seller.money, sm + price, 'tiền về người bán');
+      } else if (!winner) assert.strictEqual(g.props[tile].owner, seller.id, 'không ai trả thì đất vẫn của chủ');
       continue;
     }
 
@@ -74,6 +83,16 @@ for (let gi = 0; gi < GAMES; gi++) {
     const ph = g.turn.phase;
     if (p.money < 0) continue;
     const others = g.active().filter(o => o.id !== p.id);
+    // Chủ đất đem đất ra đấu giá
+    if ((ph === 'roll' || ph === 'done') && Math.random() < 0.03) {
+      const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id && !g.props[i].mortgaged).map(Number);
+      if (mine.length) {
+        const i = pick(mine);
+        const err = g.handle(p.id, { type: 'auctionStart', tile: i, floor: 10 + rnd(TILES[i].price) });
+        if (g.settings.auction) assert.strictEqual(err, null); else assert(err);
+        continue;
+      }
+    }
     if ((ph === 'roll' || ph === 'done') && Math.random() < 0.04 && others.length) {
       const o = pick(others);
       const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id).map(Number);

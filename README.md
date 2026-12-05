@@ -38,7 +38,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **12 con giáp:** mỗi người chọn 1 con ở phòng chờ, không ai trùng nhau.
 - **Xây theo cấp:** Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn.
 - **Ngân hàng cho vay** (nút 🏦 trên màn hình chơi).
-- **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** khi có người bỏ qua đất, **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
+- **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** đất của mình, **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
 - **Ô mới:** 🎉 Lễ hội (ô 20) và 🧳 Du lịch (ô 38).
 - **Âm thanh** cho từng hành động, **nhạc nền** (nút 🎵, mặc định tắt), **pháo hoa** khi thắng, hiệu ứng tiền bay, **camera theo quân cờ** (nút 📷).
 - **Đồng hồ lượt** và **thống kê cuối ván** (nút 📊): bảng số liệu và các danh hiệu vui.
@@ -51,7 +51,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | 🏆 Thắng nhanh | Bật |
 | 🧧 Sự kiện mỗi vòng | Bật |
 | 🔁 Mua lại đất (giá gấp đôi) | Bật |
-| 🔨 Đấu giá | Bật |
+| 🔨 Cho phép chủ đất đem đất ra đấu giá | Bật |
 | Giới hạn ván: 10/15/20/30 vòng hoặc 30/45/60/90 phút | Không giới hạn |
 | Thời gian mỗi lượt: 30/60/90/120 giây | 60 giây |
 
@@ -62,7 +62,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.
 - 1 xúc xắc: tung ra 6 được đi tiếp, ra 6 ba lần liên tiếp thì vào tù. Ở tù tung ra 6 thì được ra tù và tung thêm.
 - Mua đất hoặc bỏ qua. Dừng ở đất người khác thì trả tiền thuê. Đất đang thế chấp không thu tiền.
-- **Đấu giá:** bỏ qua đất trống thì cả bàn (kể cả người vừa bỏ qua) trả giá trong 12 giây, mỗi lần trả giá đồng hồ còn ít nhất 7 giây. Giá khởi điểm 10tr. Không ai trả thì đất vẫn trống.
+- **Đấu giá:** trong lượt của mình (trước khi tung hoặc sau khi xong việc, nếu đang nợ thì lúc nào trong lượt cũng được), chủ đất bấm vào ô của mình, đặt giá sàn (tối thiểu 10tr) rồi đem ra đấu giá. Những người khác trả giá trong 12 giây, mỗi lần trả giá đồng hồ còn ít nhất 7 giây. Người trả cao nhất nhận đất kèm công trình, tiền trả cho chủ đất. Không ai trả đủ giá sàn thì đất vẫn của chủ. Đất đang thế chấp không đem đấu giá được. Bỏ qua đất trống thì ô vẫn để trống.
 - **Mua lại:** sau khi trả tiền thuê, có thể mua lại ô đó với giá gấp đôi (giá đất + công trình). Chủ đất buộc phải bán. Không áp dụng cho ô có Khách sạn.
 - **Trao đổi:** trong lượt của mình (trước khi tung hoặc sau khi xong việc), gửi đề nghị đổi đất/tiền cho một người. Người kia Đồng ý hoặc Từ chối. Đề nghị bị huỷ khi hết lượt.
 - **🎉 Lễ hội:** chọn một thành phố của mình, tiền thuê ô đó x2 cho tới khi có lễ hội ở nơi khác.
