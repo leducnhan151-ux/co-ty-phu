@@ -139,7 +139,7 @@ function render() {
   renderHud();
   renderLog();
   renderChat();
-  if (modal && modal.kind !== 'trade') openModal(modal);
+  if (modal && modal.kind !== 'trade' && modal.kind !== 'donate') openModal(modal);
   celebrate(S.game);
 }
 
@@ -462,6 +462,7 @@ function openModal(m) {
   if (m.kind === 'tile') tileModal(m.i);
   else if (m.kind === 'bank') bankModal();
   else if (m.kind === 'trade') tradeModal();
+  else if (m.kind === 'donate') donateModal();
   else if (m.kind === 'stats') statsModal();
   $('modal').classList.remove('hidden');
 }
@@ -625,6 +626,33 @@ function tradeModal() {
   });
 }
 
+// Tặng tiền cho người khác (lúc nào cũng được, người nhận không cần đồng ý)
+function donateModal() {
+  const g = S.game;
+  const mine = playerById(me.id);
+  const others = g.players.filter(p => !p.bankrupt && p.id !== me.id);
+  if (!mine || mine.bankrupt || !others.length || g.winner) return closeModal();
+  const can = mine.money > 0;
+  $('modalBody').innerHTML = `<div class="mhead" style="background:#2e9d4a">🎁 Tặng tiền</div><div class="mcontent">
+    <label>Tặng cho
+      <select id="donateTo">${others.map(o => `<option value="${o.id}">${zEmoji(o.zodiac)} ${esc(o.name)} · đang có ${money(o.money)}</option>`).join('')}</select></label>
+    <label>Số tiền (tr) · bạn có ${money(mine.money)}<input id="donateAmount" type="number" min="1" step="10" value="50"></label>
+    <div class="quick">${[10, 50, 100, 200].map(v => `<button data-a="q" data-v="${v}">${v}</button>`).join('')}</div>
+    <div class="muted">Tiền chuyển ngay, người nhận không cần bấm đồng ý. Chỉ tặng được tiền mặt đang có.</div>
+    ${can ? '' : '<div class="warn">Bạn không có tiền mặt để tặng.</div>'}
+    <div class="mbtns"><button class="gold" data-a="send" ${can ? '' : 'disabled'}>Tặng</button><button data-close>Huỷ</button></div></div>`;
+  wireModal({
+    q: b => { $('donateAmount').value = b.dataset.v; },
+    send: () => {
+      const to = $('donateTo').value, amount = Math.floor(Number($('donateAmount').value));
+      socket.emit('action', { type: 'donate', to, amount }, res => {
+        if (res && res.error) toast(res.error);
+        else { closeModal(); toast(`Đã tặng ${playerById(to).name} ${money(amount)}`); }
+      });
+    },
+  });
+}
+
 // Thống kê ván
 function statsModal() {
   const g = S.game;
@@ -644,6 +672,7 @@ function statsModal() {
   r = best('maxMoney'); add('🤑', 'Từng giàu nhất', r, r && `có lúc cầm ${money(r.stats.maxMoney)} tiền mặt`);
   r = best('buyouts'); add('🔁', 'Thánh mua lại', r, r && `${r.stats.buyouts} lần mua lại đất`);
   r = best('auctionsWon'); add('🔨', 'Vua đấu giá', r, r && `thắng ${r.stats.auctionsWon} phiên`);
+  r = best('donated'); add('💝', 'Tấm lòng vàng', r, r && `tặng ${money(r.stats.donated)} cho bạn bè`);
   r = best('auctionsSold'); add('🏷️', 'Nhà buôn đất', r, r && `bán được ${r.stats.auctionsSold} ô qua đấu giá`);
   const topTile = Object.entries(g.tileRent).sort((a, b) => b[1] - a[1])[0];
   if (topTile) awards.push(`<div class="award"><span class="ai">📍</span><div><b>Ô hái ra tiền</b><br>${esc(BOARD.tiles[topTile[0]].name)} · thu ${money(topTile[1])}</div></div>`);
@@ -655,6 +684,7 @@ function statsModal() {
     ['Đã vay', p => money(p.stats.borrowed)], ['Trả lãi', p => money(p.stats.interest)],
     ['Qua Bắt đầu', p => p.stats.passGo], ['Vào tù', p => p.stats.jail],
     ['Rút thẻ', p => p.stats.cards], ['Trao đổi', p => p.stats.trades],
+    ['Đã tặng', p => money(p.stats.donated)], ['Được tặng', p => money(p.stats.received)],
   ];
   const sorted = [...ps].sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.worth - a.worth);
   const winner = g.winner && playerById(g.winner);
@@ -742,6 +772,7 @@ $('sfxBtn').classList.toggle('off', !soundState.sfx);
 $('musicBtn').classList.toggle('off', !soundState.music);
 $('bankBtn').addEventListener('click', () => openModal({ kind: 'bank' }));
 $('tradeBtn').addEventListener('click', () => openModal({ kind: 'trade' }));
+$('donateBtn').addEventListener('click', () => openModal({ kind: 'donate' }));
 $('statsBtn').addEventListener('click', () => openModal({ kind: 'stats' }));
 $('chatForm').addEventListener('submit', e => {
   e.preventDefault();

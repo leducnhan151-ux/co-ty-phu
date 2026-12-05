@@ -155,4 +155,19 @@ function setup(opts = {}) {
   off.tick(400); off.tick(4000); assert.strictEqual(off.g.current().id, off.A.id, 'tắt thì không tự chuyển');
   console.log('✔ Tự kết thúc lượt sau 3 giây, Chờ đã, đang nợ, tắt được'); }
 
+// 12. Tặng tiền: lúc nào cũng được, không quá tiền mặt, giúp người nhận hết nợ
+{ const { g, A, B, C } = setup();
+  assert(!require('../board').EVENTS.some(e => e.key === 'charity'), 'bỏ sự kiện tặng tiền ngẫu nhiên');
+  assert.strictEqual(g.handle(C.id, { type: 'donate', to: B.id, amount: 100 }), null, 'không cần tới lượt');
+  assert.strictEqual(C.money, 1400); assert.strictEqual(B.money, 1600);
+  assert(g.handle(C.id, { type: 'donate', to: B.id, amount: 1401 }), 'không quá tiền mặt');
+  assert(g.handle(C.id, { type: 'donate', to: C.id, amount: 10 }), 'không tự tặng mình');
+  assert(g.handle(C.id, { type: 'donate', to: B.id, amount: 0 }), 'số tiền phải dương');
+  A.money = -50; A.debtTo = null; A.debtLast = 50;
+  assert(g.handle(A.id, { type: 'donate', to: B.id, amount: 10 }), 'đang nợ không tặng được');
+  assert.strictEqual(g.handle(B.id, { type: 'donate', to: A.id, amount: 80 }), null);
+  assert.strictEqual(A.money, 30); assert.strictEqual(A.debtLast, 0, 'người nhận hết nợ');
+  assert.strictEqual(B.stats.donated, 80); assert.strictEqual(A.stats.received, 80);
+  console.log('✔ Tặng tiền tự nguyện'); }
+
 console.log('Tất cả luật OK');

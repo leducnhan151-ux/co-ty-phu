@@ -120,7 +120,6 @@ const EVENTS = [
   { key: 'tourism', icon: '🚌', name: 'Cao điểm về quê', text: 'Tiền thuê bến xe gấp đôi trong vòng này.' },
   { key: 'cheapBuild', icon: '🧱', name: 'Vật liệu giảm giá', text: 'Chi phí xây dựng giảm 50% trong vòng này.' },
   { key: 'tax', icon: '🧾', name: 'Thanh tra thuế', text: 'Mỗi người nộp 50tr tiền thuế.' },
-  { key: 'charity', icon: '🤝', name: 'Lá lành đùm lá rách', text: 'Người nhiều tiền mặt nhất tặng 100tr cho người ít tiền nhất.' },
 ];
 
 module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS };

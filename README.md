@@ -38,7 +38,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **12 con giáp:** mỗi người chọn 1 con ở phòng chờ, không ai trùng nhau.
 - **Xây theo cấp:** Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn.
 - **Ngân hàng cho vay** (nút 🏦 trên màn hình chơi).
-- **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** đất của mình, **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
+- **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** đất của mình, **tặng tiền** (nút 🎁), **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
 - **Ô mới:** 🎉 Lễ hội (ô 20) và 🧳 Du lịch (ô 38).
 - **Âm thanh** cho từng hành động, **nhạc nền** (nút 🎵, mặc định tắt), **pháo hoa** khi thắng, hiệu ứng tiền bay, **camera theo quân cờ** (nút 📷).
 - **Đồng hồ lượt** và **thống kê cuối ván** (nút 📊): bảng số liệu và các danh hiệu vui.
@@ -66,9 +66,10 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Đấu giá:** trong lượt của mình (trước khi tung hoặc sau khi xong việc, nếu đang nợ thì lúc nào trong lượt cũng được), chủ đất bấm vào ô của mình, đặt giá sàn (tối thiểu 10tr) rồi đem ra đấu giá. Những người khác trả giá trong 12 giây, mỗi lần trả giá đồng hồ còn ít nhất 7 giây. Người trả cao nhất nhận đất kèm công trình, tiền trả cho chủ đất. Không ai trả đủ giá sàn thì đất vẫn của chủ. Đất đang thế chấp không đem đấu giá được. Bỏ qua đất trống thì ô vẫn để trống.
 - **Mua lại:** sau khi trả tiền thuê, có thể mua lại ô đó với giá gấp đôi (giá đất + công trình). Chủ đất buộc phải bán. Không áp dụng cho ô có Khách sạn.
 - **Trao đổi:** trong lượt của mình (trước khi tung hoặc sau khi xong việc), gửi đề nghị đổi đất/tiền cho một người. Người kia Đồng ý hoặc Từ chối. Đề nghị bị huỷ khi hết lượt.
+- **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.
 - **🎉 Lễ hội:** chọn một thành phố của mình, tiền thuê ô đó x2 cho tới khi có lễ hội ở nơi khác.
 - **🧳 Du lịch:** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.
-- **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌧️ Triều cường (thuê nhóm Hồng và Cam giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), 🚌 Cao điểm về quê (thuê bến xe x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr), 🤝 Lá lành đùm lá rách (người giàu nhất tặng 100tr cho người nghèo nhất).
+- **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌧️ Triều cường (thuê nhóm Hồng và Cam giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), 🚌 Cao điểm về quê (thuê bến xe x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr).
 - **Thắng nhanh:** độc quyền 3 nhóm màu, hoặc sở hữu tất cả thành phố trên 1 cạnh bàn cờ.
 - **Giới hạn ván:** hết số vòng hoặc hết giờ thì người có tổng tài sản cao nhất thắng.
 - **Tự kết thúc lượt:** đi xong (không còn phải mua/chọn gì, không nợ) thì game đếm 3 giây rồi tự chuyển lượt. Mỗi thao tác mới (xây nhà, vay...) đếm lại từ đầu. Bấm "✋ Chờ đã", hoặc mở Trao đổi/Ngân hàng/ô đất của mình, thì dừng đếm cho tới khi tự bấm Kết thúc lượt.

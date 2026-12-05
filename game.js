@@ -63,7 +63,7 @@ class Game {
       money: START_MONEY, loan: 0, pos: 0, inJail: false, jailTurns: 0,
       jailCards: [], bankrupt: false, debtTo: null, debtLast: 0,
       stats: { rentPaid: 0, rentGot: 0, jail: 0, bought: 0, buildSpent: 0, borrowed: 0, interest: 0,
-        cards: 0, passGo: 0, maxMoney: START_MONEY, auctionsWon: 0, auctionsSold: 0, buyouts: 0, trades: 0, taxPaid: 0 },
+        cards: 0, passGo: 0, maxMoney: START_MONEY, auctionsWon: 0, auctionsSold: 0, donated: 0, received: 0, buyouts: 0, trades: 0, taxPaid: 0 },
     })));
     this.props = {};
     TILES.forEach((t, i) => {
@@ -117,7 +117,7 @@ class Game {
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
       'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
-    if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt'].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
+    if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt', 'donate'].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.auction && ['sell', 'mortgage'].includes(a.type) && Number(a.tile) === this.auction.tile) return 'Ô này đang được đấu giá';
     if (a.type === 'borrow' && !isCur && p.money >= 0) return 'Chỉ vay được trong lượt của bạn (hoặc khi đang nợ)';
     const idx = Number(a.tile);
@@ -150,6 +150,7 @@ class Game {
       case 'tradeAccept': err = this.acceptTrade(p); break;
       case 'tradeDecline': err = this.declineTrade(p); break;
       case 'tradeCancel': err = this.cancelTrade(p); break;
+      case 'donate': err = this.donate(p, a.to, Number(a.amount)); break;
       default: err = 'Hành động không hợp lệ';
     }
     if (!err) {
@@ -387,15 +388,6 @@ class Game {
     this.addLog(`${e.icon} Sự kiện: ${e.name}. ${e.text}`);
     if (def.key === 'tet') alive.forEach(p => { p.money += 100; this.clearDebt(p); });
     if (def.key === 'tax') alive.forEach(p => { p.stats.taxPaid += 50; this.pay(p, 50, null); });
-    if (def.key === 'charity' && alive.length > 1) {
-      const sorted = [...alive].sort((a, b) => b.money - a.money);
-      const rich = sorted[0], poor = sorted[sorted.length - 1];
-      if (rich !== poor && rich.money > 0) {
-        this.pay(rich, 100, poor);
-        this.clearDebt(poor);
-        this.addLog(`${rich.name} tặng ${poor.name} 100tr.`);
-      }
-    }
   }
 
   // ---------- Movement ----------
@@ -624,6 +616,22 @@ class Game {
     }
     this.afterAction();
     this.resetTimer();
+  }
+
+  // ---------- Tặng tiền (tự nguyện, lúc nào cũng được) ----------
+  donate(p, toId, amount) {
+    const to = this.player(toId);
+    if (!to || to.bankrupt || to.id === p.id) return 'Chọn người để tặng';
+    if (!Number.isInteger(amount) || amount < 1) return 'Số tiền không hợp lệ';
+    if (p.money <= 0) return 'Bạn không có tiền mặt để tặng';
+    if (amount > p.money) return `Bạn chỉ có ${p.money}tr tiền mặt`;
+    p.money -= amount;
+    to.money += amount;
+    p.stats.donated += amount;
+    to.stats.received += amount;
+    this.clearDebt(to);
+    this.addLog(`🎁 ${p.name} tặng ${to.name} ${amount}tr.`);
+    return null;
   }
 
   // ---------- Trao đổi ----------
