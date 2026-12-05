@@ -38,6 +38,22 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **12 con giáp:** mỗi người chọn 1 con ở phòng chờ, không ai trùng nhau.
 - **Xây theo cấp:** Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn.
 - **Ngân hàng cho vay** (nút 🏦 trên màn hình chơi).
+- **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** khi có người bỏ qua đất, **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
+- **Ô mới:** 🎉 Lễ hội (ô 20) và 🧳 Du lịch (ô 38).
+- **Âm thanh** cho từng hành động, **nhạc nền** (nút 🎵, mặc định tắt), **pháo hoa** khi thắng, hiệu ứng tiền bay, **camera theo quân cờ** (nút 📷).
+- **Đồng hồ lượt** và **thống kê cuối ván** (nút 📊): bảng số liệu và các danh hiệu vui.
+
+### Luật chủ phòng bật/tắt ở phòng chờ
+
+| Luật | Mặc định |
+|---|---|
+| Số xúc xắc (1 hoặc 2) | 2 |
+| 🏆 Thắng nhanh | Bật |
+| 🧧 Sự kiện mỗi vòng | Bật |
+| 🔁 Mua lại đất (giá gấp đôi) | Bật |
+| 🔨 Đấu giá | Bật |
+| Giới hạn ván: 10/15/20/30 vòng hoặc 30/45/60/90 phút | Không giới hạn |
+| Thời gian mỗi lượt: 30/60/90/120 giây | 60 giây |
 
 ## Luật đã cài
 
@@ -45,19 +61,28 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - Chủ phòng chọn chơi **2 xúc xắc** hoặc **1 xúc xắc** ở phòng chờ.
 - 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.
 - 1 xúc xắc: tung ra 6 được đi tiếp, ra 6 ba lần liên tiếp thì vào tù. Ở tù tung ra 6 thì được ra tù và tung thêm.
-- Mua đất hoặc bỏ qua (không có đấu giá). Dừng ở đất người khác thì trả tiền thuê. Đất đang thế chấp không thu tiền.
+- Mua đất hoặc bỏ qua. Dừng ở đất người khác thì trả tiền thuê. Đất đang thế chấp không thu tiền.
+- **Đấu giá:** bỏ qua đất trống thì cả bàn (kể cả người vừa bỏ qua) trả giá trong 12 giây, mỗi lần trả giá đồng hồ còn ít nhất 7 giây. Giá khởi điểm 10tr. Không ai trả thì đất vẫn trống.
+- **Mua lại:** sau khi trả tiền thuê, có thể mua lại ô đó với giá gấp đôi (giá đất + công trình). Chủ đất buộc phải bán. Không áp dụng cho ô có Khách sạn.
+- **Trao đổi:** trong lượt của mình (trước khi tung hoặc sau khi xong việc), gửi đề nghị đổi đất/tiền cho một người. Người kia Đồng ý hoặc Từ chối. Đề nghị bị huỷ khi hết lượt.
+- **🎉 Lễ hội:** chọn một thành phố của mình, tiền thuê ô đó x2 cho tới khi có lễ hội ở nơi khác.
+- **🧳 Du lịch:** bay tới bất kỳ ô nào. Đi qua Xuất phát vẫn nhận 200tr.
+- **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌀 Bão miền Trung (thuê nhóm Bắc Trung Bộ và Miền Trung giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), ✈️ Mùa du lịch (thuê sân bay x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr), 🤝 Lá lành đùm lá rách (người giàu nhất tặng 100tr cho người nghèo nhất).
+- **Thắng nhanh:** độc quyền 3 nhóm màu, hoặc sở hữu tất cả thành phố trên 1 cạnh bàn cờ.
+- **Giới hạn ván:** hết số vòng hoặc hết giờ thì người có tổng tài sản cao nhất thắng.
+- **Hết giờ lượt:** game tự làm thay (tung xúc xắc, bỏ qua, kết thúc lượt). Đang nợ mà hết giờ thì phá sản.
 - **Xây theo cấp:** khi vừa mua đất hoặc dừng ở đất của mình, chọn xây thẳng lên cấp mong muốn và trả một lần (mỗi cấp tốn bằng "giá xây" của ô). Không cần sở hữu cả nhóm màu. Mỗi lần dừng được xây một lần.
 - Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.
 - **Ngân hàng:** vay tối đa 50% tài sản ròng. Mỗi lần đi qua Xuất phát tự trừ lãi 10% khoản vay. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
 - Sân bay: 25/50/100/200tr. Nhà máy điện/nước: 4× hoặc 10× tổng xúc xắc.
-- Thuế thu nhập 200tr, thuế xa xỉ 100tr. Có 13 thẻ Cơ hội và 13 thẻ Khí vận.
+- Thuế thu nhập 200tr. Có 13 thẻ Cơ hội và 13 thẻ Khí vận.
 - Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.
 - Thế chấp nhận nửa giá đất (phải hạ hết công trình trước). Chuộc lại mất nửa giá đất + 10%. Hạ 1 cấp công trình nhận nửa giá xây.
 - Nợ tiền: phải hạ cấp nhà, thế chấp hoặc vay ngân hàng để trả. Không trả được thì phá sản, tài sản chuyển cho chủ nợ (hoặc về ngân hàng).
 - Người cuối cùng còn trụ lại thắng. Chủ phòng có thể kết thúc sớm, khi đó người có tổng tài sản cao nhất thắng.
 - Nếu một người mất kết nối đúng lượt của họ, người khác có thể bấm "Bỏ lượt" để ván không bị kẹt.
 
-**Chưa có:** trao đổi hoặc mua bán đất giữa người chơi, đấu giá đất, giới hạn số nhà của ngân hàng.
+**Chưa có:** bot (máy chơi thay), lưu ván, giới hạn số nhà của ngân hàng.
 
 ## Cấu trúc code
 
@@ -67,5 +92,8 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |
 | `public/board3d.js` | Bàn cờ 3D: mặt bàn, quân cờ, nhà theo cấp, xúc xắc, camera |
-| `public/` | Giao diện: phòng chờ, nút hành động, ngân hàng, nhật ký, chat |
-| `test/simulate.js` | Mô phỏng nhiều ván với bot ngẫu nhiên để kiểm tra logic (`npm test`) |
+| `public/sound.js` | Âm thanh và nhạc nền tạo bằng Web Audio (không cần file nhạc) |
+| `public/fx.js` | Pháo hoa khi thắng |
+| `public/` | Giao diện: phòng chờ, nút hành động, ngân hàng, trao đổi, đấu giá, thống kê, nhật ký, chat |
+| `test/rules.js` | Kiểm tra từng luật mới (lễ hội, du lịch, mua lại, đấu giá, trao đổi, thắng nhanh, hết giờ, giới hạn, sự kiện, thống kê) |
+| `test/simulate.js` | Mô phỏng nhiều ván với lựa chọn ngẫu nhiên để kiểm tra logic (`npm test`) |

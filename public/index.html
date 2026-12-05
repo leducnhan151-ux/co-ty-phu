@@ -36,12 +36,41 @@
       <ul id="memberList"></ul>
       <label>Chọn con giáp của bạn</label>
       <div id="zodiacGrid"></div>
-      <label>Số xúc xắc
-        <select id="diceSelect">
-          <option value="2">🎲🎲 2 xúc xắc (tung đôi được đi tiếp)</option>
-          <option value="1">🎲 1 xúc xắc (tung ra 6 được đi tiếp)</option>
-        </select>
-      </label>
+      <fieldset id="settingsBox">
+        <legend>⚙️ Luật chơi <span id="settingsNote" class="muted"></span></legend>
+        <label class="row2">Số xúc xắc
+          <select data-set="diceCount">
+            <option value="2">🎲🎲 2 xúc xắc (tung đôi được đi tiếp)</option>
+            <option value="1">🎲 1 xúc xắc (tung ra 6 được đi tiếp)</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" data-set="quickWin"> 🏆 Thắng nhanh: độc quyền 3 nhóm màu hoặc cả 1 cạnh</label>
+        <label class="check"><input type="checkbox" data-set="events"> 🧧 Sự kiện ngẫu nhiên mỗi vòng</label>
+        <label class="check"><input type="checkbox" data-set="buyout"> 🔁 Mua lại đất người khác (giá gấp đôi)</label>
+        <label class="check"><input type="checkbox" data-set="auction"> 🔨 Đấu giá khi có người bỏ qua đất</label>
+        <label class="row2">Giới hạn ván
+          <select data-set="limit">
+            <option value="0">Không giới hạn</option>
+            <option value="r10">10 vòng</option>
+            <option value="r15">15 vòng</option>
+            <option value="r20">20 vòng</option>
+            <option value="r30">30 vòng</option>
+            <option value="m30">30 phút</option>
+            <option value="m45">45 phút</option>
+            <option value="m60">60 phút</option>
+            <option value="m90">90 phút</option>
+          </select>
+        </label>
+        <label class="row2">Thời gian mỗi lượt
+          <select data-set="turnSeconds">
+            <option value="0">Không giới hạn</option>
+            <option value="30">30 giây</option>
+            <option value="60">60 giây</option>
+            <option value="90">90 giây</option>
+            <option value="120">120 giây</option>
+          </select>
+        </label>
+      </fieldset>
       <button id="startBtn" class="primary">Bắt đầu ván</button>
       <p id="waitText" class="muted"></p>
       <button id="leaveBtn" class="link">Rời phòng</button>
@@ -54,17 +83,29 @@
       <div id="three"></div>
       <div id="hudTop">
         <div id="turnText"></div>
+        <div id="timerBar" class="hidden"><div id="timerFill"></div><span id="timerText"></span></div>
         <div id="diceText"></div>
+        <div id="roundText"></div>
+        <div id="eventText" class="hidden"></div>
       </div>
       <div id="hudBtns">
-        <button id="viewBtn" title="Đưa camera về góc nhìn ban đầu">🎥 Góc nhìn</button>
-        <button id="bankBtn">🏦 Ngân hàng</button>
+        <button id="tradeBtn" title="Trao đổi đất với người khác">🤝<span> Trao đổi</span></button>
+        <button id="bankBtn" title="Ngân hàng">🏦<span> Ngân hàng</span></button>
+        <button id="statsBtn" title="Thống kê ván">📊<span> Thống kê</span></button>
+        <button id="viewBtn" title="Về góc nhìn ban đầu">🎥</button>
+        <button id="followBtn" title="Camera theo quân cờ">📷</button>
+        <button id="sfxBtn" title="Bật/tắt âm thanh">🔊</button>
+        <button id="musicBtn" title="Bật/tắt nhạc nền">🎵</button>
       </div>
       <div id="cardBox" class="hidden"></div>
+      <div id="tradeBox" class="hidden"></div>
+      <div id="auctionBox" class="hidden"></div>
       <div id="hudBottom">
+        <div id="pickBox" class="hidden"></div>
         <div id="buildBox" class="hidden"></div>
         <div id="actions"></div>
       </div>
+      <div id="emoteBar"></div>
       <div id="hint">Kéo để xoay · Cuộn/chụm để phóng to · Bấm vào ô để xem chi tiết</div>
     </div>
     <aside id="side">
@@ -82,17 +123,17 @@
         <summary>📖 Luật chơi</summary>
         <ul>
           <li>Mỗi người bắt đầu với <b>1.500tr</b>. Đi qua Xuất phát nhận <b>200tr</b>.</li>
-          <li>Chủ phòng chọn chơi 2 xúc xắc hoặc 1 xúc xắc.</li>
-          <li>2 xúc xắc: tung được đôi thì đi tiếp, 3 lần đôi liên tiếp thì vào tù.</li>
-          <li>1 xúc xắc: tung ra 6 thì đi tiếp, 3 lần ra 6 liên tiếp thì vào tù.</li>
-          <li>Dừng ở đất trống: được mua hoặc bỏ qua. Dừng ở đất người khác: trả tiền thuê.</li>
-          <li><b>Xây theo cấp:</b> khi vừa mua đất hoặc dừng ở đất của mình, chọn xây thẳng lên Nhà cấp 4, Nhà phố, Biệt thự, Cao ốc hoặc Khách sạn. Trả một lần, mỗi lần dừng được xây một lần.</li>
-          <li>Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.</li>
-          <li>Sân bay: 25/50/100/200tr theo số sân bay sở hữu. Nhà máy: 4 lần (hoặc 10 lần nếu có cả 2) tổng xúc xắc.</li>
-          <li>Ở tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (1 xúc xắc: ra 6, được tung thêm). Sau 3 lượt phải nộp 50tr.</li>
-          <li><b>Ngân hàng:</b> vay tối đa 50% tài sản ròng. Mỗi lần qua Xuất phát trả lãi 10% khoản vay. Trả nợ bất cứ lúc nào trong lượt của mình. Phá sản khi còn nợ vay thì đất về ngân hàng.</li>
-          <li>Thế chấp đất nhận nửa giá, chuộc lại mất nửa giá + 10%. Hạ 1 cấp công trình nhận nửa giá xây.</li>
-          <li>Hết tiền: hạ cấp nhà, thế chấp hoặc vay để trả nợ, nếu không được thì phá sản. Người cuối cùng còn lại thắng.</li>
+          <li>2 xúc xắc: tung đôi được đi tiếp, đôi 3 lần liên tiếp thì vào tù. 1 xúc xắc: tung ra 6 tương tự.</li>
+          <li>Dừng ở đất trống: mua, hoặc bỏ qua để cả bàn <b>đấu giá</b>. Dừng ở đất người khác: trả tiền thuê, rồi có thể <b>mua lại</b> với giá gấp đôi (đất + công trình, trừ Khách sạn).</li>
+          <li><b>Xây theo cấp:</b> khi vừa mua/dừng ở đất của mình, chọn xây thẳng lên Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn.</li>
+          <li><b>🎉 Lễ hội:</b> chọn một thành phố của mình, tiền thuê x2 cho tới khi có lễ hội ở nơi khác.</li>
+          <li><b>🧳 Du lịch:</b> bay tới ô bất kỳ (qua Xuất phát vẫn nhận 200tr).</li>
+          <li><b>🤝 Trao đổi:</b> trong lượt của mình, đề nghị đổi đất/tiền với người khác.</li>
+          <li><b>🏆 Thắng nhanh:</b> độc quyền 3 nhóm màu hoặc tất cả thành phố trên 1 cạnh.</li>
+          <li><b>🧧 Sự kiện:</b> đầu mỗi vòng có 1 sự kiện ảnh hưởng cả bàn.</li>
+          <li><b>🏦 Ngân hàng:</b> vay tối đa 50% tài sản ròng, lãi 10% mỗi lần qua Xuất phát.</li>
+          <li>Hết giờ lượt: game tự làm thay (tung, bỏ qua, kết thúc). Đang nợ mà hết giờ thì phá sản.</li>
+          <li>Hết tiền: hạ cấp nhà, thế chấp hoặc vay để trả nợ, nếu không được thì phá sản.</li>
         </ul>
       </details>
     </aside>

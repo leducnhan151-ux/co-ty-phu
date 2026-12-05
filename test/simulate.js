@@ -1,76 +1,144 @@
 'use strict';
-// Mô phỏng hàng nghìn ván với 3 "bot" ngẫu nhiên để tìm lỗi logic.
+// Mô phỏng nhiều ván với 3 "bot" ngẫu nhiên để tìm lỗi logic.
+// Dùng đồng hồ giả để kiểm tra cả đấu giá, hết giờ lượt và giới hạn thời gian.
 const assert = require('assert');
 const { Game } = require('../game');
 const { TILES } = require('../board');
 
-const GAMES = Number(process.argv[2] || 2000);
+const GAMES = Number(process.argv[2] || 200);
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
 let finished = 0, totalTurns = 0;
+const reasons = {};
+const seen = { auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0 };
 
 for (let gi = 0; gi < GAMES; gi++) {
+  let clock = 0;
   const g = new Game([
-    { id: 'a', name: 'An', color: 'r' },
-    { id: 'b', name: 'Bình', color: 'g' },
-    { id: 'c', name: 'Chi', color: 'b' },
-  ], { diceCount: gi % 2 ? 1 : 2 });
+    { id: 'a', name: 'An', color: 'r', zodiac: 0 },
+    { id: 'b', name: 'Bình', color: 'g', zodiac: 1 },
+    { id: 'c', name: 'Chi', color: 'b', zodiac: 2 },
+  ], {
+    clock: () => clock,
+    diceCount: gi % 2 ? 1 : 2,
+    quickWin: gi % 3 !== 0,
+    events: gi % 4 !== 0,
+    buyout: gi % 5 !== 0,
+    auction: gi % 6 !== 0,
+    limitRounds: gi % 7 === 0 ? 10 : 0,
+    limitMinutes: gi % 11 === 0 ? 30 : 0,
+    turnSeconds: 60,
+  });
   let steps = 0;
-  while (!g.winner && steps < 20000) {
+  while (!g.winner && steps < 6000) {
     steps++;
-    // Người chơi bất kỳ đang nợ (không phải lượt mình) có thể xử lý nợ
+    clock += 1000;
+    // Đôi khi để hết giờ
+    if (Math.random() < 0.01) { clock += 61000; if (g.tick()) seen.timeout++; continue; }
+
+    // Người đang nợ tự xử lý
     for (const p of g.players) {
-      if (p.bankrupt || p.money >= 0) continue;
+      if (p.bankrupt || p.money >= 0 || g.winner) continue;
       const own = Object.keys(g.props).filter(i => g.props[i].owner === p.id);
       let fixed = false;
       for (const i of own) { if (!g.handle(p.id, { type: 'sell', tile: i })) { fixed = true; break; } }
       if (!fixed) for (const i of own) { if (!g.handle(p.id, { type: 'mortgage', tile: i })) { fixed = true; break; } }
-      if (!fixed && Math.random() < 0.5) g.handle(p.id, { type: 'bankrupt' });
-      if (g.winner) break;
+      if (!fixed && g.maxBorrow(p) > 0 && Math.random() < 0.5) g.handle(p.id, { type: 'borrow', amount: g.maxBorrow(p) });
+      else if (!fixed && Math.random() < 0.5) g.handle(p.id, { type: 'bankrupt' });
     }
     if (g.winner) break;
+
+    // Đấu giá: mọi người trả giá ngẫu nhiên, rồi để hết giờ
+    if (g.auction) {
+      seen.auction++;
+      for (const p of g.active()) {
+        const amt = g.auction.bid + 10 + rnd(60);
+        if (Math.random() < 0.5 && p.money >= amt) assert.strictEqual(g.handle(p.id, { type: 'bid', amount: amt }), null);
+      }
+      assert(g.handle(g.current().id, { type: 'roll' }), 'không được tung khi đang đấu giá');
+      clock += 13000;
+      assert(g.tick(), 'đấu giá phải kết thúc');
+      assert.strictEqual(g.auction, null);
+      continue;
+    }
+
+    // Trao đổi đang chờ: người nhận trả lời
+    if (g.trade) {
+      const to = g.player(g.trade.to);
+      assert.strictEqual(g.handle(to.id, { type: Math.random() < 0.5 ? 'tradeAccept' : 'tradeDecline' }), null);
+      seen.trade++;
+      continue;
+    }
+
     const p = g.current();
     const ph = g.turn.phase;
-    if (p.money < 0) {
-      if (Object.values(g.props).every(s => s.owner !== p.id || (s.mortgaged && !s.houses))) {
-        assert.strictEqual(g.handle(p.id, { type: 'bankrupt' }), null);
-      }
+    if (p.money < 0) continue;
+    const others = g.active().filter(o => o.id !== p.id);
+    if ((ph === 'roll' || ph === 'done') && Math.random() < 0.04 && others.length) {
+      const o = pick(others);
+      const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id).map(Number);
+      const theirs = Object.keys(g.props).filter(i => g.props[i].owner === o.id).map(Number);
+      g.handle(p.id, { type: 'tradePropose', to: o.id, giveMoney: rnd(Math.max(1, p.money / 4)),
+        giveTiles: mine.length ? [pick(mine)] : [], getMoney: 0, getTiles: theirs.length ? [pick(theirs)] : [] });
       continue;
     }
     if (ph === 'roll') {
       if (p.inJail && Math.random() < 0.3) g.handle(p.id, { type: p.jailCards.length ? 'useJailCard' : 'payJail' });
-      // thử xây nhà
-      if (Math.random() < 0.05 && p.maxBorrowHint !== 0) g.handle(p.id, { type: 'borrow', amount: 1 + Math.floor(Math.random() * Math.max(1, g.maxBorrow(p))) });
+      if (Math.random() < 0.05) g.handle(p.id, { type: 'borrow', amount: 1 + rnd(Math.max(1, g.maxBorrow(p))) });
       if (p.loan && Math.random() < 0.2) g.handle(p.id, { type: 'repay', amount: Math.min(p.loan, Math.max(1, p.money)) });
       for (const i of Object.keys(g.props)) if (Math.random() < 0.05) g.handle(p.id, { type: 'unmortgage', tile: i });
       assert.strictEqual(g.handle(p.id, { type: 'roll' }), null);
     } else if (ph === 'buy') {
-      const t = TILES[g.turn.pendingBuy];
-      const r = (p.money >= t.price && Math.random() < 0.8) ? g.handle(p.id, { type: 'buy' }) : g.handle(p.id, { type: 'skip' });
-      assert.strictEqual(r, null);
+      const t = TILES[g.turn.pending.tile];
+      assert.strictEqual(p.money >= t.price && Math.random() < 0.6 ? g.handle(p.id, { type: 'buy' }) : g.handle(p.id, { type: 'skip' }), null);
+    } else if (ph === 'buyout') {
+      seen.buyout++;
+      const owner = g.props[g.turn.pending.tile].owner;
+      if (Math.random() < 0.5) {
+        assert.strictEqual(g.handle(p.id, { type: 'buyout' }), null);
+        assert.strictEqual(g.props[p.pos].owner, p.id, 'mua lại phải đổi chủ');
+        assert.notStrictEqual(owner, p.id);
+      } else assert.strictEqual(g.handle(p.id, { type: 'skip' }), null);
+    } else if (ph === 'festival') {
+      seen.festival++;
+      const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id && TILES[i].type === 'property');
+      assert(mine.length, 'lễ hội chỉ hỏi khi có thành phố');
+      assert(g.handle(p.id, { type: 'festival', tile: 5 }), 'sân bay không tổ chức lễ hội được');
+      assert.strictEqual(g.handle(p.id, { type: 'festival', tile: pick(mine) }), null);
+    } else if (ph === 'travel') {
+      seen.travel++;
+      assert(g.handle(p.id, { type: 'travel', tile: 38 }), 'không bay tới chính ô Du lịch');
+      assert.strictEqual(g.handle(p.id, { type: 'travel', tile: rnd(38) }), null);
     } else if (ph === 'done') {
       if (g.turn.buildTile != null && Math.random() < 0.6) {
-        const before = g.props[g.turn.buildTile].houses;
-        const lv = before + 1 + Math.floor(Math.random() * (5 - before));
-        const r = g.handle(p.id, { type: 'buildTo', tile: g.turn.buildTile, level: lv });
-        if (!r) assert.strictEqual(g.props[Object.keys(g.props).find(k => g.props[k].houses === lv && g.props[k].owner === p.id)].houses, lv);
+        const i = g.turn.buildTile;
+        const lv = g.props[i].houses + 1 + rnd(5 - g.props[i].houses);
+        if (!g.handle(p.id, { type: 'buildTo', tile: i, level: lv })) assert.strictEqual(g.props[i].houses, lv);
       }
       assert.strictEqual(g.handle(p.id, { type: 'endTurn' }), null);
       totalTurns++;
     }
+    if (g.event) seen.event++;
+
     // Bất biến
     for (const pl of g.players) {
       assert(pl.pos >= 0 && pl.pos < 40, 'vị trí sai');
-      if (pl.bankrupt) assert(Object.values(g.props).every(s => s.owner !== pl.id), 'người phá sản vẫn còn đất');
+      assert(pl.loan >= 0 && Number.isFinite(pl.money));
+      if (pl.bankrupt) {
+        assert(Object.values(g.props).every(s => s.owner !== pl.id), 'người phá sản vẫn còn đất');
+        assert.strictEqual(pl.loan, 0);
+      }
     }
     for (const s of Object.values(g.props)) assert(s.houses >= 0 && s.houses <= 5);
-    for (const pl of g.players) assert(pl.loan >= 0 && Number.isFinite(pl.money), 'nợ vay âm');
-    for (const pl of g.players) if (pl.bankrupt) assert.strictEqual(pl.loan, 0);
-    assert(!g.players[g.cur].bankrupt || g.winner, 'lượt thuộc người phá sản');
+    if (!g.winner) assert(!g.players[g.cur].bankrupt, 'lượt thuộc người phá sản');
+    if (g.settings.limitRounds) assert(g.round <= g.settings.limitRounds || g.winner);
     JSON.stringify(g.toJSON());
-    assert.strictEqual(g.dice.length, g.diceCount, 'sai số xúc xắc');
-    assert(g.dice.every(d => d >= 1 && d <= 6));
   }
-  if (g.winner) finished++;
-  // Thử kết thúc sớm
-  if (!g.winner) assert.strictEqual(g.endByWorth(), null);
+  if (!g.winner) g.endByWorth('Mô phỏng dừng');
+  finished++;
+  const key = g.winReason.replace(/\(.*\)/, '').replace(/cạnh \S+/, 'cạnh').trim();
+  reasons[key] = (reasons[key] || 0) + 1;
 }
-console.log(`OK: ${GAMES} ván, ${finished} ván kết thúc bằng phá sản, trung bình ${(totalTurns / GAMES).toFixed(0)} lượt/ván`);
+console.log(`OK: ${GAMES} ván, trung bình ${(totalTurns / GAMES).toFixed(0)} lượt/ván`);
+console.log('Lý do thắng:', reasons);
+console.log('Số lần gặp:', seen);

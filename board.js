@@ -37,7 +37,7 @@ const TILES = [
   { type: 'chest', name: 'Khí vận' },                                    // 17
   P('Huế', 'orange', 180, 100, [14, 70, 200, 550, 750, 950]),            // 18
   P('Quy Nhơn', 'orange', 200, 100, [16, 80, 220, 600, 800, 1000]),      // 19
-  { type: 'parking', name: 'Nghỉ chân' },                                // 20
+  { type: 'festival', name: 'Lễ hội' },                                  // 20
   P('Hội An', 'red', 220, 150, [18, 90, 250, 700, 875, 1050]),           // 21
   { type: 'chance', name: 'Cơ hội' },                                    // 22
   P('Cần Thơ', 'red', 220, 150, [18, 90, 250, 700, 875, 1050]),          // 23
@@ -55,7 +55,7 @@ const TILES = [
   A('Sân bay Tân Sơn Nhất'),                                             // 35
   { type: 'chance', name: 'Cơ hội' },                                    // 36
   P('Hà Nội', 'darkblue', 350, 200, [35, 175, 500, 1100, 1300, 1500]),   // 37
-  { type: 'tax', name: 'Thuế xa xỉ', amount: 100 },                      // 38
+  { type: 'travel', name: 'Du lịch' },                                   // 38
   P('TP. Hồ Chí Minh', 'darkblue', 400, 200, [50, 200, 600, 1400, 1700, 2000]), // 39
 ];
 
@@ -110,4 +110,16 @@ const ZODIAC = [
 // Cấp công trình: chỉ số = số "nhà" (tra bảng tiền thuê rent[cấp])
 const LEVELS = ['Đất trống', 'Nhà cấp 4', 'Nhà phố', 'Biệt thự', 'Cao ốc', 'Khách sạn'];
 
-module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS };
+// Sự kiện đầu mỗi vòng (kéo dài hết vòng đó)
+const EVENTS = [
+  { key: 'tet', icon: '🧧', name: 'Tết Nguyên Đán', text: 'Mọi người nhận lì xì 100tr!' },
+  { key: 'storm', icon: '🌀', name: 'Bão miền Trung', text: 'Tiền thuê nhóm Bắc Trung Bộ và Miền Trung giảm một nửa trong vòng này.' },
+  { key: 'boom', icon: '📈', name: 'Sốt đất', text: 'Tiền thuê nhóm {group} tăng 50% trong vòng này.' },
+  { key: 'tight', icon: '🏦', name: 'Ngân hàng thắt chặt', text: 'Lãi vay tăng lên 20% trong vòng này.' },
+  { key: 'tourism', icon: '✈️', name: 'Mùa du lịch', text: 'Tiền thuê sân bay gấp đôi trong vòng này.' },
+  { key: 'cheapBuild', icon: '🧱', name: 'Vật liệu giảm giá', text: 'Chi phí xây dựng giảm 50% trong vòng này.' },
+  { key: 'tax', icon: '🧾', name: 'Thanh tra thuế', text: 'Mỗi người nộp 50tr tiền thuế.' },
+  { key: 'charity', icon: '🤝', name: 'Lá lành đùm lá rách', text: 'Người nhiều tiền mặt nhất tặng 100tr cho người ít tiền nhất.' },
+];
+
+module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS };

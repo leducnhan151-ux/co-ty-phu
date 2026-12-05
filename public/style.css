@@ -100,6 +100,59 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 .quick button { flex: 1; padding: 6px; font-size: 13px; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 18px; border-radius: 8px; z-index: 20; max-width: 90%; text-align: center; }
 
+/* ---------- Cài đặt luật (phòng chờ) ---------- */
+#settingsBox { border: 1px solid #d8d2b8; border-radius: 10px; text-align: left; padding: 6px 12px 10px; margin: 6px 0; }
+#settingsBox legend { font-weight: 700; padding: 0 4px; }
+#settingsBox label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; margin: 6px 0; }
+#settingsBox label.check input { width: auto; }
+#settingsBox label.row2 { margin: 8px 0 4px; }
+#settingsBox :disabled { opacity: .75; }
+
+/* ---------- HUD bổ sung ---------- */
+#timerBar { position: relative; width: 220px; height: 22px; background: rgba(0,0,0,.45); border-radius: 11px; overflow: hidden; }
+#timerFill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #43a047, #f2b705); transition: width .25s linear; }
+#timerFill.low { background: #e53935; }
+#timerText { position: relative; display: block; text-align: center; color: #fff; font-size: 13px; font-weight: 700; line-height: 22px; text-shadow: 0 1px 2px #000; }
+#roundText { background: rgba(0,0,0,.45); color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 13px; width: fit-content; }
+#roundText:empty { display: none; }
+#eventText { background: rgba(255,248,214,.97); border: 2px solid var(--gold); padding: 6px 10px; border-radius: 10px; font-size: 13px; max-width: 280px; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+#eventText b { color: var(--accent); }
+#hudBtns { flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
+#hudBtns button.off { opacity: .45; }
+.floatPanel { position: absolute; left: 50%; transform: translateX(-50%); background: rgba(244,241,228,.98); border-radius: 12px; padding: 12px 16px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45); text-align: center; width: min(92%, 420px); }
+#auctionBox { top: 22%; border: 3px solid #8d5524; }
+#auctionBox h4, #tradeBox h4 { margin: 0 0 6px; font-size: 17px; }
+#auctionBox .bidnow { font-size: 26px; font-weight: 900; color: var(--accent); }
+#auctionBox .bidbtns { display: flex; gap: 6px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+#auctionBox .clock { font-weight: 700; }
+#tradeBox { top: 18%; border: 3px solid #1e88e5; }
+#tradeBox .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; font-size: 14px; margin: 6px 0; }
+#tradeBox .cols div { background: #fff; border-radius: 8px; padding: 6px 8px; }
+#tradeBox .mbtns { justify-content: center; }
+#pickBox { background: rgba(244,241,228,.97); border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.35); text-align: center; }
+#pickBox .row { display: flex; gap: 6px; margin-top: 6px; }
+#pickBox select { flex: 1; }
+#emoteBar { position: absolute; left: 8px; bottom: 30px; display: flex; flex-direction: column; gap: 4px; }
+#emoteBar button { font-size: 20px; padding: 2px 6px; background: rgba(255,255,255,.85); border-radius: 50%; width: 38px; height: 38px; line-height: 1; }
+.emoteToast { position: absolute; font-size: 34px; pointer-events: none; animation: rise 1.8s ease-out forwards; }
+@keyframes rise { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-80px); opacity: 0; } }
+
+/* ---------- Trao đổi / thống kê (hộp thoại) ---------- */
+.tradeGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tradeGrid h5 { margin: 4px 0; font-size: 14px; }
+.tlist { max-height: 180px; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px; padding: 4px 6px; background: #fff; }
+.tlist label { display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13px; margin: 3px 0; }
+.tlist label input { width: auto; }
+.tlist .sw { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.stats td, .stats th { padding: 4px 6px; border-bottom: 1px solid #e5e0cc; font-size: 13px; text-align: right; }
+.stats th:first-child, .stats td:first-child { text-align: left; }
+.stats td:last-child { font-weight: normal; }
+.awards { display: grid; gap: 6px; margin: 8px 0; }
+.award { background: #fff; border-radius: 8px; padding: 6px 10px; display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.award .ai { font-size: 24px; }
+#modalBody.wideModal { max-width: 560px; }
+
 /* ---------- Mobile ---------- */
 @media (max-width: 900px) {
   #game { flex-direction: column; height: auto; padding: 4px; }
@@ -109,4 +162,15 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
   #actions button { font-size: 14px; padding: 8px 12px; }
   #hudBtns button { padding: 6px 8px; font-size: 13px; }
   #zodiacGrid { grid-template-columns: repeat(4, 1fr); }
+  #hudBtns { max-width: none; left: 6px; right: 6px; top: 6px; gap: 4px; flex-wrap: nowrap; justify-content: flex-end; }
+  #hudTop { top: 46px; left: 6px; }
+  #hudBtns span { display: none; }
+  #timerBar { width: 150px; }
+  #eventText { max-width: 200px; font-size: 12px; }
+  #roundText { font-size: 11px; padding: 2px 6px; }
+  #hint { display: none; }
+  #hudBottom { bottom: 44px; }
+  #emoteBar { flex-direction: row; left: 50%; transform: translateX(-50%); bottom: 4px; }
+  #emoteBar button { width: 32px; height: 32px; font-size: 16px; }
+  .tradeGrid { grid-template-columns: 1fr; }
 }

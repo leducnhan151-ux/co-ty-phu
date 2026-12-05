@@ -10,7 +10,7 @@ const TEX = 2048;              // độ phân giải texture mặt bàn
 const PX = TEX / SIZE;
 const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 const FONT = 'system-ui,"Segoe UI",Roboto,Arial,sans-serif';
-const ICONS = { start: '🏁', chest: '🎁', chance: '❓', tax: '💰', airport: '✈️', jail: '🚔', parking: '☕', gotojail: '👮' };
+const ICONS = { start: '🏁', chest: '🎁', chance: '❓', tax: '💰', airport: '✈️', jail: '🚔', festival: '🎉', travel: '🧳', gotojail: '👮' };
 
 // ---------- Hình học các ô ----------
 export function tileGeom(i) {
@@ -70,6 +70,23 @@ function emojiTexture(emoji, size = 128) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function textSprite(text, color) {
+  const c = document.createElement('canvas');
+  c.width = 320; c.height = 96;
+  const ctx = c.getContext('2d');
+  ctx.font = `900 64px ${FONT}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(0,0,0,.75)';
+  ctx.strokeText(text, 160, 50);
+  ctx.fillStyle = color; ctx.fillText(text, 160, 50);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(1.5, 0.45, 1);
+  sp.renderOrder = 10;
+  return sp;
 }
 
 function diceFaceTexture(v) {
@@ -152,7 +169,11 @@ function makeBuilding(level, groupColor) {
 
 // ---------- Lớp chính ----------
 export class Board3D {
-  constructor(container, board, { onTileClick } = {}) {
+  constructor(container, board, { onTileClick, onStep } = {}) {
+    this.onStep = onStep;
+    this.floaters = [];        // hiệu ứng bay (biểu cảm, tiền, đồng xu)
+    this.prevMoney = null;
+    this.follow = localStorage.getItem('ctp_follow') !== 'off';
     this.board = board;
     this.container = container;
     this.onTileClick = onTileClick;
@@ -253,7 +274,99 @@ export class Board3D {
     this.camera.position.set(0, Math.sin(elev) * dist, Math.cos(elev) * dist + 0.6);
     this.controls.target.set(0, 0, 0.6);
     this.controls.update();
+    this.home = { pos: this.camera.position.clone(), target: this.controls.target.clone() };
     this.userMovedCamera = false;
+  }
+
+  setFollow(on) {
+    this.follow = on;
+    localStorage.setItem('ctp_follow', on ? 'on' : 'off');
+    if (on) this.userMovedCamera = false;
+  }
+
+  // Đánh dấu các ô có thể chọn (Du lịch / Lễ hội)
+  setPickable(tiles) {
+    if (!this.pickMarks) {
+      this.pickMarks = Array.from({ length: 40 }, () => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+          new THREE.MeshBasicMaterial({ color: '#4fc3f7', transparent: true, opacity: 0.35, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.visible = false;
+        this.scene.add(m);
+        return m;
+      });
+    }
+    const set = new Set(tiles || []);
+    this.pickMarks.forEach((m, i) => {
+      m.visible = set.has(i);
+      if (m.visible) { const g = tileGeom(i); m.position.set(g.cx, 0.012, g.cz); m.scale.set((g.x1 - g.x0) * 0.92, (g.z1 - g.z0) * 0.92, 1); }
+    });
+  }
+
+  tokenPos(id) {
+    const tk = this.tokens.get(id);
+    return tk ? tk.group.position.clone() : null;
+  }
+
+  // Thời gian còn lại cho tới khi mọi quân cờ đi xong
+  movingTime() {
+    let max = 0;
+    for (const tk of this.tokens.values()) {
+      let t = tk.anim ? tk.anim.dur - tk.anim.t : 0;
+      for (const q of tk.queue) t += q.dur;
+      max = Math.max(max, t);
+    }
+    return max;
+  }
+
+  addFloater(obj, { from, to = null, dur = 1.6, rise = 1.2, delay = 0, arc = 0 }) {
+    obj.visible = false;
+    obj.position.copy(from);
+    this.scene.add(obj);
+    this.floaters.push({ obj, from: from.clone(), to: to && to.clone(), dur, rise, arc, t: -delay });
+  }
+
+  // Biểu cảm bay lên trên quân cờ
+  emote(id, emoji) {
+    const pos = this.tokenPos(id);
+    if (!pos) return;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(emoji), transparent: true, depthTest: false }));
+    sp.scale.set(0.9, 0.9, 0.9);
+    sp.renderOrder = 11;
+    this.addFloater(sp, { from: pos.add(new THREE.Vector3(0, 1.0, 0)), dur: 2, rise: 1.6 });
+  }
+
+  // Số tiền +/- nổi lên, đồng xu bay từ người trả sang người nhận
+  moneyEffects(game) {
+    const now = Object.fromEntries(game.players.map(p => [p.id, p.money]));
+    const prev = this.prevMoney;
+    this.prevMoney = now;
+    if (!prev) return;
+    const delay = this.movingTime();
+    const payers = [], payees = [];
+    for (const p of game.players) {
+      const d = now[p.id] - (prev[p.id] ?? now[p.id]);
+      if (!d || p.bankrupt) continue;
+      const pos = this.tokenPos(p.id);
+      if (!pos) continue;
+      (d < 0 ? payers : payees).push({ id: p.id, d });
+      const sp = textSprite(`${d > 0 ? '+' : ''}${d}tr`, d > 0 ? '#7CFC8A' : '#ff6b6b');
+      this.addFloater(sp, { from: pos.add(new THREE.Vector3(0, 1.1, 0)), dur: 1.8, rise: 1.0, delay });
+    }
+    if (payers.length && payees.length) {
+      const coinGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.03, 20);
+      const coinMat = mat('#f2b705', { metalness: 0.8, roughness: 0.3, emissive: '#5a4000' });
+      for (const a of payers) for (const b of payees) {
+        for (let k = 0; k < 6; k++) {
+          const coin = new THREE.Mesh(coinGeo, coinMat);
+          coin.rotation.x = Math.PI / 2;
+          // vị trí lúc bắt đầu bay được tính lại khi hiệu ứng chạy (quân có thể còn đang đi)
+          const f = { obj: coin, fromId: a.id, toId: b.id, dur: 0.7, rise: 0, arc: 1.4, t: -(delay + k * 0.07) };
+          coin.visible = false;
+          this.scene.add(coin);
+          this.floaters.push(f);
+        }
+      }
+    }
   }
 
   bindPointer() {
@@ -497,6 +610,8 @@ export class Board3D {
     this.updateTokens(game, meId);
     this.updateBuildings(game);
     this.updateDice(game);
+    this.moneyEffects(game);
+    this.updateFestival(game);
     const cur = game.players[game.cur];
     if (game.winner || !cur) this.highlight.visible = false;
     else {
@@ -504,6 +619,26 @@ export class Board3D {
       this.highlight.visible = true;
       this.highlight.position.set(g.cx, 0.01, g.cz);
       this.highlight.scale.set(g.x1 - g.x0, g.z1 - g.z0, 1);
+    }
+  }
+
+  updateFestival(game) {
+    if (!this.festivalMark) {
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 40), mat('#ffd54a', { emissive: '#8a6a00' }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🎉') }));
+      sp.scale.set(0.6, 0.6, 0.6); sp.position.y = 1.5;
+      g.add(ring, sp);
+      g.userData.sprite = sp;
+      this.scene.add(g);
+      this.festivalMark = g;
+    }
+    const f = game.festival;
+    this.festivalMark.visible = f != null && !!game.props[f] && !!game.props[f].owner;
+    if (this.festivalMark.visible) {
+      const g = tileGeom(f);
+      this.festivalMark.position.set(g.cx + g.n[0] * 0.58, 0, g.cz + g.n[1] * 0.58);
     }
   }
 
@@ -517,6 +652,7 @@ export class Board3D {
       if (!tk.anim && tk.queue.length) {
         const step = tk.queue.shift();
         tk.anim = { ...step, from: tk.group.position.clone(), t: 0 };
+        if (this.onStep) this.onStep();
       }
       if (tk.anim) {
         const a = tk.anim;
@@ -550,6 +686,47 @@ export class Board3D {
       }
       if (p >= 1) { d.position.copy(d.userData.home); d.quaternion.copy(a.qEnd); this.diceAnim[k] = null; }
     });
+
+    // Hiệu ứng bay
+    this.floaters = this.floaters.filter(f => {
+      f.t += dt;
+      if (f.t < 0) return true;
+      const k = Math.min(f.t / f.dur, 1);
+      f.obj.visible = true;
+      if (f.fromId) {
+        const a = this.tokenPos(f.fromId), b = this.tokenPos(f.toId);
+        if (a && b) { f.obj.position.lerpVectors(a, b, k); f.obj.position.y = 0.4 + Math.sin(k * Math.PI) * f.arc; }
+        f.obj.rotation.z += dt * 12;
+      } else {
+        f.obj.position.y = f.from.y + f.rise * k;
+        if (f.obj.material) f.obj.material.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      }
+      if (k >= 1) { this.scene.remove(f.obj); return false; }
+      return true;
+    });
+    if (this.festivalMark && this.festivalMark.visible) {
+      this.festivalMark.userData.sprite.position.y = 1.4 + Math.sin(time * 3) * 0.12;
+      this.festivalMark.rotation.y += dt;
+    }
+
+    // Camera theo quân cờ đang di chuyển
+    if (this.follow && !this.userMovedCamera && this.home) {
+      let mover = null;
+      for (const tk of this.tokens.values()) if (tk.anim || tk.queue.length) { mover = tk; break; }
+      if (mover) this.lastMove = time;
+      const goTarget = new THREE.Vector3(), goPos = new THREE.Vector3();
+      if (mover || (this.lastMove && time - this.lastMove < 1.2 && this.lastMover)) {
+        const m = mover || this.lastMover;
+        this.lastMover = m;
+        goTarget.copy(m.group.position).setY(0);
+        goPos.copy(this.home.pos).sub(this.home.target).multiplyScalar(0.62).add(goTarget);
+      } else {
+        goTarget.copy(this.home.target); goPos.copy(this.home.pos);
+      }
+      const a = 1 - Math.exp(-dt * 2.5);
+      this.controls.target.lerp(goTarget, a);
+      this.camera.position.lerp(goPos, a);
+    }
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);

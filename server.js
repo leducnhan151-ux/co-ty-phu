@@ -4,17 +4,18 @@ const crypto = require('crypto');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const { Game } = require('./game');
-const { TILES, GROUPS, ZODIAC, LEVELS } = require('./board');
+const { Game, normalizeSettings, DEFAULT_SETTINGS } = require('./game');
+const { TILES, GROUPS, ZODIAC, LEVELS, EVENTS } = require('./board');
 
 const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 4;
 const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835'];
+const EMOTES = ['😂', '😡', '😭', '💸', '👏', '🔥', '🙏', '😎'];
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
-app.get('/board.json', (_req, res) => res.json({ tiles: TILES, groups: GROUPS, zodiac: ZODIAC, levels: LEVELS }));
+app.get('/board.json', (_req, res) => res.json({ tiles: TILES, groups: GROUPS, zodiac: ZODIAC, levels: LEVELS, events: EVENTS, emotes: EMOTES }));
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -68,7 +69,7 @@ io.on('connection', socket => {
 
   socket.on('create', ({ name } = {}, cb = () => {}) => {
     if (room) return cb({ error: 'Bạn đã ở trong một phòng' });
-    const r = { code: makeCode(), hostId: null, members: [], game: null, chat: [], settings: { diceCount: 2 } };
+    const r = { code: makeCode(), hostId: null, members: [], game: null, chat: [], settings: { ...DEFAULT_SETTINGS } };
     const m = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: cleanName(name), color: COLORS[0], zodiac: 0 };
     r.members.push(m);
     r.hostId = m.id;
@@ -125,11 +126,11 @@ io.on('connection', socket => {
     broadcast(room);
   });
 
-  socket.on('settings', ({ diceCount } = {}, cb = () => {}) => {
+  socket.on('settings', (input = {}, cb = () => {}) => {
     if (!room) return cb({ error: 'Chưa vào phòng' });
     if (room.hostId !== member.id) return cb({ error: 'Chỉ chủ phòng mới đổi được cài đặt' });
     if (room.game) return cb({ error: 'Ván đã bắt đầu' });
-    room.settings.diceCount = Number(diceCount) === 1 ? 1 : 2;
+    room.settings = normalizeSettings(input, room.settings);
     cb({ ok: true });
     broadcast(room);
   });
@@ -149,6 +150,15 @@ io.on('connection', socket => {
     if (err) return cb({ error: err });
     cb({ ok: true });
     broadcast(room);
+  });
+
+  // Biểu cảm nhanh: không lưu, chỉ phát cho cả phòng (tối đa 1 lần/giây)
+  socket.on('emote', (e) => {
+    if (!room || !EMOTES.includes(e)) return;
+    const now = Date.now();
+    if (member.lastEmote && now - member.lastEmote < 1000) return;
+    member.lastEmote = now;
+    io.to(room.code).emit('emote', { id: member.id, e });
   });
 
   socket.on('chat', (text) => {
@@ -184,5 +194,13 @@ io.on('connection', socket => {
     scheduleCleanup(room);
   });
 });
+
+// Đồng hồ: kết thúc đấu giá, hết giờ lượt, hết thời gian ván
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (!room.game || !room.members.some(m => m.connected)) continue; // tạm dừng khi cả phòng vắng
+    if (room.game.tick()) broadcast(room);
+  }
+}, 500);
 
 server.listen(PORT, () => console.log(`Cờ Tỷ Phú Việt Nam chạy tại http://localhost:${PORT}`));

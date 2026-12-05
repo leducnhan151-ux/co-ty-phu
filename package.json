@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/simulate.js 50"
+    "test": "node test/rules.js && node test/simulate.js 60"
   },
   "license": "ISC",
   "dependencies": {
