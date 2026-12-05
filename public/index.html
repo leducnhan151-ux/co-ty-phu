@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cờ Tỷ Phú Việt Nam</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Màn hình vào phòng -->
+  <section id="home" class="screen">
+    <div class="card home-card">
+      <h1>🇻🇳 Cờ Tỷ Phú Việt Nam</h1>
+      <p class="muted">Chơi online cùng bạn bè, 2–4 người</p>
+      <label>Tên của bạn<input id="nameInput" maxlength="16" placeholder="VD: Minh"></label>
+      <button id="createBtn" class="primary">Tạo phòng mới</button>
+      <div class="divider">hoặc</div>
+      <label>Mã phòng<input id="codeInput" maxlength="5" placeholder="VD: AB12C" style="text-transform:uppercase"></label>
+      <button id="joinBtn">Vào phòng</button>
+    </div>
+  </section>
+
+  <!-- Phòng chờ -->
+  <section id="lobby" class="screen hidden">
+    <div class="card home-card">
+      <h2>Phòng chờ</h2>
+      <p class="muted">Gửi mã phòng hoặc đường link cho bạn bè:</p>
+      <div class="code" id="roomCode"></div>
+      <button id="copyBtn">📋 Sao chép link mời</button>
+      <ul id="memberList"></ul>
+      <button id="startBtn" class="primary">Bắt đầu ván</button>
+      <p id="waitText" class="muted"></p>
+      <button id="leaveBtn" class="link">Rời phòng</button>
+    </div>
+  </section>
+
+  <!-- Ván chơi -->
+  <section id="game" class="screen hidden">
+    <div id="boardWrap">
+      <div id="board">
+        <div id="center">
+          <div class="logo">CỜ TỶ PHÚ<br><span>VIỆT NAM</span></div>
+          <div id="turnText"></div>
+          <div id="dice"><span class="die"></span><span class="die"></span></div>
+          <div id="actions"></div>
+          <div id="cardBox" class="hidden"></div>
+        </div>
+      </div>
+    </div>
+    <aside id="side">
+      <div id="players"></div>
+      <div class="panel">
+        <h3>Nhật ký</h3>
+        <div id="log"></div>
+      </div>
+      <div class="panel">
+        <h3>Trò chuyện</h3>
+        <div id="chat"></div>
+        <form id="chatForm"><input id="chatInput" maxlength="200" placeholder="Nhắn gì đó..."><button>Gửi</button></form>
+      </div>
+      <details class="panel rules">
+        <summary>📖 Luật chơi</summary>
+        <ul>
+          <li>Mỗi người bắt đầu với <b>1.500tr</b>. Đi qua Xuất phát nhận <b>200tr</b>.</li>
+          <li>Tung 2 xúc xắc. Tung được đôi thì đi tiếp, 3 lần đôi liên tiếp thì vào tù.</li>
+          <li>Dừng ở đất trống: được mua hoặc bỏ qua. Dừng ở đất người khác: trả tiền thuê.</li>
+          <li>Sở hữu cả nhóm màu: tiền thuê x2 và được xây nhà (xây đều, tối đa 4 nhà rồi lên khách sạn).</li>
+          <li>Sân bay: 25/50/100/200tr theo số sân bay sở hữu. Nhà máy: 4 lần (hoặc 10 lần nếu có cả 2) tổng xúc xắc.</li>
+          <li>Ở tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi. Sau 3 lượt phải nộp 50tr.</li>
+          <li>Thế chấp đất nhận nửa giá, chuộc lại mất nửa giá + 10%. Bán nhà nhận nửa giá xây.</li>
+          <li>Hết tiền: bán nhà/thế chấp để trả nợ, nếu không được thì phá sản. Người cuối cùng còn lại thắng.</li>
+          <li>Bấm vào một ô trên bàn cờ để xem chi tiết, xây nhà, bán nhà hoặc thế chấp.</li>
+        </ul>
+      </details>
+    </aside>
+  </section>
+
+  <!-- Hộp chi tiết ô đất -->
+  <div id="modal" class="hidden"><div class="card" id="modalBody"></div></div>
+  <div id="toast" class="hidden"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+'use strict';
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const { Game } = require('./game');
+const { TILES, GROUPS } = require('./board');
+
+const PORT = process.env.PORT || 3000;
+const MAX_PLAYERS = 4;
+const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835'];
+
+const app = express();
+app.use(express.static(path.join(__dirname, 'public')));
+app.get('/board.json', (_req, res) => res.json({ tiles: TILES, groups: GROUPS }));
+const server = http.createServer(app);
+const io = new Server(server);
+
+const rooms = new Map(); // code -> room
+
+function makeCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code;
+  do {
+    code = Array.from({ length: 5 }, () => chars[crypto.randomInt(chars.length)]).join('');
+  } while (rooms.has(code));
+  return code;
+}
+
+function cleanName(n) {
+  return String(n || '').replace(/[<>]/g, '').trim().slice(0, 16) || 'Người chơi';
+}
+
+function publicRoom(room) {
+  return {
+    code: room.code,
+    hostId: room.hostId,
+    members: room.members.map(m => ({ id: m.id, name: m.name, color: m.color, connected: m.connected })),
+    game: room.game ? room.game.toJSON() : null,
+    chat: room.chat.slice(-40),
+  };
+}
+
+function broadcast(room) { io.to(room.code).emit('state', publicRoom(room)); }
+
+function scheduleCleanup(room) {
+  clearTimeout(room.cleanupTimer);
+  if (room.members.some(m => m.connected)) return;
+  room.cleanupTimer = setTimeout(() => {
+    if (!room.members.some(m => m.connected)) rooms.delete(room.code);
+  }, 60 * 60 * 1000); // giữ phòng 1 giờ sau khi mọi người rời đi
+}
+
+io.on('connection', socket => {
+  let room = null;
+  let member = null;
+
+  function attach(r, m) {
+    room = r; member = m;
+    m.connected = true;
+    m.socketId = socket.id;
+    socket.join(r.code);
+    clearTimeout(r.cleanupTimer);
+  }
+
+  socket.on('create', ({ name } = {}, cb = () => {}) => {
+    if (room) return cb({ error: 'Bạn đã ở trong một phòng' });
+    const r = { code: makeCode(), hostId: null, members: [], game: null, chat: [] };
+    const m = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: cleanName(name), color: COLORS[0] };
+    r.members.push(m);
+    r.hostId = m.id;
+    rooms.set(r.code, r);
+    attach(r, m);
+    cb({ code: r.code, id: m.id, token: m.token });
+    broadcast(r);
+  });
+
+  socket.on('join', ({ code, name, token } = {}, cb = () => {}) => {
+    if (room) return cb({ error: 'Bạn đã ở trong một phòng' });
+    const r = rooms.get(String(code || '').toUpperCase().trim());
+    if (!r) return cb({ error: 'Không tìm thấy phòng' });
+    // Vào lại (reconnect) bằng token đã lưu
+    const old = token && r.members.find(m => m.token === token);
+    if (old) {
+      if (old.connected && old.socketId !== socket.id) io.sockets.sockets.get(old.socketId)?.disconnect();
+      attach(r, old);
+      cb({ code: r.code, id: old.id, token: old.token });
+      return broadcast(r);
+    }
+    if (r.game) return cb({ error: 'Ván đã bắt đầu, không thể vào thêm' });
+    if (r.members.length >= MAX_PLAYERS) return cb({ error: 'Phòng đã đủ người' });
+    const used = r.members.map(m => m.color);
+    const m = {
+      id: crypto.randomUUID(), token: crypto.randomUUID(),
+      name: cleanName(name), color: COLORS.find(c => !used.includes(c)),
+    };
+    r.members.push(m);
+    attach(r, m);
+    cb({ code: r.code, id: m.id, token: m.token });
+    broadcast(r);
+  });
+
+  socket.on('start', (_d, cb = () => {}) => {
+    if (!room) return cb({ error: 'Chưa vào phòng' });
+    if (room.hostId !== member.id) return cb({ error: 'Chỉ chủ phòng mới bắt đầu được' });
+    if (room.game) return cb({ error: 'Ván đã bắt đầu' });
+    if (room.members.length < 2) return cb({ error: 'Cần ít nhất 2 người' });
+    room.game = new Game(room.members);
+    cb({ ok: true });
+    broadcast(room);
+  });
+
+  socket.on('action', (a = {}, cb = () => {}) => {
+    if (!room || !room.game) return cb({ error: 'Ván chưa bắt đầu' });
+    const g = room.game;
+    let err;
+    if (a.type === 'forceSkip') {
+      const cur = room.members.find(m => m.id === g.current().id);
+      err = cur && !cur.connected ? g.forceSkip() : 'Người chơi vẫn đang kết nối';
+    } else if (a.type === 'endGame') {
+      err = room.hostId === member.id ? g.endByWorth() : 'Chỉ chủ phòng mới kết thúc được';
+    } else {
+      err = g.handle(member.id, a);
+    }
+    if (err) return cb({ error: err });
+    cb({ ok: true });
+    broadcast(room);
+  });
+
+  socket.on('chat', (text) => {
+    if (!room) return;
+    const t = String(text || '').trim().slice(0, 200);
+    if (!t) return;
+    room.chat.push({ name: member.name, color: member.color, text: t });
+    if (room.chat.length > 100) room.chat.shift();
+    broadcast(room);
+  });
+
+  socket.on('leave', () => {
+    if (!room) return;
+    // Chỉ cho rời hẳn khi ván chưa bắt đầu
+    if (!room.game) {
+      room.members = room.members.filter(m => m !== member);
+      if (room.hostId === member.id && room.members[0]) room.hostId = room.members[0].id;
+      if (!room.members.length) rooms.delete(room.code);
+      else broadcast(room);
+    } else {
+      member.connected = false;
+      broadcast(room);
+      scheduleCleanup(room);
+    }
+    socket.leave(room.code);
+    room = null; member = null;
+  });
+
+  socket.on('disconnect', () => {
+    if (!room || member.socketId !== socket.id) return;
+    member.connected = false;
+    broadcast(room);
+    scheduleCleanup(room);
+  });
+});
+
+server.listen(PORT, () => console.log(`Cờ Tỷ Phú Việt Nam chạy tại http://localhost:${PORT}`));
