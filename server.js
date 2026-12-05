@@ -86,6 +86,7 @@ io.on('connection', socket => {
     // Vào lại (reconnect) bằng token đã lưu
     const old = token && r.members.find(m => m.token === token);
     if (old) {
+      old.left = false;
       if (old.connected && old.socketId !== socket.id) io.sockets.sockets.get(old.socketId)?.disconnect();
       attach(r, old);
       cb({ code: r.code, id: old.id, token: old.token });
@@ -142,6 +143,18 @@ io.on('connection', socket => {
     if (a.type === 'forceSkip') {
       const cur = room.members.find(m => m.id === g.current().id);
       err = cur && !cur.connected ? g.forceSkip() : 'Người chơi vẫn đang kết nối';
+    } else if (a.type === 'newGame') {
+      // Ván đã xong: chủ phòng đưa cả phòng về phòng chờ (giữ người chơi, con giáp, luật)
+      if (room.hostId !== member.id) err = 'Chỉ chủ phòng mới mở ván mới được';
+      else if (!g.winner) err = 'Ván chưa kết thúc';
+      else {
+        room.members = room.members.filter(m => !m.left);
+        if (!room.members.some(m => m.id === room.hostId)) room.hostId = room.members[0].id;
+        room.game = null;
+        room.chat.push({ name: '🎲', color: '#888', text: 'Chủ phòng mở ván mới. Cả phòng về phòng chờ!' });
+        cb({ ok: true });
+        return broadcast(room);
+      }
     } else if (a.type === 'endGame') {
       err = room.hostId === member.id ? g.endByWorth() : 'Chỉ chủ phòng mới kết thúc được';
     } else {
@@ -180,6 +193,7 @@ io.on('connection', socket => {
       else broadcast(room);
     } else {
       member.connected = false;
+      member.left = true; // rời hẳn: không đưa vào ván sau
       broadcast(room);
       scheduleCleanup(room);
     }

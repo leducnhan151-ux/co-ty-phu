@@ -50,6 +50,47 @@ function wrapText(ctx, text, maxW) {
   return lines;
 }
 
+// ---------- Thẻ Cơ hội / Khí vận (3D) ----------
+const CARD_W = 640, CARD_H = 400;
+function cardBackTexture(deck) {
+  const c = document.createElement('canvas');
+  c.width = CARD_W; c.height = CARD_H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = deck === 'chance' ? '#e53935' : '#f7d417';
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, CARD_W - 14, CARD_H - 14);
+  ctx.lineWidth = 4; ctx.strokeRect(30, 30, CARD_W - 60, CARD_H - 60);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = deck === 'chance' ? '#fff' : '#1b1b1b';
+  ctx.font = `900 200px ${FONT}`; ctx.fillText(deck === 'chance' ? '?' : '★', CARD_W / 2, CARD_H / 2 - 30);
+  ctx.font = `900 56px ${FONT}`; ctx.fillText(deck === 'chance' ? 'CƠ HỘI' : 'KHÍ VẬN', CARD_W / 2, CARD_H - 75);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function cardFaceTexture(card) {
+  const c = document.createElement('canvas');
+  c.width = CARD_W; c.height = CARD_H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = card.deck === 'chance' ? '#e53935' : '#f7d417';
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, CARD_W - 14, CARD_H - 14);
+  ctx.fillStyle = '#1b1b1b'; ctx.textBaseline = 'middle';
+  ctx.font = `italic 800 44px ${FONT}`; ctx.textAlign = 'left';
+  ctx.fillText(card.deck === 'chance' ? 'Cơ Hội' : 'Khí Vận', 36, 52);
+  ctx.font = `800 36px ${FONT}`; ctx.textAlign = 'right';
+  ctx.fillText(String(card.no || '').padStart(2, '0'), CARD_W - 36, 52);
+  ctx.textAlign = 'left'; ctx.font = `800 40px ${FONT}`;
+  const lines = wrapText(ctx, card.text, CARD_W * 0.6);
+  const y0 = CARD_H / 2 + 20 - (lines.length - 1) * 25;
+  lines.forEach((l, k) => ctx.fillText(l, 36, y0 + k * 50));
+  ctx.textAlign = 'center'; ctx.font = `150px ${EMOJI_FONT}`;
+  ctx.fillText(card.icon || (card.deck === 'chance' ? '❓' : '🎁'), CARD_W * 0.8, CARD_H / 2 + 25);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // ---------- Trang trí kiểu bàn cờ giấy ----------
 // Nền giấy in: trắng ngà, lấm tấm và các nếp gấp (vẽ 1 lần, dùng lại)
 function paperCanvas() {
@@ -362,6 +403,22 @@ export class Board3D {
       return m;
     });
     this.diceAnim = [];
+    this.spinning = false;
+    this.spinAxisA = new THREE.Vector3(1, 0.6, 0.3).normalize();
+    this.spinAxisB = new THREE.Vector3(-0.4, 1, 0.7).normalize();
+
+    // Hai chồng thẻ 3D đặt trên ô Cơ hội / Khí vận giữa bàn
+    this.deckPos = { chance: new THREE.Vector3(-2.75, 0, -2.75), chest: new THREE.Vector3(2.75, 0, -2.75) };
+    for (const deck of ['chance', 'chest']) {
+      const side = mat(deck === 'chance' ? '#b71c1c' : '#c9a800');
+      const topM = new THREE.MeshStandardMaterial({ map: cardBackTexture(deck), roughness: 0.6 });
+      const pile = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.76), [side, side, topM, side, side, side]);
+      pile.position.copy(this.deckPos[deck]).setY(0.06);
+      pile.rotation.y = Math.PI / 4;
+      pile.castShadow = true;
+      scene.add(pile);
+    }
+    this.cardAnim = null;
 
     this.drawBoard(null);
     this.resetView();
@@ -745,6 +802,8 @@ export class Board3D {
       d.visible = k < n;
       d.userData.home.x = n === 1 ? 0 : (k === 0 ? -0.45 : 0.45);
     });
+    const wasSpinning = this.spinning;
+    this.spinning = game.spinMsLeft != null;   // đang chờ người tung bấm Dừng
     const first = this.lastSeq === null;
     if (game.seq === this.lastSeq) return;
     this.lastSeq = game.seq;
@@ -753,7 +812,7 @@ export class Board3D {
       if (first) { d.position.copy(d.userData.home); d.quaternion.copy(qEnd); return; }
       this.diceAnim[k] = {
         t: 0, dur: 1.1, qEnd, qMid: null,
-        from: new THREE.Vector3(d.userData.home.x - 2 + k, 0.3, d.userData.home.z + 1.5),
+        from: wasSpinning ? d.position.clone() : new THREE.Vector3(d.userData.home.x - 2 + k, 0.3, d.userData.home.z + 1.5),
         axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
       };
     });
@@ -776,6 +835,24 @@ export class Board3D {
       this.highlight.position.set(g.cx, 0.01, g.cz);
       this.highlight.scale.set(g.x1 - g.x0, g.z1 - g.z0, 1);
     }
+  }
+
+  // Thẻ vừa rút: bay lên từ chồng thẻ, lật mặt về phía người xem
+  showCard(card) {
+    if (this.cardAnim) this.scene.remove(this.cardAnim.group);
+    const group = new THREE.Group();
+    const geo = new THREE.PlaneGeometry(1.9, 1.19);
+    const front = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: cardFaceTexture(card) }));
+    const back = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: cardBackTexture(card.deck) }));
+    back.rotation.y = Math.PI;
+    group.add(front, back);
+    const from = this.deckPos[card.deck].clone().setY(0.15);
+    const lift = from.clone().setY(0.75);
+    const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, Math.PI / 4)); // úp mặt xuống
+    group.position.copy(from);
+    group.quaternion.copy(q0);
+    this.scene.add(group);
+    this.cardAnim = { group, t: 0, start: performance.now(), from, lift, q0, to: new THREE.Vector3() };
   }
 
   updateFestival(game) {
@@ -827,6 +904,15 @@ export class Board3D {
         b.obj.scale.set(1, Math.max(0.05, s), 1);
       }
     }
+
+    // Xúc xắc đang quay lơ lửng chờ bấm Dừng
+    this.dice.forEach((d, k) => {
+      if (this.diceAnim[k] || !d.visible) return;
+      if (this.spinning) {
+        d.position.set(d.userData.home.x, 1.1 + Math.sin(time * 7 + k * 2) * 0.15, d.userData.home.z - 0.3);
+        d.rotateOnWorldAxis(k ? this.spinAxisB : this.spinAxisA, dt * 13);
+      } else if (d.position.y > d.userData.home.y + 0.01) d.position.copy(d.userData.home);
+    });
 
     this.diceAnim.forEach((a, k) => {
       if (!a) return;
@@ -885,6 +971,38 @@ export class Board3D {
     }
 
     this.controls.update();
+
+    // Thẻ bay ra từ chồng thẻ và lật mặt
+    if (this.cardAnim) {
+      const c = this.cardAnim;
+      c.t = (performance.now() - c.start) / 1000; // theo giờ thật để máy chậm vẫn khớp với hộp thẻ
+      const g = c.group;
+      const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+      // Đặt sau khi camera đã cập nhật để thẻ không bị lệch khi máy chậm
+      // Điểm đến luôn ở giữa màn hình (camera có thể đang lia theo quân), thẻ cao ~45% khung nhìn
+      const cam = this.camera;
+      const span = 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+      const dist = Math.max(1.19 / (0.45 * span), 1.9 / (0.85 * span * cam.aspect));
+      c.to.copy(cam.position).add(cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(dist));
+      const q1 = cam.quaternion;
+      if (c.t < 0.35) {
+        g.position.copy(c.from).setY(0.15 + ease(c.t / 0.35) * 0.6);
+      } else if (c.t < 1.15) {
+        const k = ease((c.t - 0.35) / 0.8);
+        g.position.lerpVectors(c.lift, c.to, k);
+        g.quaternion.slerpQuaternions(c.q0, q1, k);
+      } else if (c.t < 1.5) {
+        g.position.copy(c.to);
+        g.quaternion.copy(q1);
+      } else {
+        // hộp chữ đã hiện: thẻ thu nhỏ bay về chồng thẻ
+        const k = ease((c.t - 1.5) / 0.5);
+        g.position.lerpVectors(c.to, c.from, k);
+        g.scale.setScalar(Math.max(0.01, 1 - k));
+        if (c.t >= 2) { this.scene.remove(g); this.cardAnim = null; }
+      }
+    }
+
     this.renderer.render(this.scene, this.camera);
   }
 }

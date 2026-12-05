@@ -31,13 +31,16 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 3. Chủ phòng (👑) bấm **Bắt đầu ván**. Thứ tự đi được chọn ngẫu nhiên.
 4. Bấm vào một ô bất kỳ trên bàn cờ để xem chi tiết, xây nhà, bán nhà hoặc thế chấp.
 5. Nếu lỡ tải lại trang hay mất mạng, chỉ cần mở lại link là vào lại đúng ván.
+6. Hết ván, chủ phòng bấm **🔄 Ván mới** để cả nhóm về lại phòng chờ (giữ nguyên mã phòng, con giáp và luật; có thể đổi luật, thêm người rồi bấm Bắt đầu).
 
 ## Tính năng
 
 - **Bàn cờ 3D** (Three.js): kéo để xoay, cuộn/chụm để phóng to, nút 🎥 để về góc nhìn ban đầu. Quân cờ nhảy từng ô, xúc xắc 3D lăn thật, nhà mọc lên theo cấp.
 - **12 con giáp:** mỗi người chọn 1 con ở phòng chờ, không ai trùng nhau.
 - **Xây theo cấp:** Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn.
-- **Ngân hàng cho vay** (nút 🏦 trên màn hình chơi).
+- **Tung xúc xắc kiểu bấm dừng:** bấm Tung thì xúc xắc quay (cả bàn đều thấy), bấm **⏹ Dừng** hoặc chờ 5 giây để ra kết quả. Kết quả do server bốc lúc dừng.
+- **Thẻ lật 3D:** thẻ Cơ hội/Khí vận bay ra từ chồng thẻ giữa bàn, lật ngửa trước mặt, rồi hiện khung chữ để đọc.
+- **Ngân hàng cho vay** (nút 🏦) và **vay tiền bạn bè** (nút 🤲).
 - **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** đất của mình, **tặng tiền** (nút 🎁), **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
 - **Ô mới:** 🎉 Lễ hội (ô 20) và 🧳 Du lịch (ô 38).
 - **Âm thanh** cho từng hành động, **nhạc nền** (nút 🎵, mặc định tắt), **pháo hoa** khi thắng, hiệu ứng tiền bay, **camera theo quân cờ** (nút 📷).
@@ -66,6 +69,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Đấu giá:** trong lượt của mình (trước khi tung hoặc sau khi xong việc, nếu đang nợ thì lúc nào trong lượt cũng được), chủ đất bấm vào ô của mình, đặt giá sàn (tối thiểu 10tr) rồi đem ra đấu giá. Những người khác trả giá trong 12 giây, mỗi lần trả giá đồng hồ còn ít nhất 7 giây. Người trả cao nhất nhận đất kèm công trình, tiền trả cho chủ đất. Không ai trả đủ giá sàn thì đất vẫn của chủ. Đất đang thế chấp không đem đấu giá được. Bỏ qua đất trống thì ô vẫn để trống.
 - **Mua lại:** sau khi trả tiền thuê, có thể mua lại ô đó với giá gấp đôi (giá đất + công trình). Chủ đất buộc phải bán. Không áp dụng cho ô có Khách sạn.
 - **Trao đổi:** trong lượt của mình (trước khi tung hoặc sau khi xong việc), gửi đề nghị đổi đất/tiền cho một người. Người kia Đồng ý hoặc Từ chối. Đề nghị bị huỷ khi hết lượt.
+- **🤲 Vay bạn bè:** bất cứ lúc nào, bấm 🤲, chọn người cho vay, số tiền, lãi (0–50%) và hạn (1–10 vòng). Người kia Cho vay hoặc Từ chối. Mỗi cặp chỉ một khoản nợ cùng lúc. Trả sớm được (một phần hoặc hết, lãi tính đủ ngay từ đầu). Đầu vòng đến hạn game tự trừ tiền mặt; thiếu thì người cho vay chọn 1 ô đất của người nợ (lấy cả nhà), quá 30 giây không chọn thì tự lấy ô giá trị nhất.
 - **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.
 - **🎉 Lễ hội:** chọn một thành phố của mình, tiền thuê ô đó x2 cho tới khi có lễ hội ở nơi khác.
 - **🧳 Du lịch:** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.

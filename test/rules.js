@@ -170,4 +170,70 @@ function setup(opts = {}) {
   assert.strictEqual(B.stats.donated, 80); assert.strictEqual(A.stats.received, 80);
   console.log('✔ Tặng tiền tự nguyện'); }
 
+// 13. Xúc xắc: bấm Tung thì quay, bấm Dừng hoặc hết 5 giây mới ra kết quả
+{ const { g, A, B, tick } = setup();
+  const seq = g.seq;
+  assert(g.handle(B.id, { type: 'rollStart' }), 'chưa tới lượt B');
+  assert.strictEqual(g.handle(A.id, { type: 'rollStart' }), null);
+  assert.strictEqual(g.seq, seq, 'chưa có kết quả khi đang quay');
+  assert(g.handle(A.id, { type: 'endTurn' }), 'đang quay không làm việc khác');
+  assert(g.handle(A.id, { type: 'rollStart' }), 'không bấm Tung 2 lần');
+  assert.strictEqual(g.handle(B.id, { type: 'donate', to: A.id, amount: 10 }), null, 'người khác vẫn tặng tiền được');
+  assert.strictEqual(g.handle(A.id, { type: 'roll' }), null, 'bấm Dừng');
+  assert.strictEqual(g.seq, seq + 1); assert.strictEqual(g.spinUntil, null);
+  // hết 5 giây tự dừng
+  g.turn = g.newTurn(); g.cur = 1; A.inJail = false; B.inJail = false;
+  assert.strictEqual(g.handle(B.id, { type: 'rollStart' }), null);
+  assert(!tick(4000)); assert.strictEqual(g.seq, seq + 1);
+  assert(tick(1500)); assert.strictEqual(g.seq, seq + 2, 'tự dừng sau 5 giây');
+  console.log('✔ Xúc xắc quay / Dừng / tự dừng sau 5 giây'); }
+
+// 14. Vay tiền giữa người chơi
+{ const { g, A, B, C, tick } = setup();
+  assert(g.handle(A.id, { type: 'creditPropose', to: B.id, amount: 200, rate: 60, rounds: 2 }), 'lãi tối đa 50%');
+  assert(g.handle(A.id, { type: 'creditPropose', to: B.id, amount: 200, rate: 10, rounds: 11 }), 'hạn tối đa 10 vòng');
+  assert(g.handle(A.id, { type: 'creditPropose', to: B.id, amount: 5000, rate: 10, rounds: 2 }), 'B không đủ tiền');
+  assert.strictEqual(g.handle(A.id, { type: 'creditPropose', to: B.id, amount: 200, rate: 10, rounds: 2 }), null);
+  assert(g.handle(C.id, { type: 'creditPropose', to: B.id, amount: 50, rate: 0, rounds: 1 }), 'chỉ 1 đề nghị chờ cùng lúc');
+  assert(g.handle(A.id, { type: 'creditAccept' }), 'người vay không tự đồng ý');
+  assert.strictEqual(g.handle(B.id, { type: 'creditAccept' }), null);
+  assert.strictEqual(A.money, 1700); assert.strictEqual(B.money, 1300);
+  assert.strictEqual(g.credits[0].owed, 220); assert.strictEqual(g.credits[0].dueRound, 3);
+  assert(g.handle(A.id, { type: 'creditPropose', to: B.id, amount: 50, rate: 0, rounds: 1 }), 'mỗi cặp 1 khoản');
+  assert.strictEqual(g.netWorth(B) - g.netWorth(A), (1300 + 220) - (1700 - 220));
+  // trả sớm một phần
+  assert.strictEqual(g.handle(A.id, { type: 'creditRepay', id: g.credits[0].id, amount: 20 }), null);
+  assert.strictEqual(g.credits[0].owed, 200); assert.strictEqual(B.money, 1320);
+  // đến hạn, đủ tiền: tự trừ
+  g.round = 3; g.collectDueCredits();
+  assert.strictEqual(g.credits.length, 0); assert.strictEqual(B.money, 1520); assert.strictEqual(A.money, 1480);
+  // đến hạn, thiếu tiền: chủ nợ chọn đất
+  assert.strictEqual(g.handle(C.id, { type: 'creditPropose', to: B.id, amount: 300, rate: 50, rounds: 1 }), null);
+  assert.strictEqual(g.handle(B.id, { type: 'creditAccept' }), null);
+  C.money = 100; g.props[1].owner = C.id; g.props[1].houses = 2; g.props[3].owner = C.id;
+  g.round = 4; g.collectDueCredits();
+  assert.strictEqual(C.money, 0); assert.strictEqual(g.seizures.length, 1); assert.strictEqual(g.seizures[0].remaining, 350);
+  assert(g.handle(B.id, { type: 'creditSeize', id: g.seizures[0].id, tile: 5 }), 'phải chọn đất của con nợ');
+  assert.strictEqual(g.handle(B.id, { type: 'creditSeize', id: g.seizures[0].id, tile: 1 }), null);
+  assert.strictEqual(g.props[1].owner, B.id); assert.strictEqual(g.props[1].houses, 2, 'lấy cả nhà');
+  // chủ nợ không chọn kịp: tự lấy ô giá trị nhất
+  assert.strictEqual(g.handle(C.id, { type: 'creditPropose', to: A.id, amount: 10, rate: 0, rounds: 1 }), null);
+  assert.strictEqual(g.handle(A.id, { type: 'creditAccept' }), null);
+  C.money = 0; g.props[6].owner = C.id; g.round = 5; g.collectDueCredits();
+  assert(tick(31000)); assert.strictEqual(g.props[6].owner, A.id, 'tự lấy ô giá trị nhất (Lương Định Của 100tr > Lê Lợi 60tr)');
+  console.log('✔ Vay tiền giữa người chơi: đề nghị, đồng ý, trả sớm, đến hạn, lấy đất'); }
+
+// 15. Đang chờ mua lại một ô mà nhận được ô đó qua trao đổi: bỏ lời mời mua lại, không bị kẹt
+{ const { g, A, B } = setup();
+  g.props[24].owner = B.id;
+  // A gửi đề nghị trước khi tung, rồi rơi vào đúng ô đó; B đồng ý sau
+  assert.strictEqual(g.handle(A.id, { type: 'tradePropose', to: B.id, giveMoney: 100, giveTiles: [], getMoney: 0, getTiles: [24] }), null);
+  A.pos = 24; g.land(A, 5); g.afterAction();
+  assert.strictEqual(g.turn.phase, 'buyout');
+  assert.strictEqual(g.handle(B.id, { type: 'tradeAccept' }), null);
+  assert.strictEqual(g.props[24].owner, A.id);
+  assert.strictEqual(g.turn.pending, null); assert.strictEqual(g.turn.phase, 'done');
+  assert.strictEqual(g.handle(A.id, { type: 'endTurn' }), null);
+  console.log('✔ Trao đổi đúng ô đang chờ mua lại'); }
+
 console.log('Tất cả luật OK');

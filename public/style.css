@@ -187,3 +187,18 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
   #emoteBar button { width: 32px; height: 32px; font-size: 16px; }
   .tradeGrid { grid-template-columns: 1fr; }
 }
+
+/* Vay bạn bè, chọn đất siết nợ, nút Dừng xúc xắc */
+#creditBox { top: 14%; border: 3px solid #6d4c41; max-width: min(92%, 460px); }
+#creditBox h4 { margin: 0 0 6px; font-size: 16px; }
+#creditBox .cterms { margin: 4px 0; }
+#creditBox .mbtns { justify-content: center; }
+.seizeList { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; justify-content: center; }
+.seizeList button { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 6px 8px; }
+.seizeList .sw, .creditRow .sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.creditRow { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.creditRow span { flex: 1; }
+.creditRow input { width: 90px; }
+#modalBody h5 { margin: 10px 0 4px; }
+#actions button.spin { animation: pulse .6s infinite alternate; }
+@keyframes pulse { from { transform: scale(1); } to { transform: scale(1.07); } }

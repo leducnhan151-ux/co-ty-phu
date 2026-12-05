@@ -71,6 +71,37 @@ for (let gi = 0; gi < GAMES; gi++) {
       continue;
     }
 
+    // Vay giữa người chơi: người cho vay trả lời, chủ nợ chọn đất, thỉnh thoảng có đề nghị mới / trả sớm
+    if (g.creditReq) {
+      const r = g.creditReq;
+      const err = g.handle(r.lender, { type: Math.random() < 0.6 ? 'creditAccept' : 'creditDecline' });
+      if (err) assert.strictEqual(g.handle(r.borrower, { type: 'creditCancel' }), null);
+      seen.credit = (seen.credit || 0) + 1;
+      continue;
+    }
+    if (g.seizures.length && Math.random() < 0.5) {
+      const z = g.seizures[0];
+      const own = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === z.borrower);
+      if (own.length) { assert.strictEqual(g.handle(z.lender, { type: 'creditSeize', id: z.id, tile: pick(own) }), null); seen.seize = (seen.seize || 0) + 1; }
+      if (g.winner) break;
+    }
+    if (Math.random() < 0.02) {
+      const al = g.active();
+      if (al.length > 1) {
+        const [b, l] = [pick(al), pick(al)];
+        if (b !== l && b.money >= 0) g.handle(b.id, { type: 'creditPropose', to: l.id, amount: 10 * (1 + rnd(30)), rate: rnd(51), rounds: 1 + rnd(10) });
+      }
+    }
+    for (const c of g.credits) if (Math.random() < 0.02) g.handle(c.borrower, { type: 'creditRepay', id: c.id, amount: 1 + rnd(c.owed) });
+    if (g.winner) break;
+    // Tung bằng cách bấm Tung rồi Dừng (hoặc để tự dừng)
+    if (g.turn.phase === 'roll' && !g.spinUntil && Math.random() < 0.3 && g.current().money >= 0) {
+      assert.strictEqual(g.handle(g.current().id, { type: 'rollStart' }), null);
+      if (Math.random() < 0.5) { clock += 5100; assert(g.tick(), 'tự dừng'); if (!g.winner) assert.strictEqual(g.spinUntil, null); }
+      else assert.strictEqual(g.handle(g.current().id, { type: 'roll' }), null);
+      continue;
+    }
+
     // Trao đổi đang chờ: người nhận trả lời
     if (g.trade) {
       const to = g.player(g.trade.to);
@@ -113,7 +144,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     } else if (ph === 'buyout') {
       seen.buyout++;
       const owner = g.props[g.turn.pending.tile].owner;
-      if (Math.random() < 0.5) {
+      if (Math.random() < 0.5 && p.money >= g.buyoutPrice(g.turn.pending.tile)) {
         assert.strictEqual(g.handle(p.id, { type: 'buyout' }), null);
         assert.strictEqual(g.props[p.pos].owner, p.id, 'mua lại phải đổi chủ');
         assert.notStrictEqual(owner, p.id);
