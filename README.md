@@ -1,6 +1,6 @@
 # 🇻🇳 Cờ Tỷ Phú Việt Nam (chơi online)
 
-Game cờ tỷ phú với bản đồ Việt Nam, chơi qua trình duyệt cho 2–4 người (thiết kế cho 3 người).
+Game cờ tỷ phú với bản đồ các con đường Sài Gòn, giao diện kiểu bàn cờ giấy in (thẻ Cơ hội đỏ, Khí vận vàng, tiền giấy nhiều mệnh giá), chơi qua trình duyệt cho 2–4 người (thiết kế cho 3 người).
 
 ## Chạy thử trên máy
 
@@ -58,7 +58,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 ## Luật đã cài
 
-- Tiền khởi đầu 1.500tr. Đi qua Xuất phát nhận 200tr.
+- Tiền khởi đầu 1.500tr. Đi qua Bắt đầu nhận 200tr.
 - Chủ phòng chọn chơi **2 xúc xắc** hoặc **1 xúc xắc** ở phòng chờ.
 - 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.
 - 1 xúc xắc: tung ra 6 được đi tiếp, ra 6 ba lần liên tiếp thì vào tù. Ở tù tung ra 6 thì được ra tù và tung thêm.
@@ -67,16 +67,16 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Mua lại:** sau khi trả tiền thuê, có thể mua lại ô đó với giá gấp đôi (giá đất + công trình). Chủ đất buộc phải bán. Không áp dụng cho ô có Khách sạn.
 - **Trao đổi:** trong lượt của mình (trước khi tung hoặc sau khi xong việc), gửi đề nghị đổi đất/tiền cho một người. Người kia Đồng ý hoặc Từ chối. Đề nghị bị huỷ khi hết lượt.
 - **🎉 Lễ hội:** chọn một thành phố của mình, tiền thuê ô đó x2 cho tới khi có lễ hội ở nơi khác.
-- **🧳 Du lịch:** bay tới bất kỳ ô nào. Đi qua Xuất phát vẫn nhận 200tr.
-- **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌀 Bão miền Trung (thuê nhóm Bắc Trung Bộ và Miền Trung giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), ✈️ Mùa du lịch (thuê sân bay x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr), 🤝 Lá lành đùm lá rách (người giàu nhất tặng 100tr cho người nghèo nhất).
+- **🧳 Du lịch:** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.
+- **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌧️ Triều cường (thuê nhóm Hồng và Cam giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), 🚌 Cao điểm về quê (thuê bến xe x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr), 🤝 Lá lành đùm lá rách (người giàu nhất tặng 100tr cho người nghèo nhất).
 - **Thắng nhanh:** độc quyền 3 nhóm màu, hoặc sở hữu tất cả thành phố trên 1 cạnh bàn cờ.
 - **Giới hạn ván:** hết số vòng hoặc hết giờ thì người có tổng tài sản cao nhất thắng.
 - **Tự kết thúc lượt:** đi xong (không còn phải mua/chọn gì, không nợ) thì game đếm 3 giây rồi tự chuyển lượt. Mỗi thao tác mới (xây nhà, vay...) đếm lại từ đầu. Bấm "✋ Chờ đã", hoặc mở Trao đổi/Ngân hàng/ô đất của mình, thì dừng đếm cho tới khi tự bấm Kết thúc lượt.
 - **Hết giờ lượt:** game tự làm thay (tung xúc xắc, bỏ qua, kết thúc lượt). Đang nợ mà hết giờ thì phá sản.
 - **Xây theo cấp:** khi vừa mua đất hoặc dừng ở đất của mình, chọn xây thẳng lên cấp mong muốn và trả một lần (mỗi cấp tốn bằng "giá xây" của ô). Không cần sở hữu cả nhóm màu. Mỗi lần dừng được xây một lần.
 - Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.
-- **Ngân hàng:** vay tối đa 50% tài sản ròng. Mỗi lần đi qua Xuất phát tự trừ lãi 10% khoản vay. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
-- Sân bay: 25/50/100/200tr. Nhà máy điện/nước: 4× hoặc 10× tổng xúc xắc.
+- **Ngân hàng:** vay tối đa 50% tài sản ròng. Mỗi lần đi qua Bắt đầu tự trừ lãi 10% khoản vay. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
+- Bến xe: 25/50/100/200tr. Công ty Điện lực/Cấp nước: 4× hoặc 10× tổng xúc xắc.
 - Thuế thu nhập 200tr. Có 13 thẻ Cơ hội và 13 thẻ Khí vận.
 - Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.
 - Thế chấp nhận nửa giá đất (phải hạ hết công trình trước). Chuộc lại mất nửa giá đất + 10%. Hạ 1 cấp công trình nhận nửa giá xây.
@@ -90,12 +90,13 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 | File | Nội dung |
 |---|---|
-| `board.js` | 40 ô bản đồ Việt Nam, giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
+| `board.js` | 40 ô đường Sài Gòn, giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |
 | `public/board3d.js` | Bàn cờ 3D: mặt bàn, quân cờ, nhà theo cấp, xúc xắc, camera |
 | `public/sound.js` | Âm thanh và nhạc nền tạo bằng Web Audio (không cần file nhạc) |
 | `public/fx.js` | Pháo hoa khi thắng |
+| `public/money.js` | Tiền giấy: mệnh giá 1 → 2000, màu và hình tờ tiền |
 | `public/` | Giao diện: phòng chờ, nút hành động, ngân hàng, trao đổi, đấu giá, thống kê, nhật ký, chat |
 | `test/rules.js` | Kiểm tra từng luật mới (lễ hội, du lịch, mua lại, đấu giá, trao đổi, thắng nhanh, hết giờ, giới hạn, sự kiện, thống kê) |
 | `test/simulate.js` | Mô phỏng nhiều ván với lựa chọn ngẫu nhiên để kiểm tra logic (`npm test`) |

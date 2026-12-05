@@ -56,7 +56,18 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 #buildBox button b { font-size: 14px; }
 #hint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.6); font-size: 12px; pointer-events: none; }
 #cardBox { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); background: #fff8d6; border: 3px solid var(--gold); border-radius: 12px; padding: 14px 20px; max-width: min(90%, 420px); text-align: center; animation: pop .35s; box-shadow: 0 8px 24px rgba(0,0,0,.4); font-size: 16px; }
-#cardBox b { display: block; color: var(--accent); margin-bottom: 4px; }
+#cardBox { width: min(90%, 380px); padding: 10px 14px 8px; text-align: left; border: 3px solid #1b1b1b; border-radius: 6px; color: #1b1b1b; }
+#cardBox.chance { background: #e53935; }
+#cardBox.chest { background: #f7d417; }
+#cardBox .ctop { display: flex; justify-content: space-between; font-weight: 800; font-size: 15px; }
+#cardBox .ctop i { font-size: 17px; }
+#cardBox .cbody { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+#cardBox .ctext { flex: 1; font-size: 18px; font-weight: 800; line-height: 1.3; }
+#cardBox .cart { font-size: 54px; line-height: 1; filter: drop-shadow(2px 2px 0 rgba(0,0,0,.35)); }
+#cardBox .cwho { font-size: 12px; font-weight: 700; opacity: .75; text-align: right; }
+.pcard .notes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pcard .note { display: inline-flex; align-items: center; gap: 1px; font-size: 11px; }
+.pcard .note img { width: 38px; height: 19px; display: block; border-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 @keyframes pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 .nogl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; padding: 20px; text-align: center; }
 

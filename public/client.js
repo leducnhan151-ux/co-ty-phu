@@ -1,6 +1,7 @@
 /* global io */
 import { play, toggleSfx, toggleMusic, soundState } from './sound.js';
 import { fireworks } from './fx.js';
+import { breakdown, noteURL } from './money.js';
 
 const socket = io();
 const $ = (id) => document.getElementById(id);
@@ -190,6 +191,8 @@ function renderPlayers() {
         <span class="money${p.money < 0 ? ' neg' : ''}">${money(p.money)}</span></div>
       <div class="row muted"><span>${p.inJail ? '🚔 Đang ở tù' : '📍 ' + esc(BOARD.tiles[p.pos].name)}${p.jailCards ? ' · 🎫x' + p.jailCards : ''}</span>
         <span>Tài sản: ${money(p.worth)}</span></div>
+      ${!p.bankrupt && p.money > 0 ? `<div class="notes" title="Tiền mặt: ${money(p.money)}">${breakdown(p.money).map(n =>
+        `<span class="note"><img src="${noteURL(n.v)}" alt="${n.v}">${n.n > 1 ? `<b>×${n.n}</b>` : ''}</span>`).join('')}</div>` : ''}
       ${p.loan ? `<div class="row"><span class="loan">🏦 Nợ vay: ${money(p.loan)}</span></div>` : ''}
       ${m && !m.connected ? '<div class="offline">⚠ mất kết nối</div>' : ''}
       <div class="props">${chips}</div></div>`;
@@ -223,7 +226,11 @@ function renderHud() {
     const firstLoad = lastCardSeq === -1 && logKey === '';
     lastCardSeq = g.lastCard.seq;
     if (!firstLoad) {
-      cb.innerHTML = `<b>${g.lastCard.deck === 'chance' ? '❓ CƠ HỘI' : '🎁 KHÍ VẬN'} · ${esc(g.lastCard.player)}</b>${esc(g.lastCard.text)}`;
+      const c = g.lastCard;
+      cb.className = c.deck === 'chance' ? 'chance' : 'chest';
+      cb.innerHTML = `<div class="ctop"><i>${c.deck === 'chance' ? 'Cơ Hội' : 'Khí Vận'}</i><span>${String(c.no || '').padStart(2, '0')}</span></div>
+        <div class="cbody"><div class="ctext">${esc(c.text)}</div><div class="cart">${c.icon || (c.deck === 'chance' ? '❓' : '🎁')}</div></div>
+        <div class="cwho">${esc(c.player)} rút thẻ</div>`;
       cb.classList.remove('hidden');
       clearTimeout(renderHud.cardTimer);
       renderHud.cardTimer = setTimeout(() => cb.classList.add('hidden'), 5000);
@@ -484,10 +491,10 @@ function tileModal(i) {
       <div class="muted">Sở hữu cả nhóm màu, chưa xây: tiền thuê x2</div>`;
     if (g.festival === i) html += '<div style="color:var(--accent);font-weight:700">🎉 Đang có Lễ hội: tiền thuê x2</div>';
   } else if (t.type === 'airport') {
-    html += `<table>${[25, 50, 100, 200].map((r, k) => `<tr><td>Sở hữu ${k + 1} sân bay</td><td>${money(r)}</td></tr>`).join('')}</table>
+    html += `<table>${[25, 50, 100, 200].map((r, k) => `<tr><td>Sở hữu ${k + 1} bến xe</td><td>${money(r)}</td></tr>`).join('')}</table>
       <div>Giá: <b>${money(t.price)}</b></div>`;
   } else if (t.type === 'utility') {
-    html += `<p>Sở hữu 1 nhà máy: tiền thuê = 4 × tổng xúc xắc.<br>Sở hữu 2 nhà máy: 10 × tổng xúc xắc.</p><div>Giá: <b>${money(t.price)}</b></div>`;
+    html += `<p>Sở hữu 1 công ty: tiền thuê = 4 × tổng xúc xắc.<br>Sở hữu cả 2 công ty: 10 × tổng xúc xắc.</p><div>Giá: <b>${money(t.price)}</b></div>`;
   } else {
     const desc = {
       start: 'Mỗi lần đi qua hoặc dừng ở đây nhận 200tr (người đang vay ngân hàng trả lãi tại đây).',
@@ -495,7 +502,7 @@ function tileModal(i) {
       tax: `Nộp ${money(t.amount || 0)} cho ngân hàng.`,
       jail: 'Chỉ thăm tù nếu đi ngang qua. Ở tù: nộp 50tr, dùng thẻ, hoặc tung ra đôi (1 xúc xắc: ra 6).',
       festival: 'Chọn một thành phố của bạn để tổ chức lễ hội: tiền thuê x2 cho tới khi có lễ hội ở nơi khác.',
-      travel: 'Bay tới bất kỳ ô nào trên bàn cờ (đi qua Xuất phát vẫn nhận 200tr).',
+      travel: 'Bay tới bất kỳ ô nào trên bàn cờ (đi qua Bắt đầu vẫn nhận 200tr).',
       gotojail: 'Vào tù ngay lập tức, không được nhận 200tr.',
     };
     html += `<p>${desc[t.type] || ''}</p>`;
@@ -553,9 +560,9 @@ function bankModal() {
       <span>Tiền mặt</span><b>${money(p.money)}</b>
       <span>Đang nợ vay</span><b style="color:var(--accent)">${money(p.loan)}</b>
       <span>Có thể vay thêm</span><b>${money(p.maxBorrow)}</b>
-      <span>Lãi lần qua Xuất phát tới (${rate * 100}%)</span><b>${money(Math.ceil(p.loan * rate))}</b>
+      <span>Lãi lần qua Bắt đầu tới (${rate * 100}%)</span><b>${money(Math.ceil(p.loan * rate))}</b>
     </div>
-    <div class="muted">Vay tối đa 50% tài sản ròng. Mỗi lần đi qua Xuất phát trả lãi 10% khoản vay (sự kiện "Ngân hàng thắt chặt": 20%).
+    <div class="muted">Vay tối đa 50% tài sản ròng. Mỗi lần đi qua Bắt đầu trả lãi 10% khoản vay (sự kiện "Ngân hàng thắt chặt": 20%).
       Vay được trong lượt của mình (hoặc khi đang nợ). Phá sản khi còn nợ vay thì đất về ngân hàng.</div>
     <label>Số tiền (tr)<input id="bankAmount" type="number" min="1" step="10" value="${esc(prev)}" placeholder="VD: 200"></label>
     <div class="quick">${[100, 200, 500].map(v => `<button data-a="q" data-v="${v}">${v}</button>`).join('')}
@@ -646,7 +653,7 @@ function statsModal() {
     ['Thu tiền thuê', p => money(p.stats.rentGot)], ['Trả tiền thuê', p => money(p.stats.rentPaid)],
     ['Đất đã mua', p => p.stats.bought], ['Chi xây dựng', p => money(p.stats.buildSpent)],
     ['Đã vay', p => money(p.stats.borrowed)], ['Trả lãi', p => money(p.stats.interest)],
-    ['Qua Xuất phát', p => p.stats.passGo], ['Vào tù', p => p.stats.jail],
+    ['Qua Bắt đầu', p => p.stats.passGo], ['Vào tù', p => p.stats.jail],
     ['Rút thẻ', p => p.stats.cards], ['Trao đổi', p => p.stats.trades],
   ];
   const sorted = [...ps].sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.worth - a.worth);

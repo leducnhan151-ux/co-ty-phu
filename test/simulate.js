@@ -122,7 +122,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       seen.festival++;
       const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id && TILES[i].type === 'property');
       assert(mine.length, 'lễ hội chỉ hỏi khi có thành phố');
-      assert(g.handle(p.id, { type: 'festival', tile: 5 }), 'sân bay không tổ chức lễ hội được');
+      assert(g.handle(p.id, { type: 'festival', tile: 5 }), 'bến xe không tổ chức lễ hội được');
       assert.strictEqual(g.handle(p.id, { type: 'festival', tile: pick(mine) }), null);
     } else if (ph === 'travel') {
       seen.travel++;

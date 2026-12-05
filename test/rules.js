@@ -22,7 +22,7 @@ function setup(opts = {}) {
   assert.strictEqual(g.rentFor(39, 7), 100); // 50 x2
   console.log('✔ Lễ hội x2 tiền thuê'); }
 
-// 2. Du lịch: bay qua Xuất phát nhận 200
+// 2. Du lịch: bay qua Bắt đầu nhận 200
 { const { g, A } = setup();
   A.pos = 38; g.land(A, 5); g.afterAction();
   assert.strictEqual(g.turn.phase, 'travel');
@@ -30,7 +30,7 @@ function setup(opts = {}) {
   assert.strictEqual(g.handle(A.id, { type: 'travel', tile: 24 }), null);
   assert.strictEqual(A.pos, 24); assert.strictEqual(A.money, m + 200);
   assert.strictEqual(g.turn.phase, 'buy');
-  console.log('✔ Du lịch bay tới ô bất kỳ, qua Xuất phát nhận 200tr'); }
+  console.log('✔ Du lịch bay tới ô bất kỳ, qua Bắt đầu nhận 200tr'); }
 
 // 3. Mua lại đất giá x2, chủ đất nhận tiền, không áp dụng Khách sạn
 { const { g, A, B } = setup();

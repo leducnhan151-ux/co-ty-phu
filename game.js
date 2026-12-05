@@ -8,7 +8,7 @@ const JAIL_POS = 10;
 const AIRPORTS = [5, 15, 25, 35];
 const OWNABLE = ['property', 'airport', 'utility'];
 const LOAN_RATIO = 0.5;       // vay tối đa 50% tài sản ròng
-const LOAN_INTEREST = 0.1;    // lãi 10% mỗi lần qua Xuất phát
+const LOAN_INTEREST = 0.1;    // lãi 10% mỗi lần qua Bắt đầu
 const AUCTION_MS = 12000;     // thời gian đấu giá ban đầu
 const AUCTION_BID_MS = 7000;  // mỗi lần trả giá, đồng hồ còn ít nhất 7 giây
 const SIDES = [[0, 10], [10, 20], [20, 30], [30, 40]];
@@ -402,7 +402,7 @@ class Game {
   collectGo(p) {
     p.money += GO_SALARY;
     p.stats.passGo++;
-    this.addLog(`${p.name} đi qua Xuất phát, nhận ${GO_SALARY}tr.`);
+    this.addLog(`${p.name} đi qua Bắt đầu, nhận ${GO_SALARY}tr.`);
     if (p.loan > 0) {
       const rate = this.ev('tight') ? 0.2 : LOAN_INTEREST;
       const interest = Math.ceil(p.loan * rate);
@@ -491,7 +491,7 @@ class Game {
     const c = list[idx];
     if (c.kind !== 'jailCard') this.decks[deck].push(idx);
     p.stats.cards++;
-    this.lastCard = { deck, text: c.text, player: p.name, seq: ++this.cardSeq };
+    this.lastCard = { deck, text: c.text, icon: c.icon, no: idx + 1, player: p.name, seq: ++this.cardSeq };
     this.addLog(`🃏 ${p.name} rút thẻ ${deck === 'chance' ? 'Cơ hội' : 'Khí vận'}: ${c.text}`);
     const others = this.active().filter(o => o.id !== p.id);
     switch (c.kind) {

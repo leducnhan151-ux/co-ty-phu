@@ -1,6 +1,7 @@
 // Bàn cờ 3D dùng Three.js
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { drawNote, noteCanvas, breakdown } from './money.js';
 
 const C = 1.6;                 // cạnh ô góc
 const W = 1;                   // bề ngang ô thường
@@ -10,7 +11,7 @@ const TEX = 2048;              // độ phân giải texture mặt bàn
 const PX = TEX / SIZE;
 const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 const FONT = 'system-ui,"Segoe UI",Roboto,Arial,sans-serif';
-const ICONS = { start: '🏁', chest: '🎁', chance: '❓', tax: '💰', airport: '✈️', jail: '🚔', festival: '🎉', travel: '🧳', gotojail: '👮' };
+const ICONS = { start: '🏁', chest: '🎁', chance: '❓', tax: '💰', airport: '🚌', jail: '🚔', festival: '🎉', travel: '🧳', gotojail: '👮' };
 
 // ---------- Hình học các ô ----------
 export function tileGeom(i) {
@@ -47,6 +48,122 @@ function wrapText(ctx, text, maxW) {
   }
   if (line) lines.push(line);
   return lines;
+}
+
+// ---------- Trang trí kiểu bàn cờ giấy ----------
+// Nền giấy in: trắng ngà, lấm tấm và các nếp gấp (vẽ 1 lần, dùng lại)
+function paperCanvas() {
+  const c = document.createElement('canvas');
+  c.width = c.height = TEX;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fbfaf3'; ctx.fillRect(0, 0, TEX, TEX);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 6000; k++) {
+    ctx.fillStyle = `rgba(90,80,60,${0.02 + rnd() * 0.05})`;
+    ctx.fillRect(rnd() * TEX, rnd() * TEX, 1 + rnd() * 3, 1 + rnd() * 3);
+  }
+  // nếp gấp: vệt tối mảnh + vệt sáng bên cạnh
+  const fold = (x0, y0, x1, y1) => {
+    ctx.strokeStyle = 'rgba(0,0,0,.07)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(x0 + 5, y0 + 5); ctx.lineTo(x1 + 5, y1 + 5); ctx.stroke();
+  };
+  [0.5, 0.25, 0.75].forEach(f => { fold(TEX * f, 0, TEX * f, TEX); fold(0, TEX * f, TEX, TEX * f); });
+  return c;
+}
+
+// Tranh cho 4 ô góc (vẽ thẳng, đọc từ phía dưới bàn)
+function cornerArt(ctx, t, w, h) {
+  const INK = '#1b1b1b', RED = '#d62828';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const emoji = (e, x, y, size) => { ctx.font = `${size * PX}px ${EMOJI_FONT}`; ctx.fillText(e, x, y); };
+  const text = (s, x, y, size, color = INK, weight = 900) => {
+    ctx.font = `${weight} ${size * PX}px ${FONT}`; ctx.fillStyle = color; ctx.fillText(s, x, y);
+  };
+  if (t.type === 'start') {
+    text('BẮT ĐẦU', 0, -0.35 * PX, 0.3, RED);
+    text('Nhận 200tr khi đi ngang', 0, -0.05 * PX, 0.1, INK, 700);
+    // mũi tên đỏ chỉ chiều đi (sang trái)
+    ctx.fillStyle = RED;
+    ctx.beginPath();
+    ctx.moveTo(-0.62 * PX, 0.38 * PX); ctx.lineTo(-0.3 * PX, 0.16 * PX); ctx.lineTo(-0.3 * PX, 0.3 * PX);
+    ctx.lineTo(0.6 * PX, 0.3 * PX); ctx.lineTo(0.6 * PX, 0.46 * PX); ctx.lineTo(-0.3 * PX, 0.46 * PX);
+    ctx.lineTo(-0.3 * PX, 0.6 * PX); ctx.closePath(); ctx.fill();
+  } else if (t.type === 'jail') {
+    // Ô "Ở tù" phía trong, viền "Thăm tù" phía ngoài
+    const b = 0.62 * w, bx = w / 2 - b, by = -h / 2;
+    ctx.fillStyle = '#f39c12'; ctx.fillRect(bx, by, b, b);
+    ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.strokeRect(bx, by, b, b);
+    emoji('😟', bx + b / 2, by + b * 0.45, 0.42);
+    ctx.lineWidth = 6;
+    for (let k = 1; k < 5; k++) { ctx.beginPath(); ctx.moveTo(bx + b * k / 5, by + b * 0.12); ctx.lineTo(bx + b * k / 5, by + b * 0.78); ctx.stroke(); }
+    text('Ở TÙ', bx + b / 2, by + b * 0.9, 0.15);
+    ctx.save(); ctx.translate(-w / 2 + (w - b) / 2, -h / 2 + b / 2); ctx.rotate(-Math.PI / 2);
+    text('THĂM', 0, 0, 0.16, RED); ctx.restore();
+    text('TÙ', bx + b / 2, h / 2 - (h - b) / 2, 0.16, RED);
+  } else if (t.type === 'festival') {
+    emoji('🎉', 0, -0.25 * PX, 0.62);
+    text('LỄ HỘI', 0, 0.3 * PX, 0.26, RED);
+    text('Tiền thuê x2', 0, 0.56 * PX, 0.11, INK, 700);
+  } else if (t.type === 'gotojail') {
+    emoji('👮', 0, -0.22 * PX, 0.62);
+    text('VÀO TÙ', 0, 0.36 * PX, 0.28, RED);
+  }
+}
+
+// Linh vật: đồng xu vàng biết cười, tay cầm túi tiền và tờ tiền (tự vẽ)
+function drawMascot(ctx, cx, cy, s) {
+  const r = s * 0.42;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const INK = '#2a1d0c';
+  // chân + giày
+  ctx.strokeStyle = INK; ctx.lineWidth = s * 0.05;
+  [[-0.35, 0.95, -0.45, 1.25], [0.35, 0.95, 0.5, 1.22]].forEach(([x0, y0, x1, y1]) => {
+    ctx.beginPath(); ctx.moveTo(x0 * r, y0 * r); ctx.lineTo(x1 * r, y1 * r); ctx.stroke();
+  });
+  ctx.fillStyle = '#c0392b';
+  [[-0.55, 1.28], [0.62, 1.25]].forEach(([x, y]) => { ctx.beginPath(); ctx.ellipse(x * r, y * r, r * 0.24, r * 0.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+  // tay
+  ctx.beginPath(); ctx.moveTo(-0.95 * r, 0.05 * r); ctx.quadraticCurveTo(-1.35 * r, -0.2 * r, -1.35 * r, -0.75 * r); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0.95 * r, 0.1 * r); ctx.quadraticCurveTo(1.35 * r, 0.3 * r, 1.45 * r, 0.6 * r); ctx.stroke();
+  // tờ tiền trên tay trái
+  ctx.save(); ctx.translate(-1.4 * r, -0.95 * r); ctx.rotate(-0.35);
+  drawNote(ctx, 100, -0.55 * r, -0.28 * r, 1.1 * r, 0.55 * r);
+  ctx.restore();
+  // thân đồng xu
+  const grd = ctx.createRadialGradient(-0.3 * r, -0.35 * r, r * 0.1, 0, 0, r);
+  grd.addColorStop(0, '#fff3a6'); grd.addColorStop(0.55, '#ffd12e'); grd.addColorStop(1, '#e0a100');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = s * 0.035; ctx.strokeStyle = '#a86f00'; ctx.stroke();
+  ctx.lineWidth = s * 0.012; ctx.strokeStyle = 'rgba(168,111,0,.7)';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2); ctx.stroke();
+  // mặt
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = s * 0.015;
+  [-0.32, 0.32].forEach(x => { ctx.beginPath(); ctx.ellipse(x * r, -0.22 * r, 0.17 * r, 0.22 * r, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+  ctx.fillStyle = INK;
+  [-0.28, 0.36].forEach(x => { ctx.beginPath(); ctx.arc(x * r, -0.18 * r, 0.08 * r, 0, Math.PI * 2); ctx.fill(); });
+  ctx.lineWidth = s * 0.02;
+  [[-0.5, -0.52, -0.15, -0.6], [0.15, -0.6, 0.5, -0.52]].forEach(([a, b, c, d]) => { ctx.beginPath(); ctx.moveTo(a * r, b * r); ctx.lineTo(c * r, d * r); ctx.stroke(); });
+  ctx.fillStyle = 'rgba(255,110,110,.55)';
+  [-0.58, 0.58].forEach(x => { ctx.beginPath(); ctx.ellipse(x * r, 0.12 * r, 0.14 * r, 0.09 * r, 0, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = '#8b1a1a';
+  ctx.beginPath(); ctx.moveTo(-0.4 * r, 0.18 * r); ctx.quadraticCurveTo(0, 0.75 * r, 0.4 * r, 0.18 * r); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff8a8a';
+  ctx.beginPath(); ctx.ellipse(0, 0.4 * r, 0.16 * r, 0.08 * r, 0, 0, Math.PI * 2); ctx.fill();
+  // túi tiền tay phải
+  ctx.save(); ctx.translate(1.5 * r, 0.85 * r);
+  ctx.fillStyle = '#b5651d'; ctx.strokeStyle = INK; ctx.lineWidth = s * 0.015;
+  ctx.beginPath(); ctx.ellipse(0, 0.15 * r, 0.42 * r, 0.4 * r, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-0.15 * r, -0.22 * r); ctx.lineTo(-0.25 * r, -0.42 * r); ctx.lineTo(0.25 * r, -0.42 * r); ctx.lineTo(0.15 * r, -0.22 * r); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe066'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `900 ${0.45 * r}px ${FONT}`; ctx.fillText('₫', 0, 0.18 * r);
+  ctx.restore();
+  ctx.restore();
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -353,18 +470,26 @@ export class Board3D {
       this.addFloater(sp, { from: pos.add(new THREE.Vector3(0, 1.1, 0)), dur: 1.8, rise: 1.0, delay });
     }
     if (payers.length && payees.length) {
-      const coinGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.03, 20);
-      const coinMat = mat('#f2b705', { metalness: 0.8, roughness: 0.3, emissive: '#5a4000' });
+      // Tờ tiền giấy bay từ người trả sang người nhận (đúng mệnh giá, tối đa 6 tờ)
+      const geo = new THREE.PlaneGeometry(0.56, 0.28);
       for (const a of payers) for (const b of payees) {
-        for (let k = 0; k < 6; k++) {
-          const coin = new THREE.Mesh(coinGeo, coinMat);
-          coin.rotation.x = Math.PI / 2;
+        const amount = Math.min(-a.d, b.d);
+        const notes = breakdown(amount).flatMap(n => Array(n.n).fill(n.v)).slice(0, 6);
+        notes.forEach((v, k) => {
+          if (!this.noteTex) this.noteTex = new Map();
+          if (!this.noteTex.has(v)) {
+            const tex = new THREE.CanvasTexture(noteCanvas(v));
+            tex.colorSpace = THREE.SRGBColorSpace;
+            this.noteTex.set(v, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+          }
+          const note = new THREE.Mesh(geo, this.noteTex.get(v));
+          note.rotation.set(-Math.PI / 2 + 0.5, 0, Math.random() * 6);
           // vị trí lúc bắt đầu bay được tính lại khi hiệu ứng chạy (quân có thể còn đang đi)
-          const f = { obj: coin, fromId: a.id, toId: b.id, dur: 0.7, rise: 0, arc: 1.4, t: -(delay + k * 0.07) };
-          coin.visible = false;
-          this.scene.add(coin);
+          const f = { obj: note, fromId: a.id, toId: b.id, dur: 0.9, rise: 0, arc: 1.5, spin: 5, t: -(delay + k * 0.12) };
+          note.visible = false;
+          this.scene.add(note);
           this.floaters.push(f);
-        }
+        });
       }
     }
   }
@@ -396,43 +521,56 @@ export class Board3D {
     const ctx = this.canvas.getContext('2d');
     const { tiles, groups } = this.board;
     const players = new Map((game ? game.players : []).map(p => [p.id, p]));
+    const INK = '#1b1b1b', RED = '#d62828';
 
-    // Nền giữa
-    const grd = ctx.createRadialGradient(TEX / 2, TEX / 2, 100, TEX / 2, TEX / 2, TEX * 0.6);
-    grd.addColorStop(0, '#eaf6ec'); grd.addColorStop(1, '#b4d9be');
-    ctx.fillStyle = grd;
-    ctx.fillRect(0, 0, TEX, TEX);
+    // Giấy in: nền trắng ngà, lấm tấm, nếp gấp
+    if (!this.paper) this.paper = paperCanvas();
+    ctx.drawImage(this.paper, 0, 0);
+
+    // ---- Giữa bàn ----
+    const at = (x, z) => [(x + HALF) * PX, (z + HALF) * PX];
+    // Ô đặt thẻ (xoay chéo như trên bàn giấy)
+    const deck = (x, z, color, ink, big, label) => {
+      ctx.save();
+      ctx.translate(...at(x, z)); ctx.rotate(Math.PI / 4);
+      const w = 1.7 * PX;
+      ctx.fillStyle = color; ctx.fillRect(-w / 2, -w / 2, w, w);
+      ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.strokeRect(-w / 2, -w / 2, w, w);
+      ctx.rotate(-Math.PI / 4);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = ink;
+      ctx.font = `900 ${0.75 * PX}px ${FONT}`; ctx.fillText(big, 0, -0.12 * PX);
+      ctx.font = `900 ${0.26 * PX}px ${FONT}`; ctx.fillText(label, 0, 0.55 * PX);
+      ctx.restore();
+    };
+    deck(-2.75, -2.75, '#e53935', '#fff', '?', 'CƠ HỘI');
+    deck(2.75, -2.75, '#f7d417', INK, '★', 'KHÍ VẬN');
+
+    // Tiền giấy bay quanh linh vật
+    [[-1.7, -1.5, -0.5, 500], [1.6, -1.2, 0.4, 100], [-1.2, -3.4, 0.3, 50], [1.3, -3.5, -0.35, 1000], [2.6, -0.4, 0.6, 10]]
+      .forEach(([x, z, r, v]) => {
+        ctx.save(); ctx.translate(...at(x, z)); ctx.rotate(r);
+        ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6;
+        drawNote(ctx, v, -0.5 * PX, -0.25 * PX, 1.0 * PX, 0.5 * PX);
+        ctx.restore();
+      });
+    drawMascot(ctx, ...at(0, -2.2), 1.05 * PX);
 
     // Logo
     ctx.save();
-    ctx.translate(TEX / 2, TEX / 2 - 0.5 * PX);
-    ctx.rotate(-0.12);
+    ctx.translate(...at(0, 0.55)); ctx.rotate(-0.1);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `900 ${0.95 * PX}px ${FONT}`;
-    ctx.fillStyle = '#f2b705'; ctx.fillText('CỜ TỶ PHÚ', 8, 8);
-    ctx.fillStyle = '#d62828'; ctx.fillText('CỜ TỶ PHÚ', 0, 0);
-    ctx.font = `800 ${0.6 * PX}px ${FONT}`;
-    ctx.fillStyle = '#1f4fb5'; ctx.fillText('VIỆT NAM', 0, 0.95 * PX);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 0.12 * PX; ctx.strokeStyle = '#fff';
+    ctx.strokeText('CỜ TỶ PHÚ', 0, 0);
+    ctx.fillStyle = '#f2b705'; ctx.fillText('CỜ TỶ PHÚ', 6, 7);
+    ctx.fillStyle = RED; ctx.fillText('CỜ TỶ PHÚ', 0, 0);
+    ctx.font = `900 ${0.5 * PX}px ${FONT}`;
+    ctx.strokeText('SÀI GÒN', 0, 0.85 * PX);
+    ctx.fillStyle = '#1f4fb5'; ctx.fillText('SÀI GÒN', 0, 0.85 * PX);
     ctx.restore();
 
-    // Hai chồng thẻ
-    const deck = (x, z, rot, color, icon, label) => {
-      ctx.save();
-      ctx.translate((x + HALF) * PX, (z + HALF) * PX);
-      ctx.rotate(rot);
-      const w = 2.2 * PX, h = 1.4 * PX;
-      roundRect(ctx, -w / 2, -h / 2, w, h, 24);
-      ctx.fillStyle = color; ctx.fill();
-      ctx.lineWidth = 8; ctx.setLineDash([22, 14]); ctx.strokeStyle = '#ffffffcc'; ctx.stroke(); ctx.setLineDash([]);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `${0.5 * PX}px ${EMOJI_FONT}`; ctx.fillText(icon, 0, -0.2 * PX);
-      ctx.font = `800 ${0.3 * PX}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(label, 0, 0.38 * PX);
-      ctx.restore();
-    };
-    deck(-2.3, -2.9, 0.5, '#f39c12', '❓', 'CƠ HỘI');
-    deck(2.3, -2.9, -0.5, '#2b7bd6', '🎁', 'KHÍ VẬN');
-
-    // Các ô
+    // ---- Các ô ----
+    const upper = s => s.toLocaleUpperCase('vi-VN');
     tiles.forEach((t, i) => {
       const g = tileGeom(i);
       const s = game && game.props[i];
@@ -442,35 +580,51 @@ export class Board3D {
       ctx.save();
       ctx.translate((g.cx + HALF) * PX, (g.cz + HALF) * PX);
       ctx.rotate(g.corner ? 0 : g.angle);
-      ctx.fillStyle = '#f7f3e3';
-      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;
 
       let bodyTop = -h / 2;
       if (t.type === 'property') {
         ctx.fillStyle = groups[t.group].color;
-        ctx.fillRect(-w / 2, -h / 2, w, h * 0.22);
-        bodyTop += h * 0.22;
+        ctx.fillRect(-w / 2, -h / 2, w, h * 0.2);
+        ctx.fillStyle = INK; ctx.fillRect(-w / 2, -h / 2 + h * 0.2 - 2, w, 4);
+        bodyTop += h * 0.2;
       }
       const bodyH = h / 2 - bodyTop;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1d2a24';
-      const icon = t.type === 'utility' ? (i === 12 ? '⚡' : '💧') : ICONS[t.type];
-      if (g.corner) {
-        ctx.font = `${0.62 * PX}px ${EMOJI_FONT}`;
-        ctx.fillText(icon, 0, -0.18 * PX);
-        ctx.font = `800 ${0.2 * PX}px ${FONT}`;
-        wrapText(ctx, t.name, w - 20).forEach((l, k, a) => ctx.fillText(l, 0, 0.42 * PX + (k - (a.length - 1) / 2) * 0.22 * PX));
-      } else {
-        let y = bodyTop + bodyH * 0.18;
-        if (icon) { ctx.font = `${0.36 * PX}px ${EMOJI_FONT}`; ctx.fillText(icon, 0, bodyTop + bodyH * 0.24); y = bodyTop + bodyH * 0.5; }
-        ctx.font = `800 ${0.165 * PX}px ${FONT}`;
-        const lines = wrapText(ctx, t.name, w - 14);
-        lines.forEach((l, k) => ctx.fillText(l, 0, y + k * 0.18 * PX + (icon ? 0 : 0.12 * PX)));
-        const priceTxt = t.price ? `${t.price}tr` : (t.amount ? `Nộp ${t.amount}tr` : '');
-        if (priceTxt) {
-          ctx.font = `600 ${0.15 * PX}px ${FONT}`; ctx.fillStyle = '#555';
-          ctx.fillText(priceTxt, 0, h / 2 - 0.16 * PX);
-        }
+      const name = (txt, y, size = 0.15) => {
+        ctx.font = `800 ${size * PX}px ${FONT}`; ctx.fillStyle = INK;
+        wrapText(ctx, upper(txt), w - 16).forEach((l, k) => ctx.fillText(l, 0, y + k * (size + 0.02) * PX));
+      };
+      const price = (txt) => { ctx.font = `700 ${0.15 * PX}px ${FONT}`; ctx.fillStyle = INK; ctx.fillText(txt, 0, h / 2 - 0.16 * PX); };
+      const emoji = (e, y, size = 0.36) => { ctx.font = `${size * PX}px ${EMOJI_FONT}`; ctx.fillText(e, 0, y); };
+
+      if (g.corner) cornerArt(ctx, t, w, h, i);
+      else if (t.type === 'property') { name(t.name, bodyTop + bodyH * 0.22); price(`${t.price}tr`); }
+      else if (t.type === 'chance') {
+        name('Cơ hội', bodyTop + 0.16 * PX);
+        ctx.font = `900 ${0.7 * PX}px ${FONT}`; ctx.fillStyle = RED; ctx.fillText('?', 0, 0.2 * PX);
+      } else if (t.type === 'chest') {
+        ctx.fillStyle = '#f7d417'; ctx.fillRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
+        name('Khí vận', bodyTop + 0.2 * PX);
+        emoji('🎁', 0.22 * PX, 0.5);
+      } else if (t.type === 'tax') {
+        ctx.font = `900 ${0.26 * PX}px ${FONT}`; ctx.fillText('THUẾ', 0, bodyTop + 0.25 * PX);
+        name('Thu nhập', bodyTop + 0.52 * PX, 0.13);
+        emoji('💰', 0.3 * PX, 0.32);
+        price(`Nộp ${t.amount}tr`);
+      } else if (t.type === 'airport') {
+        name(t.name, bodyTop + 0.17 * PX, 0.13);
+        emoji('🚌', 0.22 * PX, 0.42);
+        price(`${t.price}tr`);
+      } else if (t.type === 'utility') {
+        name(t.name, bodyTop + 0.17 * PX, 0.13);
+        emoji(i === 12 ? '💡' : '🚰', 0.22 * PX, 0.42);
+        price(`${t.price}tr`);
+      } else if (t.type === 'travel') {
+        name('Du lịch', bodyTop + 0.17 * PX);
+        emoji('🧳', 0.15 * PX, 0.48);
+        ctx.font = `600 ${0.11 * PX}px ${FONT}`; ctx.fillText('Bay tới ô bất kỳ', 0, h / 2 - 0.16 * PX);
       }
+
       // Chủ sở hữu
       if (s && s.owner && players.get(s.owner)) {
         const o = players.get(s.owner);
@@ -485,12 +639,14 @@ export class Board3D {
         ctx.font = `900 ${0.16 * PX}px ${FONT}`; ctx.fillStyle = '#ffdddd'; ctx.fillText('THẾ CHẤP', 0, 0);
         ctx.restore();
       }
-      ctx.strokeStyle = '#1d2a24'; ctx.lineWidth = 4;
+      ctx.strokeStyle = INK; ctx.lineWidth = 4;
       ctx.strokeRect(-w / 2, -h / 2, w, h);
       ctx.restore();
     });
-    ctx.strokeStyle = '#1d2a24'; ctx.lineWidth = 10;
-    ctx.strokeRect((C) * PX, (C) * PX, 9 * W * PX, 9 * W * PX);
+    ctx.strokeStyle = INK; ctx.lineWidth = 8;
+    ctx.strokeRect(C * PX, C * PX, 9 * W * PX, 9 * W * PX);
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, TEX - 10, TEX - 10);
     this.boardTex.needsUpdate = true;
   }
 
@@ -696,7 +852,7 @@ export class Board3D {
       if (f.fromId) {
         const a = this.tokenPos(f.fromId), b = this.tokenPos(f.toId);
         if (a && b) { f.obj.position.lerpVectors(a, b, k); f.obj.position.y = 0.4 + Math.sin(k * Math.PI) * f.arc; }
-        f.obj.rotation.z += dt * 12;
+        f.obj.rotation.z += dt * (f.spin ?? 12);
       } else {
         f.obj.position.y = f.from.y + f.rise * k;
         if (f.obj.material) f.obj.material.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
