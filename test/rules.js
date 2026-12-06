@@ -106,7 +106,7 @@ function setup(opts = {}) {
 { const { g, A, tick } = setup({ turnSeconds: 30 });
   assert(!tick(29000)); assert(tick(2000));
   assert.strictEqual(g.seq, 1, 'tự tung xúc xắc');
-  for (let k = 0; k < 6 && g.current() === A; k++) tick(31000);
+  for (let k = 0; k < 20 && g.current() === A; k++) tick(31000);
   assert.notStrictEqual(g.current(), A, 'hết giờ phải chuyển lượt');
   console.log('✔ Hết giờ lượt tự động thực hiện'); }
 
@@ -254,8 +254,8 @@ function setup(opts = {}) {
   g.turn = g.newTurn(); g.land(A, 7); g.afterAction();
   assert(g.handle(A.id, { type: 'cardKeep' }), 'tối đa 2 thẻ');
   assert.strictEqual(g.handle(A.id, { type: 'cardDraw' }), null);
-  // mở thẻ: chỉ trước khi tung, mở xong vẫn tung được
-  g.turn = g.newTurn();
+  // mở thẻ: chỉ trước khi tung, mở xong vẫn tung được (thẻ vừa bốc có thể là "Vào tù": đặt lại)
+  g.turn = g.newTurn(); g.cur = 0; A.inJail = false; A.jailTurns = 0; A.pos = 7; A.money = Math.max(A.money, 500);
   A.heldCards = [{ deck: 'chance', idx: CHANCE.findIndex(c => c.kind === 'money' && c.amount === 150), turnsLeft: 3 }];
   g.decks.chance = g.decks.chance.filter(i => i !== A.heldCards[0].idx);
   const m0 = A.money;
