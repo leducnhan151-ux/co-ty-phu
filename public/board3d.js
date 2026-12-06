@@ -147,7 +147,7 @@ function cornerArt(ctx, t, w, h) {
   } else if (t.type === 'festival') {
     emoji('🎉', 0, -0.25 * PX, 0.62);
     text('LỄ HỘI', 0, 0.3 * PX, 0.26, RED);
-    text('Tiền thuê x2', 0, 0.56 * PX, 0.11, INK, 700);
+    text('Quay · Hũ · Tài Xỉu', 0, 0.56 * PX, 0.1, INK, 700);
   } else if (t.type === 'gotojail') {
     emoji('👮', 0, -0.22 * PX, 0.62);
     text('VÀO TÙ', 0, 0.36 * PX, 0.28, RED);

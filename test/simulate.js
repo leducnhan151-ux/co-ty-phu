@@ -10,7 +10,7 @@ const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 let finished = 0, totalTurns = 0;
 const reasons = {};
-const seen = { card: 0, kept: 0, opened: 0, auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0 };
+const seen = { corner: 0, wheel: 0, bet: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0 };
 
 for (let gi = 0; gi < GAMES; gi++) {
   let clock = 0;
@@ -164,11 +164,46 @@ for (let gi = 0; gi < GAMES; gi++) {
       const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id && TILES[i].type === 'property');
       assert(mine.length, 'lễ hội chỉ hỏi khi có thành phố');
       assert(g.handle(p.id, { type: 'festival', tile: 5 }), 'bến xe không tổ chức lễ hội được');
-      assert.strictEqual(g.handle(p.id, { type: 'festival', tile: pick(mine) }), null);
+      const pack = pick([2, 3, 4]);
+      const price = { 2: 100, 3: 240, 4: 420 }[pack];
+      if (p.money >= price) { assert.strictEqual(g.handle(p.id, { type: 'festival', tile: pick(mine), mult: pack }), null); assert.strictEqual(g.festivalMult, pack); }
+      else { assert(g.handle(p.id, { type: 'festival', tile: pick(mine), mult: pack }), 'không đủ tiền'); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
+    } else if (ph === 'corner') {
+      seen.corner++;
+      const opts = ['wheel', 'bet', 'festival', 'pot', 'skip'];
+      const o = pick(opts);
+      if (o === 'skip') assert.strictEqual(g.handle(p.id, { type: 'skip' }), null);
+      else {
+        const hasCity = Object.keys(g.props).some(i => g.props[i].owner === p.id && TILES[i].type === 'property');
+        const ok = o === 'pot' ? g.pot > 0 : o === 'festival' ? hasCity : true;
+        const pot0 = g.pot, m0 = p.money;
+        const r = g.handle(p.id, { type: 'corner', opt: o });
+        if (ok) assert.strictEqual(r, null); else { assert(r); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
+        if (ok && o === 'pot') { seen.pot++; assert.strictEqual(p.money, m0 + pot0); assert.strictEqual(g.pot, 0); }
+      }
+    } else if (ph === 'wheel') {
+      seen.wheel++;
+      if (Math.random() < 0.5) assert.strictEqual(g.handle(p.id, { type: 'wheelStop' }), null);
+      else { clock += 5100; assert(g.tick()); }
+      assert.notStrictEqual(g.wheel.result, null);
+    } else if (ph === 'freeBuild') {
+      seen.freeBuild++;
+      const ok = g.freeBuildTiles(p);
+      if (ok.length && Math.random() < 0.8) { const i = pick(ok); const h = g.props[i].houses; assert.strictEqual(g.handle(p.id, { type: 'freeBuild', tile: i }), null); assert.strictEqual(g.props[i].houses, h + 1); }
+      else assert.strictEqual(g.handle(p.id, { type: 'skip' }), null);
+    } else if (ph === 'bet') {
+      seen.bet++;
+      const amt = 50 + 10 * rnd(46);
+      if (amt <= p.money) {
+        const m0 = p.money, pot0 = g.pot;
+        assert.strictEqual(g.handle(p.id, { type: 'bet', amount: amt, side: pick(['tai', 'xiu']) }), null);
+        const r = g.betResult;
+        assert.strictEqual(p.money, m0 + (r.win ? amt : -amt)); assert.strictEqual(g.pot, pot0 + (r.win ? 0 : amt));
+      } else { assert(g.handle(p.id, { type: 'bet', amount: amt, side: 'tai' })); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
     } else if (ph === 'travel') {
       seen.travel++;
-      assert(g.handle(p.id, { type: 'travel', tile: 38 }), 'không bay tới chính ô Du lịch');
-      assert.strictEqual(g.handle(p.id, { type: 'travel', tile: rnd(38) }), null);
+      assert(g.handle(p.id, { type: 'travel', tile: g.turn.pending.tile }), 'không bay tới chính ô đang đứng');
+      { let t; do t = rnd(40); while (t === g.turn.pending.tile); assert.strictEqual(g.handle(p.id, { type: 'travel', tile: t }), null); }
     } else if (ph === 'done') {
       if (g.turn.buildTile != null && Math.random() < 0.6) {
         const i = g.turn.buildTile;

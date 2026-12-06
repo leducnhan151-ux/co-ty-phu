@@ -122,4 +122,22 @@ const EVENTS = [
   { key: 'tax', icon: '🧾', name: 'Thanh tra thuế', text: 'Mỗi người nộp 50tr tiền thuế.' },
 ];
 
-module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS };
+// Ô góc 20: Vòng quay may mắn (8 ô đều nhau)
+const WHEEL = [
+  { key: 'cash', short: '+300tr', icon: '💵', label: '+300tr', color: '#43a047' },
+  { key: 'loss', short: '−200tr', icon: '💸', label: '−200tr', color: '#e53935' },
+  { key: 'build', short: 'Xây 0đ', icon: '🏗️', label: 'Xây miễn phí 1 cấp', color: '#fb8c00' },
+  { key: 'rob', short: 'Cướp 100tr', icon: '🦹', label: 'Lấy 100tr của người giàu nhất', color: '#8e24aa' },
+  { key: 'fly', short: 'Bay', icon: '✈️', label: 'Bay tới ô bất kỳ', color: '#1e88e5' },
+  { key: 'jail', short: 'Vào tù', icon: '🚔', label: 'Vào tù', color: '#546e7a' },
+  { key: 'jailCard', short: 'Ra tù', icon: '🔓', label: 'Thẻ ra tù', color: '#00897b' },
+  { key: 'pot', short: 'Ôm hũ', icon: '💰', label: 'Ôm luôn hũ chung', color: '#fdd835' },
+];
+// Gói Lễ hội: giá gốc "nổ" thật cao rồi giảm giá sốc
+const FEST_PACKS = [
+  { mult: 2, was: 1000, price: 100 },
+  { mult: 3, was: 2000, price: 240 },
+  { mult: 4, was: 3500, price: 420 },
+];
+
+module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS };

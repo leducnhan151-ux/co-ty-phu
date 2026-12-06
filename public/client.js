@@ -17,7 +17,7 @@ let modal = null;          // { kind: 'tile'|'bank'|'trade'|'stats', ... }
 let board3d = null;
 let board3dLoading = false;
 let lastCardSeq = -1, logKey = '', chatKey = '';
-let turnDeadline = null, turnTotal = 1, auctionDeadline = null, autoEndDeadline = null, spinDeadline = null, stateAt = 0;
+let turnDeadline = null, turnTotal = 1, auctionDeadline = null, autoEndDeadline = null, spinDeadline = null, wheelDeadline = null, stateAt = 0;
 let shownWinner = null;
 
 // ---------------- Helpers ----------------
@@ -46,6 +46,8 @@ function resetGameView() {
   prevGame = null; shownWinner = null;
   if (board3d) { board3d.renderer.setAnimationLoop(null); board3d.renderer.domElement.remove(); board3d = null; }
   lastCardSeq = -1; logKey = ''; actionsKey = '';
+  wheelUI.seq = null; wheelUI.target = null; wheelUI.done = false; betSeqShown = null; festPick = null;
+  $('wheelBox').classList.add('hidden'); $('betBox').classList.add('hidden');
   if (modal) closeModal();
   $('cardBox').classList.add('hidden');
   document.querySelectorAll('canvas.fxCanvas').forEach(c => c.remove());
@@ -88,7 +90,13 @@ function onTileClick(i) {
       return;
     }
     if (pd && pd.kind === 'festival' && g.props[i] && g.props[i].owner === me.id && BOARD.tiles[i].type === 'property') {
-      if (confirm(`Tổ chức Lễ hội ở ${BOARD.tiles[i].name}?`)) act('festival', { tile: i });
+      const pk = BOARD.festPacks.find(x => x.mult === festPick);
+      if (!pk) { toast('Hãy chọn gói Lễ hội trước'); return; }
+      if (confirm(`Mua gói Lễ hội x${pk.mult} (${pk.price}tr) ở ${BOARD.tiles[i].name}?`)) act('festival', { tile: i, mult: pk.mult });
+      return;
+    }
+    if (pd && pd.kind === 'freeBuild' && freeBuildTiles().includes(i)) {
+      if (confirm(`Xây miễn phí 1 cấp ở ${BOARD.tiles[i].name}?`)) act('freeBuild', { tile: i });
       return;
     }
   }
@@ -101,9 +109,13 @@ function pickableTiles() {
   const pd = g.turn.pending;
   if (pd.kind === 'travel') return BOARD.tiles.map((_, i) => i).filter(i => i !== pd.tile);
   if (pd.kind === 'festival') return myCities();
+  if (pd.kind === 'freeBuild') return freeBuildTiles();
   return null;
 }
 function updatePickable() { if (board3d) board3d.setPickable(pickableTiles()); }
+function freeBuildTiles() {
+  return myCities().filter(i => !S.game.props[i].mortgaged && S.game.props[i].houses < 5);
+}
 function myCities() {
   return Object.keys(S.game.props).map(Number).filter(i => S.game.props[i].owner === me.id && BOARD.tiles[i].type === 'property');
 }
@@ -225,6 +237,7 @@ function renderHud() {
   auctionDeadline = g.auction ? stateAt + g.auction.msLeft : null;
   autoEndDeadline = g.autoEndMsLeft != null ? stateAt + g.autoEndMsLeft : null;
   spinDeadline = g.spinMsLeft != null ? stateAt + g.spinMsLeft : null;
+  wheelDeadline = g.wheel && g.wheel.msLeft != null ? stateAt + g.wheel.msLeft : null;
   tickClocks();
 
   $('diceText').textContent = g.seq
@@ -261,6 +274,8 @@ function renderHud() {
   renderCredit(g);
   renderBuildBox(g, cur, mine);
   renderPickBox(g, cur, mine);
+  renderWheel(g);
+  renderBet(g);
   $('tradeBtn').disabled = !(mine && ['roll', 'done'].includes(g.turn.phase) && !g.trade);
 
   // Dựng nút vào một khung tạm; chỉ thay vào trang nếu khác lần trước, để cú bấm không bị mất khi trạng thái cập nhật
@@ -307,6 +322,14 @@ function renderHud() {
         if (spinDeadline) btn('⏹ Dừng', () => act('roll'), 'primary spin').id = 'spinBtn';
         else btn(g.turn.doubles ? again : '🎲 Tung xúc xắc', () => act('rollStart'), 'primary', cur.money < 0);
       }
+    } else if (ph === 'corner') {
+      btn('🎡 Vòng quay may mắn', () => act('corner', { opt: 'wheel' }), 'gold');
+      btn(`💰 Ôm hũ chung (${money(g.pot)})`, () => act('corner', { opt: 'pot' }), 'gold', !g.pot);
+      btn('🎲 Cược Tài Xỉu', () => act('corner', { opt: 'bet' }), 'gold', cur.money < 50);
+      btn('🎉 Tổ chức Lễ hội', () => act('corner', { opt: 'festival' }), 'gold', !myCities().length);
+      btn('Bỏ qua', () => act('skip'));
+    } else if (ph === 'wheel') {
+      btn('⏹ Dừng vòng quay', () => act('wheelStop'), 'primary spin').id = 'wheelBtn';
     } else if (ph === 'card') {
       const name = pd.deck === 'chance' ? 'Cơ hội' : 'Khí vận';
       const full = cur.heldCards.length >= 2;
@@ -366,9 +389,13 @@ function tickClocks() {
   const st = g.settings;
   let rt = `Vòng ${g.round}${st.limitRounds ? '/' + st.limitRounds : ''}`;
   if (st.limitMinutes) rt += ` · còn ${mmss(st.limitMinutes * 60000 - (g.elapsedMs + (now - stateAt)))}`;
+  if (g.pot) rt += ` · 💰 Hũ ${money(g.pot)}`;
+  if (g.festival != null) rt += ` · 🎉 x${g.festivalMult} đến vòng ${g.festivalUntil}`;
   $('roundText').textContent = g.winner ? '' : rt;
   const sc = document.querySelector('#creditBox .seizeClock');
   if (sc && seizeDeadline) sc.textContent = `Còn ${Math.max(0, Math.ceil((seizeDeadline - now) / 1000))} giây, hết giờ sẽ tự lấy ô giá trị nhất.`;
+  const wb = $('wheelBtn');
+  if (wb && g.wheel && g.wheel.msLeft != null) wb.textContent = `⏹ Dừng vòng quay (${Math.max(0, Math.ceil((wheelDeadline - now) / 1000))}s)`;
   const spinBtn = $('spinBtn');
   if (spinBtn && spinDeadline) spinBtn.textContent = `⏹ Dừng (${Math.max(0, Math.ceil((spinDeadline - now) / 1000))}s)`;
   const endBtn = $('endBtn');
@@ -463,26 +490,143 @@ function renderCredit(g) {
 }
 let seizeDeadline = null;
 
-// Chọn ô cho Du lịch / Lễ hội
+// Chọn ô cho Du lịch / Lễ hội / Xây miễn phí, và bàn cược Tài Xỉu
+let festPick = null;
 function renderPickBox(g, cur, mine) {
   const box = $('pickBox');
   const pd = g.turn.pending;
-  if (!mine || g.winner || !pd || !['travel', 'festival'].includes(pd.kind)) { box.classList.add('hidden'); return; }
-  const travel = pd.kind === 'travel';
-  const opts = travel ? BOARD.tiles.map((t, i) => [i, t]).filter(([i]) => i !== pd.tile) : myCities().map(i => [i, BOARD.tiles[i]]);
+  if (!mine || g.winner || !pd || !['travel', 'festival', 'freeBuild', 'bet'].includes(pd.kind)) { box.classList.add('hidden'); festPick = null; return; }
+  if (pd.kind === 'bet') return renderBetForm(box, cur);
+  const kind = pd.kind;
+  const opts = kind === 'travel' ? BOARD.tiles.map((t, i) => [i, t]).filter(([i]) => i !== pd.tile)
+    : (kind === 'festival' ? myCities() : freeBuildTiles()).map(i => [i, BOARD.tiles[i]]);
   const prev = $('pickSel') ? $('pickSel').value : '';
-  box.innerHTML = `<b>${travel ? '🧳 Du lịch: chọn nơi muốn bay tới' : '🎉 Lễ hội: chọn thành phố của bạn (tiền thuê x2)'}</b>
+  const title = { travel: '✈️ Chọn nơi muốn bay tới', festival: '🎉 Lễ hội 3 vòng: chọn gói rồi chọn thành phố', freeBuild: '🏗️ Xây miễn phí 1 cấp: chọn thành phố' }[kind];
+  const packs = kind === 'festival' ? `<div class="packs">${BOARD.festPacks.map(pk => {
+    const off = Math.round((1 - pk.price / pk.was) * 100);
+    return `<button class="pack ${festPick === pk.mult ? 'sel' : ''}" data-mult="${pk.mult}" ${cur.money < pk.price ? 'disabled' : ''}>
+      <span class="sale">🔥 GIẢM GIÁ SỐC -${off}%</span><b>Tiền thuê x${pk.mult}</b>
+      <s>${money(pk.was)}</s><span class="now">${money(pk.price)}</span></button>`;
+  }).join('')}</div>` : '';
+  box.innerHTML = `<b>${title}</b>${packs}
     <div class="muted">Hoặc bấm trực tiếp vào ô sáng xanh trên bàn cờ</div>
     <div class="row"><select id="pickSel">${opts.map(([i, t]) => {
       const s = g.props[i];
-      const who = s && s.owner ? ` · ${playerById(s.owner).name}` : (s ? ' · chưa có chủ' : '');
+      const who = kind !== 'travel' ? (s.houses ? ` · ${BOARD.levels[s.houses]}` : '') : s && s.owner ? ` · ${playerById(s.owner).name}` : (s ? ' · chưa có chủ' : '');
       return `<option value="${i}">${esc(t.name)}${who}</option>`;
     }).join('')}</select>
-    <button class="gold" id="pickGo">${travel ? 'Bay ✈️' : 'Tổ chức 🎉'}</button><button id="pickSkip">${travel ? 'Ở lại' : 'Bỏ qua'}</button></div>`;
+    <button class="gold" id="pickGo" ${kind === 'festival' && !festPick ? 'disabled' : ''}>${{ travel: 'Bay ✈️', festival: 'Tổ chức 🎉', freeBuild: 'Xây 🏗️' }[kind]}</button>
+    <button id="pickSkip">${kind === 'travel' ? 'Ở lại' : 'Bỏ qua'}</button></div>`;
   if (prev && opts.some(([i]) => String(i) === prev)) $('pickSel').value = prev;
-  $('pickGo').addEventListener('click', () => act(pd.kind, { tile: Number($('pickSel').value) }));
+  box.querySelectorAll('[data-mult]').forEach(b => b.addEventListener('click', () => { festPick = Number(b.dataset.mult); renderPickBox(S.game, cur, true); }));
+  $('pickGo').addEventListener('click', () => act(kind, { tile: Number($('pickSel').value), ...(kind === 'festival' ? { mult: festPick } : {}) }));
   $('pickSkip').addEventListener('click', () => act('skip'));
   box.classList.remove('hidden');
+}
+
+function renderBetForm(box, cur) {
+  const prev = $('betAmt') ? $('betAmt').value : '100';
+  const max = Math.min(500, cur.money);
+  box.innerHTML = `<b>🎲 Tài Xỉu: cược 50–500tr, tung 3 xúc xắc</b>
+    <div class="muted">Tài 11–18 · Xỉu 3–10. Đúng: thắng bằng tiền cược. Sai: tiền vào hũ chung.</div>
+    <div class="row chips">${[50, 100, 200, 500].map(v => `<button data-v="${v}" ${v > cur.money ? 'disabled' : ''}>${v}tr</button>`).join('')}
+      <input id="betAmt" type="number" min="50" max="${max}" step="10" value="${prev}"></div>
+    <div class="row"><button class="primary big" id="betTai">⬆ TÀI</button><button class="gold big" id="betXiu">⬇ XỈU</button><button id="pickSkip">Bỏ qua</button></div>`;
+  box.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => { $('betAmt').value = b.dataset.v; }));
+  const go = side => act('bet', { amount: Math.floor(Number($('betAmt').value)), side });
+  $('betTai').addEventListener('click', () => go('tai'));
+  $('betXiu').addEventListener('click', () => go('xiu'));
+  $('pickSkip').addEventListener('click', () => act('skip'));
+  box.classList.remove('hidden');
+}
+
+// Vòng quay may mắn: cả bàn cùng xem
+const wheelUI = { seq: null, angle: 0, spinning: false, target: null, raf: 0, hideTimer: 0, done: false };
+function buildWheel() {
+  const box = $('wheelBox');
+  if (box.dataset.built) return;
+  const W = BOARD.wheel, n = W.length, seg = 360 / n;
+  box.innerHTML = `<div class="wtitle"></div><div class="wwrap"><div class="wpointer">▼</div>
+    <div class="wdisc" style="background:conic-gradient(${W.map((w, k) => `${w.color} ${k * seg}deg ${(k + 1) * seg}deg`).join(',')})">
+      ${W.map((w, k) => `<div class="wlab" style="transform:rotate(${(k + 0.5) * seg}deg)"><span>${w.icon}<br>${esc(w.short)}</span></div>`).join('')}
+    </div><div class="whub">🎡</div></div><div class="wres"></div>`;
+  box.dataset.built = '1';
+}
+function renderWheel(g) {
+  const w = g.wheel, box = $('wheelBox');
+  if (!w || g.winner) { if (!wheelUI.spinning && !wheelUI.target) box.classList.add('hidden'); return; }
+  const fresh = wheelUI.seq !== w.seq;
+  if (fresh && w.result != null && !prevGame) { wheelUI.seq = w.seq; wheelUI.done = true; return; } // vừa vào lại trang: không chiếu lại vòng quay cũ
+  buildWheel();
+  const p = playerById(w.player);
+  if (!fresh && wheelUI.done) return; // đã quay xong và đã ẩn
+  if (fresh) { wheelUI.seq = w.seq; wheelUI.target = null; wheelUI.done = false; clearTimeout(wheelUI.hideTimer); box.querySelector('.wres').textContent = ''; }
+  box.querySelector('.wtitle').innerHTML = `${pName(p)} quay Vòng quay may mắn`;
+  box.classList.remove('hidden');
+  if (w.result == null) {
+    if (!wheelUI.spinning) { wheelUI.spinning = true; play('dice'); animWheel(); }
+  } else if (wheelUI.target == null) {
+    const seg = 360 / BOARD.wheel.length;
+    const want = ((-(w.result + 0.5) * seg) % 360 + 360) % 360;
+    const cur = ((wheelUI.angle % 360) + 360) % 360;
+    wheelUI.target = { from: wheelUI.angle, to: wheelUI.angle + 720 + ((want - cur + 360) % 360), t0: performance.now(), k: w.result };
+    if (!wheelUI.spinning) { wheelUI.spinning = true; animWheel(); }
+  }
+}
+function animWheel() {
+  cancelAnimationFrame(wheelUI.raf);
+  let last = performance.now();
+  const disc = document.querySelector('#wheelBox .wdisc');
+  const step = now => {
+    const dt = (now - last) / 1000; last = now;
+    const t = wheelUI.target;
+    if (!t) wheelUI.angle += 600 * dt;
+    else {
+      const k = Math.min(1, (now - t.t0) / 2200);
+      wheelUI.angle = t.from + (t.to - t.from) * (1 - Math.pow(1 - k, 3));
+      if (k >= 1) {
+        wheelUI.spinning = false;
+        const w = BOARD.wheel[t.k];
+        $('wheelBox').querySelector('.wres').innerHTML = `${w.icon} <b>${esc(w.label)}</b>`;
+        play(['loss', 'jail'].includes(w.key) ? 'jail' : 'coin');
+        wheelUI.done = true;
+        wheelUI.hideTimer = setTimeout(() => { $('wheelBox').classList.add('hidden'); wheelUI.target = null; }, 3200);
+        disc.style.transform = `rotate(${wheelUI.angle}deg)`;
+        return;
+      }
+    }
+    disc.style.transform = `rotate(${wheelUI.angle}deg)`;
+    wheelUI.raf = requestAnimationFrame(step);
+  };
+  wheelUI.raf = requestAnimationFrame(step);
+}
+
+// Kết quả Tài Xỉu: cả bàn cùng xem
+let betSeqShown = null;
+function renderBet(g) {
+  const r = g.betResult, box = $('betBox');
+  if (!r || r.seq === betSeqShown) return;
+  betSeqShown = r.seq;
+  if (!prevGame) return; // vừa vào lại trang: không chiếu lại ván cược cũ
+  const p = playerById(r.player);
+  const F = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  box.className = 'floatPanel';
+  box.innerHTML = `<h4>🎲 ${pName(p)} cược <b>${money(r.amount)}</b> cửa ${r.side === 'tai' ? 'TÀI' : 'XỈU'}</h4>
+    <div class="bdice"><span>⚀</span><span>⚀</span><span>⚀</span></div><div class="bres"></div>`;
+  const spans = box.querySelectorAll('.bdice span');
+  play('dice');
+  let n = 0;
+  clearInterval(renderBet.iv); clearTimeout(renderBet.hide);
+  renderBet.iv = setInterval(() => {
+    spans.forEach(s => { s.textContent = F[Math.floor(Math.random() * 6)]; });
+    if (++n >= 12) {
+      clearInterval(renderBet.iv);
+      spans.forEach((s, k) => { s.textContent = F[r.dice[k] - 1]; });
+      box.querySelector('.bres').innerHTML = `= <b>${r.sum}</b> · ${r.sum >= 11 ? 'TÀI' : 'XỈU'} · ${r.win ? `<span class="win">Thắng +${money(r.amount)}</span>` : `<span class="lose">Thua −${money(r.amount)} (vào hũ)</span>`}`;
+      play(r.win ? 'coin' : 'pay');
+      renderBet.hide = setTimeout(() => box.classList.add('hidden'), 3500);
+    }
+  }, 90);
 }
 
 // Hộp chọn cấp xây (khi vừa mua/dừng ở đất của mình)
@@ -565,7 +709,7 @@ function tileModal(i) {
     });
     html += `</table><div>Giá đất: <b>${money(t.price)}</b> · Mỗi cấp xây: <b>${money(t.houseCost)}</b></div>
       <div class="muted">Sở hữu cả nhóm màu, chưa xây: tiền thuê x2</div>`;
-    if (g.festival === i) html += '<div style="color:var(--accent);font-weight:700">🎉 Đang có Lễ hội: tiền thuê x2</div>';
+    if (g.festival === i) html += `<div style="color:var(--accent);font-weight:700">🎉 Đang có Lễ hội: tiền thuê x${g.festivalMult} đến hết vòng ${g.festivalUntil - 1}</div>`;
   } else if (t.type === 'airport') {
     html += `<table>${[25, 50, 100, 200].map((r, k) => `<tr><td>Sở hữu ${k + 1} bến xe</td><td>${money(r)}</td></tr>`).join('')}</table>
       <div>Giá: <b>${money(t.price)}</b></div>`;
@@ -577,7 +721,7 @@ function tileModal(i) {
       chest: 'Rút một thẻ Khí vận.', chance: 'Rút một thẻ Cơ hội.',
       tax: `Nộp ${money(t.amount || 0)} cho ngân hàng.`,
       jail: 'Chỉ thăm tù nếu đi ngang qua. Ở tù: nộp 50tr, dùng thẻ, hoặc tung ra đôi (1 xúc xắc: ra 6).',
-      festival: 'Chọn một thành phố của bạn để tổ chức lễ hội: tiền thuê x2 cho tới khi có lễ hội ở nơi khác.',
+      festival: 'Chọn 1 trong 4 trò: 🎡 Vòng quay may mắn · 💰 Ôm hũ chung (tiền thuế, phạt, thua cược dồn vào) · 🎲 Cược Tài Xỉu 50–500tr · 🎉 Mua gói Lễ hội giảm giá sốc (tiền thuê x2/x3/x4 trong 3 vòng ở 1 thành phố của bạn).',
       travel: 'Bay tới bất kỳ ô nào trên bàn cờ (đi qua Bắt đầu vẫn nhận 200tr).',
       gotojail: 'Vào tù ngay lập tức, không được nhận 200tr.',
     };

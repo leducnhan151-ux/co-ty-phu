@@ -1,5 +1,5 @@
 'use strict';
-const { TILES, GROUPS, CHANCE, CHEST, LEVELS, EVENTS } = require('./board');
+const { TILES, GROUPS, CHANCE, CHEST, LEVELS, EVENTS, WHEEL, FEST_PACKS } = require('./board');
 
 const START_MONEY = 1500;
 const GO_SALARY = 200;
@@ -27,6 +27,8 @@ const DEFAULT_SETTINGS = {
 const AUTO_END_MS = 3000;
 const SPIN_MS = 5000;         // xúc xắc quay tối đa 5 giây rồi tự dừng
 const SEIZE_MS = 30000;
+const FEST_ROUNDS = 3;          // Lễ hội kéo dài 3 vòng
+const BET_MIN = 50, BET_MAX = 500;
 const HELD_MAX = 2;            // giữ tối đa 2 thẻ để dành
 const HELD_TURNS = 5;          // sau 5 lượt của mình chưa mở thì tự mở       // chủ nợ có 30 giây để chọn ô đất khi con nợ quá hạn
 // Hành động làm được bất cứ lúc nào (kể cả lúc đang đấu giá, đang tung xúc xắc)
@@ -90,7 +92,14 @@ class Game {
     this.log = [];
     this.winner = null;
     this.winReason = '';
-    this.festival = null;   // ô đang có lễ hội (tiền thuê x2)
+    this.festival = null;   // ô đang có lễ hội
+    this.festivalMult = 2;  // tiền thuê x2/x3/x4 theo gói đã mua
+    this.festivalUntil = null; // hết hạn đầu vòng này
+    this.pot = 0;           // hũ tiền chung (thuế, phạt, thẻ phạt, thua cược)
+    this.wheel = null;      // vòng quay may mắn { until, result, seq, player }
+    this.wheelSeq = 0;
+    this.betResult = null;  // kết quả Tài Xỉu gần nhất
+    this.betSeq = 0;
     this.event = null;      // sự kiện của vòng hiện tại
     this.auction = null;    // { tile, seller, floor, bid, bidder, endsAt }
     this.trade = null;      // đề nghị trao đổi đang chờ
@@ -126,7 +135,7 @@ class Game {
     if (p.bankrupt) return 'Bạn đã phá sản';
     const isCur = this.current().id === pid;
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
-      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen'];
+      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'bet'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
     if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt', ...ANYTIME].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.spinUntil && isCur && a.type !== 'roll' && !ANYTIME.includes(a.type)) return 'Đang tung xúc xắc, hãy bấm Dừng';
@@ -159,7 +168,11 @@ class Game {
       case 'repay': err = this.repay(p, Number(a.amount)); break;
       case 'bankrupt': err = this.declareBankrupt(p); break;
       case 'buyout': err = this.doBuyout(p); break;
-      case 'festival': err = this.holdFestival(p, idx); break;
+      case 'festival': err = this.holdFestival(p, idx, Number(a.mult)); break;
+      case 'corner': err = this.cornerPick(p, a.opt); break;
+      case 'wheelStop': err = this.wheelStop(p); break;
+      case 'freeBuild': err = this.freeBuild(p, idx); break;
+      case 'bet': err = this.placeBet(p, Number(a.amount), a.side); break;
       case 'travel': err = this.travel(p, idx); break;
       case 'bid': err = this.bid(p, Number(a.amount)); break;
       case 'holdTurn':
@@ -194,6 +207,12 @@ class Game {
     // Xúc xắc quay quá 5 giây: tự dừng
     if (this.spinUntil && now >= this.spinUntil) {
       this.roll(this.current());
+      this.trackMoney();
+      return true;
+    }
+    // Vòng quay quá 5 giây: tự dừng
+    if (this.wheel && this.wheel.until && now >= this.wheel.until) {
+      this.wheelStop(this.current());
       this.trackMoney();
       return true;
     }
@@ -242,6 +261,8 @@ class Game {
       case 'roll': this.roll(p); break;
       case 'buy': case 'buyout': case 'festival': case 'travel': this.skip(p); break;
       case 'card': this.cardDraw(p); break;
+      case 'corner': case 'bet': case 'freeBuild': this.skip(p); break;
+      case 'wheel': this.wheelStop(p); break;
       case 'done': this.endTurn(p); break;
     }
     if (!this.auction) this.resetTimer();
@@ -289,7 +310,7 @@ class Game {
         p.jailTurns++;
         if (p.jailTurns >= 3) {
           this.addLog(`${p.name} ở tù đủ 3 lượt, nộp phạt ${JAIL_FINE}tr và ra tù.`);
-          this.pay(p, JAIL_FINE, null);
+          this.toPot(p, JAIL_FINE);
           p.inJail = false; p.jailTurns = 0;
           this.moveBy(p, total, total);
         } else {
@@ -349,6 +370,15 @@ class Game {
       this.addLog(`${p.name} không mua lại ${TILES[pd.tile].name}.`);
     } else if (pd.kind === 'festival') {
       this.addLog(`${p.name} không tổ chức lễ hội.`);
+    } else if (pd.kind === 'corner') {
+      this.addLog(`${p.name} không chơi gì ở ô Lễ hội.`);
+    } else if (pd.kind === 'bet') {
+      this.addLog(`${p.name} không cược Tài Xỉu.`);
+    } else if (pd.kind === 'freeBuild') {
+      this.addLog(`${p.name} bỏ lượt xây miễn phí.`);
+    } else if (pd.kind === 'wheel') {
+      this.turn.pending = pd;
+      return 'Hãy bấm Dừng vòng quay';
     } else if (pd.kind === 'travel') {
       this.addLog(`${p.name} ở lại, không đi du lịch.`);
     }
@@ -359,7 +389,7 @@ class Game {
   payJail(p) {
     if (!p.inJail || this.turn.phase !== 'roll') return 'Không thể nộp phạt lúc này';
     if (p.money < JAIL_FINE) return 'Không đủ tiền nộp phạt';
-    p.money -= JAIL_FINE;
+    this.toPot(p, JAIL_FINE);
     p.inJail = false; p.jailTurns = 0;
     this.addLog(`${p.name} nộp phạt ${JAIL_FINE}tr để ra tù.`);
     return null;
@@ -370,7 +400,7 @@ class Game {
     if (!p.jailCards.length) return 'Bạn không có thẻ ra tù';
     const deck = p.jailCards.pop();
     const list = deck === 'chance' ? CHANCE : CHEST;
-    this.decks[deck].push(list.findIndex(c => c.kind === 'jailCard'));
+    if (deck !== 'wheel') this.decks[deck].push(list.findIndex(c => c.kind === 'jailCard'));
     p.inJail = false; p.jailTurns = 0;
     this.addLog(`${p.name} dùng thẻ ra tù miễn phí.`);
     return null;
@@ -427,6 +457,10 @@ class Game {
   startRound() {
     this.addLog(`══ Vòng ${this.round}${this.settings.limitRounds ? '/' + this.settings.limitRounds : ''} ══`);
     this.collectDueCredits();
+    if (this.festival != null && this.festivalUntil != null && this.round >= this.festivalUntil) {
+      this.addLog(`🎉 Lễ hội ở ${TILES[this.festival].name} đã kết thúc.`);
+      this.festival = null; this.festivalUntil = null;
+    }
     if (!this.settings.events) { this.event = null; return; }
     let def;
     do { def = EVENTS[Math.floor(Math.random() * EVENTS.length)]; } while (this.event && def.key === this.event.key && EVENTS.length > 1);
@@ -440,7 +474,7 @@ class Game {
     this.event = e;
     this.addLog(`${e.icon} Sự kiện: ${e.name}. ${e.text}`);
     if (def.key === 'tet') alive.forEach(p => { p.money += 100; this.clearDebt(p); });
-    if (def.key === 'tax') alive.forEach(p => { p.stats.taxPaid += 50; this.pay(p, 50, null); });
+    if (def.key === 'tax') alive.forEach(p => { p.stats.taxPaid += 50; this.toPot(p, 50); });
   }
 
   // ---------- Movement ----------
@@ -495,7 +529,7 @@ class Game {
         if (s.mortgaged) { this.addLog(`${t.name} đang thế chấp, không phải trả tiền thuê.`); return; }
         const owner = this.player(s.owner);
         const rent = this.rentFor(p.pos, dice);
-        this.addLog(`💸 ${p.name} trả ${rent}tr tiền thuê ${t.name} cho ${owner.name}${this.festival === p.pos ? ' (đang có lễ hội x2)' : ''}.`);
+        this.addLog(`💸 ${p.name} trả ${rent}tr tiền thuê ${t.name} cho ${owner.name}${this.festival === p.pos ? ` (đang có lễ hội x${this.festivalMult})` : ''}.`);
         this.pay(p, rent, owner);
         p.stats.rentPaid += rent;
         owner.stats.rentGot += rent;
@@ -509,7 +543,7 @@ class Game {
       case 'tax':
         this.addLog(`${p.name} nộp ${t.name} ${t.amount}tr.`);
         p.stats.taxPaid += t.amount;
-        this.pay(p, t.amount, null);
+        this.toPot(p, t.amount);
         return;
       case 'chance': case 'chest':
         // Chọn bốc ngay hoặc để dành (úp, mở sau)
@@ -519,9 +553,8 @@ class Game {
         this.sendToJail(p);
         return;
       case 'festival':
-        if (Object.entries(this.props).some(([i, s]) => s.owner === p.id && TILES[i].type === 'property')) {
-          this.turn.pending = { kind: 'festival', tile: p.pos };
-        } else this.addLog(`🎉 ${p.name} đến Lễ hội nhưng chưa có thành phố nào để tổ chức.`);
+        // Ô góc giải trí: chọn Vòng quay / Ôm hũ / Tài Xỉu / Lễ hội
+        this.turn.pending = { kind: 'corner', tile: p.pos };
         return;
       case 'travel':
         this.turn.pending = { kind: 'travel', tile: p.pos };
@@ -590,7 +623,7 @@ class Game {
     const others = this.active().filter(o => o.id !== p.id);
     switch (c.kind) {
       case 'money':
-        if (c.amount >= 0) p.money += c.amount; else this.pay(p, -c.amount, null);
+        if (c.amount >= 0) p.money += c.amount; else this.toPot(p, -c.amount);
         break;
       case 'moveTo': this.moveTo(p, c.pos, dice); break;
       case 'moveBy':
@@ -609,7 +642,7 @@ class Game {
           if (s.owner !== p.id) continue;
           total += s.houses === 5 ? c.hotel : s.houses * c.house;
         }
-        if (total > 0) { this.addLog(`${p.name} trả ${total}tr tiền sửa chữa.`); this.pay(p, total, null); }
+        if (total > 0) { this.addLog(`${p.name} trả ${total}tr tiền sửa chữa.`); this.toPot(p, total); }
         break;
       }
       case 'payEach': others.forEach(o => this.pay(p, c.amount, o)); break;
@@ -618,14 +651,104 @@ class Game {
   }
 
   // ---------- Ô Lễ hội & Du lịch ----------
-  holdFestival(p, idx) {
+  // Chọn 1 trong 4 trò ở ô góc
+  cornerPick(p, opt) {
+    const pd = this.turn.pending;
+    if (!pd || pd.kind !== 'corner') return 'Bạn không ở ô Lễ hội';
+    if (opt === 'pot') {
+      if (!this.pot) return 'Hũ chung đang trống';
+      this.turn.pending = null;
+      this.collectPot(p);
+    } else if (opt === 'wheel') {
+      this.turn.pending = { kind: 'wheel', tile: pd.tile };
+      this.wheel = { until: this.now() + SPIN_MS, result: null, seq: ++this.wheelSeq, player: p.id };
+      this.addLog(`🎡 ${p.name} quay Vòng quay may mắn...`);
+    } else if (opt === 'bet') {
+      this.turn.pending = { kind: 'bet', tile: pd.tile };
+    } else if (opt === 'festival') {
+      if (!this.tilesOf(p.id).some(i => TILES[i].type === 'property')) return 'Bạn chưa có thành phố nào để tổ chức';
+      this.turn.pending = { kind: 'festival', tile: pd.tile };
+    } else return 'Lựa chọn không hợp lệ';
+    this.afterAction();
+    return null;
+  }
+
+  // Dừng vòng quay: server bốc kết quả lúc này
+  wheelStop(p) {
+    const pd = this.turn.pending;
+    if (!pd || pd.kind !== 'wheel' || !this.wheel || this.wheel.result != null) return 'Không có vòng quay nào đang quay';
+    const k = Math.floor(Math.random() * WHEEL.length);
+    this.wheel.result = k; this.wheel.until = null;
+    this.turn.pending = null;
+    const w = WHEEL[k];
+    this.addLog(`🎡 ${p.name} quay trúng: ${w.icon} ${w.label}!`);
+    switch (w.key) {
+      case 'cash': p.money += 300; break;
+      case 'loss': this.toPot(p, 200); break;
+      case 'build':
+        if (this.freeBuildTiles(p).length) this.turn.pending = { kind: 'freeBuild', tile: pd.tile };
+        else this.addLog(`${p.name} chưa có thành phố nào xây thêm được.`);
+        break;
+      case 'rob': {
+        const r = this.active().filter(o => o.id !== p.id).sort((a, b) => b.money - a.money)[0];
+        const amt = r ? Math.min(100, Math.max(0, r.money)) : 0;
+        if (amt) { this.pay(r, amt, p); this.addLog(`🦹 ${p.name} lấy ${amt}tr của ${r.name}.`); }
+        break;
+      }
+      case 'fly': this.turn.pending = { kind: 'travel', tile: pd.tile }; break;
+      case 'jail': this.sendToJail(p); break;
+      case 'jailCard': p.jailCards.push('wheel'); break;
+      case 'pot': this.collectPot(p); break;
+    }
+    this.afterAction();
+    return null;
+  }
+
+  freeBuildTiles(p) {
+    return this.tilesOf(p.id).filter(i => TILES[i].type === 'property' && !this.props[i].mortgaged && this.props[i].houses < 5);
+  }
+
+  freeBuild(p, idx) {
+    const pd = this.turn.pending;
+    if (!pd || pd.kind !== 'freeBuild') return 'Không có lượt xây miễn phí';
+    if (!this.freeBuildTiles(p).includes(idx)) return 'Hãy chọn thành phố của bạn (chưa thế chấp, chưa có khách sạn)';
+    this.props[idx].houses++;
+    this.turn.pending = null;
+    this.addLog(`🏗️ ${p.name} xây miễn phí ${TILES[idx].name} lên ${LEVELS[this.props[idx].houses]}.`);
+    this.afterAction();
+    return null;
+  }
+
+  // Tài (11–18) / Xỉu (3–10) với 3 xúc xắc. Thắng: ngân hàng trả bằng tiền cược. Thua: tiền vào hũ chung.
+  placeBet(p, amount, side) {
+    const pd = this.turn.pending;
+    if (!pd || pd.kind !== 'bet') return 'Bạn không ở bàn Tài Xỉu';
+    if (side !== 'tai' && side !== 'xiu') return 'Hãy chọn Tài hoặc Xỉu';
+    if (!Number.isInteger(amount) || amount < BET_MIN || amount > BET_MAX) return `Tiền cược từ ${BET_MIN}tr đến ${BET_MAX}tr`;
+    if (amount > p.money) return 'Không đủ tiền mặt để cược';
+    const dice = [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6));
+    const sum = dice[0] + dice[1] + dice[2];
+    const win = side === 'tai' ? sum >= 11 : sum <= 10;
+    this.turn.pending = null;
+    if (win) p.money += amount; else this.toPot(p, amount);
+    this.betResult = { player: p.id, dice, sum, side, amount, win, seq: ++this.betSeq };
+    this.addLog(`🎲 ${p.name} cược ${amount}tr cửa ${side === 'tai' ? 'Tài' : 'Xỉu'}: ra ${dice.join('-')} = ${sum} (${sum >= 11 ? 'Tài' : 'Xỉu'}). ${win ? `Thắng ${amount}tr!` : `Thua, ${amount}tr vào hũ chung.`}`);
+    this.afterAction();
+    return null;
+  }
+
+  holdFestival(p, idx, mult) {
     const pd = this.turn.pending;
     if (!pd || pd.kind !== 'festival') return 'Bạn không ở ô Lễ hội';
+    const pack = FEST_PACKS.find(x => x.mult === (mult || 2));
+    if (!pack) return 'Gói lễ hội không hợp lệ';
     const s = this.props[idx];
     if (!s || TILES[idx].type !== 'property' || s.owner !== p.id) return 'Hãy chọn một thành phố của bạn';
-    this.festival = idx;
+    if (p.money < pack.price) return 'Không đủ tiền mua gói lễ hội này';
+    p.money -= pack.price;
+    this.festival = idx; this.festivalMult = pack.mult; this.festivalUntil = this.round + FEST_ROUNDS;
     this.turn.pending = null;
-    this.addLog(`🎉 ${p.name} tổ chức Lễ hội ở ${TILES[idx].name}: tiền thuê x2 đến khi có lễ hội ở nơi khác!`);
+    this.addLog(`🎉 ${p.name} mua gói Lễ hội x${pack.mult} (giá gốc ${pack.was}tr, 🔥 giảm sốc còn ${pack.price}tr) ở ${TILES[idx].name}: tiền thuê x${pack.mult} trong ${FEST_ROUNDS} vòng!`);
     this.afterAction();
     return null;
   }
@@ -846,7 +969,8 @@ class Game {
     if (!pd) return;
     const cur = this.current();
     const stale = (pd.kind === 'buyout' && (!this.props[pd.tile] || this.props[pd.tile].owner === cur.id)) ||
-      (pd.kind === 'festival' && !this.tilesOf(cur.id).some(i => TILES[i].type === 'property'));
+      (pd.kind === 'festival' && !this.tilesOf(cur.id).some(i => TILES[i].type === 'property')) ||
+      (pd.kind === 'freeBuild' && !this.freeBuildTiles(cur).length);
     if (!stale) return;
     this.turn.pending = null;
     this.afterAction();
@@ -946,6 +1070,19 @@ class Game {
     }
   }
 
+  // Tiền phạt/thuế: vào hũ chung giữa bàn
+  toPot(from, amount) {
+    this.pay(from, amount, null);
+    this.pot += amount;
+  }
+
+  collectPot(p) {
+    if (!this.pot) { this.addLog(`💰 Hũ chung đang trống, ${p.name} không được gì.`); return; }
+    p.money += this.pot;
+    this.addLog(`💰 ${p.name} ôm trọn hũ chung ${this.pot}tr!`);
+    this.pot = 0;
+  }
+
   ownsGroup(pid, group) {
     return groupTiles[group].every(i => this.props[i].owner === pid);
   }
@@ -966,7 +1103,7 @@ class Game {
       const n = [12, 28].filter(u => this.props[u].owner === s.owner).length;
       rent = (n === 2 ? 10 : 4) * dice;
     }
-    if (this.festival === idx) rent *= 2;
+    if (this.festival === idx) rent *= this.festivalMult;
     return Math.round(rent);
   }
 
@@ -1100,7 +1237,7 @@ class Game {
     } else if (heir && p.money > 0) {
       heir.money += p.money;
     }
-    p.jailCards.forEach(deck => {
+    p.jailCards.filter(d => d !== 'wheel').forEach(deck => {
       const list = deck === 'chance' ? CHANCE : CHEST;
       this.decks[deck].push(list.findIndex(c => c.kind === 'jailCard'));
     });
@@ -1177,6 +1314,12 @@ class Game {
       creditReq: this.creditReq,
       seizures: this.seizures.map(z => ({ ...z, msLeft: Math.max(0, z.endsAt - now) })),
       festival: this.festival,
+      festivalMult: this.festivalMult,
+      festivalUntil: this.festivalUntil,
+      pot: this.pot,
+      wheel: this.wheel ? { seq: this.wheel.seq, player: this.wheel.player, result: this.wheel.result,
+        msLeft: this.wheel.until ? Math.max(0, this.wheel.until - now) : null } : null,
+      betResult: this.betResult,
       event: this.settings.events ? this.event : null,
       buyoutPrice: this.turn.pending && this.turn.pending.kind === 'buyout' ? this.buyoutPrice(this.turn.pending.tile) : null,
       buildCosts: this.turn.buildTile != null ? [1, 2, 3, 4, 5].map(l => (l > this.props[this.turn.buildTile].houses ? this.buildCost(this.turn.buildTile, l) : null)) : null,

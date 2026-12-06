@@ -12,15 +12,74 @@ function setup(opts = {}) {
   return { g, A, B, C, tick: ms => { clock += ms; return g.tick(); } };
 }
 
-// 1. Lễ hội: tiền thuê x2
+// 1. Ô góc 20: chọn 1 trong 4 trò. Lễ hội mua gói x2/x3/x4 giá giảm sốc, kéo dài 3 vòng
 { const { g, A, B } = setup();
+  const { FEST_PACKS } = require('../board');
+  A.pos = 20; g.land(A, 5); g.afterAction();
+  assert.strictEqual(g.turn.phase, 'corner');
+  assert(g.handle(A.id, { type: 'corner', opt: 'festival' }), 'chưa có thành phố thì không tổ chức được');
+  assert(g.handle(A.id, { type: 'corner', opt: 'pot' }), 'hũ trống thì không ôm được');
   g.props[39].owner = A.id;
-  A.pos = 20; g.land(A, 5); assert.strictEqual(g.turn.pending.kind, 'festival');
-  g.afterAction();
-  assert(g.handle(A.id, { type: 'festival', tile: 37 }), 'không tổ chức ở đất người khác');
-  assert.strictEqual(g.handle(A.id, { type: 'festival', tile: 39 }), null);
-  assert.strictEqual(g.rentFor(39, 7), 100); // 50 x2
-  console.log('✔ Lễ hội x2 tiền thuê'); }
+  assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'festival' }), null);
+  assert.strictEqual(g.turn.phase, 'festival');
+  assert(g.handle(A.id, { type: 'festival', tile: 37, mult: 3 }), 'không tổ chức ở đất người khác');
+  assert(g.handle(A.id, { type: 'festival', tile: 39, mult: 5 }), 'không có gói x5');
+  const m0 = A.money;
+  assert.strictEqual(g.handle(A.id, { type: 'festival', tile: 39, mult: 3 }), null);
+  assert.strictEqual(A.money, m0 - FEST_PACKS[1].price);
+  assert(FEST_PACKS.every(x => x.was >= x.price * 5), 'giá gốc phải cao vọt để giảm sốc');
+  assert.strictEqual(g.rentFor(39, 7), 150); // 50 x3
+  assert.strictEqual(g.festivalUntil, g.round + 3);
+  g.round = g.festivalUntil - 1; g.startRound(); assert.strictEqual(g.festival, 39, 'còn hạn');
+  g.round = g.festivalUntil; g.startRound(); assert.strictEqual(g.festival, null, 'hết 3 vòng thì tắt');
+  assert.strictEqual(g.rentFor(39, 7), 50);
+  console.log('✔ Ô góc: Lễ hội mua gói giảm sốc, x3 tiền thuê, hết 3 vòng'); }
+
+// 1b. Hũ chung, Tài Xỉu, Vòng quay
+{ const { g, A, B, C } = setup();
+  const { WHEEL } = require('../board');
+  // tiền thuế/phạt vào hũ
+  A.pos = 4; g.land(A, 4);
+  assert.strictEqual(g.pot, 200, 'thuế vào hũ');
+  g.turn = g.newTurn(); A.pos = 20; g.land(A, 5); g.afterAction();
+  const m0 = A.money;
+  assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'pot' }), null);
+  assert.strictEqual(A.money, m0 + 200); assert.strictEqual(g.pot, 0);
+  // Tài Xỉu
+  g.turn = g.newTurn(); g.land(A, 5); g.afterAction();
+  assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'bet' }), null);
+  assert(g.handle(A.id, { type: 'bet', amount: 40, side: 'tai' }), 'tối thiểu 50');
+  assert(g.handle(A.id, { type: 'bet', amount: 600, side: 'tai' }), 'tối đa 500');
+  assert(g.handle(A.id, { type: 'bet', amount: 100, side: 'chan' }), 'chỉ Tài/Xỉu');
+  const m1 = A.money;
+  assert.strictEqual(g.handle(A.id, { type: 'bet', amount: 100, side: 'tai' }), null);
+  const r = g.betResult;
+  assert.strictEqual(r.sum, r.dice[0] + r.dice[1] + r.dice[2]);
+  assert.strictEqual(r.win, r.sum >= 11);
+  assert.strictEqual(A.money, m1 + (r.win ? 100 : -100));
+  assert.strictEqual(g.pot, r.win ? 0 : 100);
+  // Vòng quay: mọi ô đều chạy được, tự dừng sau 5 giây
+  const seen = new Set();
+  for (let k = 0; k < 400 && seen.size < WHEEL.length; k++) {
+    const t = setup(); const P = t.A;
+    t.g.props[39].owner = P.id; t.g.pot = 70;
+    P.pos = 20; t.g.land(P, 5); t.g.afterAction();
+    assert.strictEqual(t.g.handle(P.id, { type: 'corner', opt: 'wheel' }), null);
+    assert(t.g.handle(P.id, { type: 'endTurn' }), 'đang quay phải bấm Dừng');
+    if (k % 2) assert.strictEqual(t.g.handle(P.id, { type: 'wheelStop' }), null); else assert(t.tick(5100));
+    const w = WHEEL[t.g.wheel.result]; seen.add(w.key);
+    const pd = t.g.turn.pending;
+    if (w.key === 'build') { assert.strictEqual(pd.kind, 'freeBuild'); assert.strictEqual(t.g.handle(P.id, { type: 'freeBuild', tile: 39 }), null); assert.strictEqual(t.g.props[39].houses, 1); }
+    if (w.key === 'fly') assert.strictEqual(pd.kind, 'travel');
+    if (w.key === 'jail') assert(P.inJail);
+    if (w.key === 'jailCard') { assert.deepStrictEqual(P.jailCards, ['wheel']); P.inJail = true; t.g.turn = t.g.newTurn(); const n = t.g.decks.chance.length; assert.strictEqual(t.g.handle(P.id, { type: 'useJailCard' }), null); assert.strictEqual(t.g.decks.chance.length, n, 'thẻ từ vòng quay không vào chồng'); }
+    if (w.key === 'pot') assert.strictEqual(P.money, 1570);
+    if (w.key === 'cash') assert.strictEqual(P.money, 1800);
+    if (w.key === 'loss') { assert.strictEqual(P.money, 1300); assert.strictEqual(t.g.pot, 270); }
+    if (w.key === 'rob') assert.strictEqual(P.money, 1600);
+  }
+  assert.strictEqual(seen.size, WHEEL.length, 'quay đủ 8 ô');
+  console.log('✔ Ô góc: Hũ chung, Tài Xỉu, Vòng quay may mắn'); }
 
 // 2. Du lịch: bay qua Bắt đầu nhận 200
 { const { g, A } = setup();

@@ -72,7 +72,11 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **🃏 Ô Cơ hội / Khí vận:** dừng ở ô thì chọn **Bốc ngay** (làm theo thẻ liền) hoặc **Để dành** (cất 1 thẻ úp, không ai biết nội dung, kể cả mình). Giữ tối đa 2 thẻ. Thẻ để dành mở trong lượt mình, trước khi tung xúc xắc; làm theo thẻ xong vẫn được tung. Sau 5 lượt của mình chưa mở thì đầu lượt game tự mở (đang ở tù thì chờ ra tù). Phá sản thì thẻ trả về chồng.
 - **🤲 Vay bạn bè:** bất cứ lúc nào, bấm 🤲, chọn người cho vay, số tiền, lãi (0–50%) và hạn (1–10 vòng). Người kia Cho vay hoặc Từ chối. Mỗi cặp chỉ một khoản nợ cùng lúc. Trả sớm được (một phần hoặc hết, lãi tính đủ ngay từ đầu). Đầu vòng đến hạn game tự trừ tiền mặt; thiếu thì người cho vay chọn 1 ô đất của người nợ (lấy cả nhà), quá 30 giây không chọn thì tự lấy ô giá trị nhất.
 - **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.
-- **🎉 Lễ hội:** chọn một thành phố của mình, tiền thuê ô đó x2 cho tới khi có lễ hội ở nơi khác.
+- **🎉 Ô góc Lễ hội (ô 20):** dừng ở đây được chọn 1 trong 4 trò (hoặc bỏ qua):
+  - **🎡 Vòng quay may mắn:** 8 ô đều nhau: +300tr · −200tr (vào hũ) · Xây miễn phí 1 cấp · Lấy 100tr của người giàu nhất · Bay tới ô bất kỳ · Vào tù · Thẻ ra tù · Ôm luôn hũ chung. Bấm Dừng (hoặc tự dừng sau 5 giây), cả bàn cùng xem.
+  - **💰 Ôm hũ chung:** hũ gom tiền thuế, phạt ra tù, thẻ phạt, sự kiện Thanh tra thuế và tiền thua cược. Ai chọn ôm thì lấy hết. Số tiền trong hũ hiện ở góc trên màn hình.
+  - **🎲 Cược Tài Xỉu:** cược 50–500tr (không quá tiền mặt), chọn Tài (11–18) hoặc Xỉu (3–10), tung 3 xúc xắc. Đúng thắng bằng tiền cược, sai thì tiền vào hũ.
+  - **🎉 Lễ hội:** mua gói giá "giảm sốc": x2 tiền thuê ~~1.000tr~~ 100tr, x3 ~~2.000tr~~ 240tr, x4 ~~3.500tr~~ 420tr, cho 1 thành phố của mình trong 3 vòng. Cả bàn chỉ có 1 lễ hội; tổ chức lễ hội mới thì lễ hội cũ mất.
 - **🧳 Du lịch:** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.
 - **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌧️ Triều cường (thuê nhóm Hồng và Cam giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), 🚌 Cao điểm về quê (thuê bến xe x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr).
 - **Thắng nhanh:** độc quyền 3 nhóm màu, hoặc sở hữu tất cả thành phố trên 1 cạnh bàn cờ.
