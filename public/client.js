@@ -219,7 +219,7 @@ function renderPlayers() {
       ${p.badges.length ? `<div class="badges" title="Huy hiệu">${p.badges.map(k => `<span title="${esc(BOARD.badges[k].name)}: ${esc(BOARD.badges[k].desc)}">${BOARD.badges[k].icon}</span>`).join('')}</div>` : ''}
       ${!p.bankrupt && p.money > 0 ? `<div class="notes" title="Tiền mặt: ${money(p.money)}">${breakdown(p.money).map(n =>
         `<span class="note"><img src="${noteURL(n.v)}" alt="${n.v}">${n.n > 1 ? `<b>×${n.n}</b>` : ''}</span>`).join('')}</div>` : ''}
-      ${p.loan ? `<div class="row"><span class="loan">🏦 Nợ vay: ${money(p.loan)}</span></div>` : ''}
+      ${p.loan ? `<div class="row"><span class="loan">🏦 Nợ ngân hàng ${money(p.loan)}${p.bankLoans && p.bankLoans.length ? ` · hạn vòng ${Math.min(...p.bankLoans.map(l => l.due))}` : ''}</span></div>` : ''}
       ${g.credits.filter(c => c.borrower === p.id).map(c => `<div class="row"><span class="loan">🤲 Nợ ${esc(playerById(c.lender).name)} ${money(c.owed)} · hạn vòng ${c.dueRound}</span></div>`).join('')}
       ${m && !m.connected ? '<div class="offline">⚠ mất kết nối</div>' : ''}
       <div class="props">${chips}</div></div>`;
@@ -278,6 +278,7 @@ function renderHud() {
   renderPickBox(g, cur, mine);
   renderWheel(g);
   renderBet(g);
+  renderPot(g);
   $('tradeBtn').disabled = !(mine && ['roll', 'done'].includes(g.turn.phase) && !g.trade);
 
   // Dựng nút vào một khung tạm; chỉ thay vào trang nếu khác lần trước, để cú bấm không bị mất khi trạng thái cập nhật
@@ -326,7 +327,7 @@ function renderHud() {
       }
     } else if (ph === 'corner') {
       btn('🎡 Vòng quay may mắn', () => act('corner', { opt: 'wheel' }), 'gold');
-      btn(`💰 Ôm hũ chung (${money(g.pot)})`, () => act('corner', { opt: 'pot' }), 'gold', !g.pot);
+      btn(`💥 Nổ hũ ${money(g.pot)} (đổ xúc xắc ăn 5–30%)`, () => act('corner', { opt: 'pot' }), 'gold', !g.pot);
       btn('🎲 Cược Tài Xỉu', () => act('corner', { opt: 'bet' }), 'gold', cur.money < 50);
       btn('🎉 Tổ chức Lễ hội', () => act('corner', { opt: 'festival' }), 'gold', !myCities().length);
       btn('Bỏ qua', () => act('skip'));
@@ -395,7 +396,7 @@ function tickClocks() {
   if (g.festival != null) rt += ` · 🎉 x${g.festivalMult} đến vòng ${g.festivalUntil}`;
   $('roundText').textContent = g.winner ? '' : rt;
   const sc = document.querySelector('#creditBox .seizeClock');
-  if (sc && seizeDeadline) sc.textContent = `Còn ${Math.max(0, Math.ceil((seizeDeadline - now) / 1000))} giây, hết giờ sẽ tự lấy ô giá trị nhất.`;
+  if (sc && seizeDeadline) sc.textContent = `Còn ${Math.max(0, Math.ceil((seizeDeadline - now) / 1000))} giây, hết giờ sẽ ${seizeStage === 'choose' ? 'tự đòi tiền nếu con nợ đủ tiền mặt, không thì tự siết đất' : 'tự siết ô tương xứng nhất'}.`;
   const wb = $('wheelBtn');
   if (wb && g.wheel && g.wheel.msLeft != null) wb.textContent = `⏹ Dừng vòng quay (${Math.max(0, Math.ceil((wheelDeadline - now) / 1000))}s)`;
   const spinBtn = $('spinBtn');
@@ -460,7 +461,8 @@ function renderCredit(g) {
   const box = $('creditBox');
   const r = g.creditReq;
   const z = g.seizures.find(x => x.lender === me.id);
-  if (g.winner || (!r && !z)) { box.classList.add('hidden'); return; }
+  const zb = !z && g.seizures.find(x => x.borrower === me.id);
+  if (g.winner || (!r && !z && !zb)) { box.classList.add('hidden'); return; }
   box.className = 'floatPanel';
   let html = '';
   if (r) {
@@ -471,26 +473,41 @@ function renderCredit(g) {
     else if (r.borrower === me.id) btns = `<span class="muted">Đang chờ ${esc(l.name)} trả lời…</span><button data-c="creditCancel">Huỷ</button>`;
     html += `<h4>🤲 ${pName(b)} hỏi vay ${pName(l)}</h4>
       <div class="cterms"><b>${money(r.amount)}</b> · lãi ${r.rate}% · hạn ${r.rounds} vòng<br>
-      <span class="muted">Đến vòng ${g.round + r.rounds} trả ${money(owed)}. Quá hạn không đủ tiền thì người cho vay được lấy 1 ô đất.</span></div>
+      <span class="muted">Đến vòng ${g.round + r.rounds} trả ${money(owed)}. Đến hạn, người cho vay chọn đòi tiền hoặc siết đất (tính theo giá trị ô, thừa thì thối lại).</span></div>
       <div class="mbtns">${btns}</div>`;
   }
-  if (z) {
+  if (z && z.stage === 'choose') {
     const b = playerById(z.borrower);
-    const tiles = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === z.borrower);
-    html += `<h4>🏚️ ${esc(b.name)} quá hạn, còn thiếu bạn ${money(z.remaining)}</h4>
-      <div class="muted">Chọn 1 ô đất của ${esc(b.name)} để lấy (kèm nhà). <span class="seizeClock"></span></div>
+    html += `<h4>⏰ ${pName(b)} đến hạn trả bạn ${money(z.remaining)}</h4>
+      <div class="muted">${esc(b.name)} đang có ${money(b.money)} tiền mặt. Bạn muốn đòi tiền hay siết đất? <span class="seizeClock"></span></div>
+      <div class="mbtns"><button class="primary" data-due="demand">💵 Đòi tiền</button><button class="gold" data-due="seize">🏚️ Siết đất</button></div>`;
+  } else if (z) {
+    const b = playerById(z.borrower), l = playerById(me.id);
+    const tiles = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === z.borrower && !(g.auction && g.auction.tile === i));
+    html += `<h4>🏚️ Siết đất của ${pName(b)} · còn nợ bạn ${money(z.remaining)}</h4>
+      <div class="muted">Ô đáng giá hơn số nợ thì bạn thối lại phần dư, rẻ hơn thì trừ bớt nợ rồi chọn tiếp. <span class="seizeClock"></span></div>
       <div class="seizeList">${tiles.map(i => {
-        const t = BOARD.tiles[i], s = g.props[i];
-        return `<button data-seize="${i}"><span class="sw" style="background:${tileColor(t)}"></span>${esc(t.name)}${s.houses ? ` · ${BOARD.levels[s.houses]}` : ''}${s.mortgaged ? ' · thế chấp' : ''}</button>`;
-      }).join('')}</div>`;
+        const t = BOARD.tiles[i], s = g.props[i], v = tileValue(i), change = Math.max(0, v - z.remaining);
+        const note = change ? `thối ${money(change)}` : v < z.remaining ? `còn nợ ${money(z.remaining - v)}` : 'vừa đủ';
+        return `<button data-seize="${i}" ${change > l.money ? 'disabled title="Không đủ tiền thối"' : ''}><span class="sw" style="background:${tileColor(t)}"></span>${esc(t.name)}${s.houses ? ` · ${BOARD.levels[s.houses]}` : ''}${s.mortgaged ? ' · thế chấp' : ''}
+          <small>đáng ${money(v)} · ${note}</small></button>`;
+      }).join('')}</div>
+      <div class="mbtns"><button data-due="demand">💵 Thôi, đòi tiền phần còn lại</button></div>`;
+  } else if (zb) {
+    const l = playerById(zb.lender);
+    html += `<h4>⏰ Đến hạn trả ${pName(l)} ${money(zb.remaining)}</h4>
+      <div class="muted">${esc(l.name)} đang ${zb.stage === 'choose' ? 'quyết định đòi tiền hay siết đất' : 'chọn ô đất của bạn để siết'}…</div>`;
   }
   box.innerHTML = html;
   box.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => act(b.dataset.c)));
   box.querySelectorAll('[data-seize]').forEach(b => b.addEventListener('click', () => act('creditSeize', { id: z.id, tile: Number(b.dataset.seize) })));
+  box.querySelectorAll('[data-due]').forEach(b => b.addEventListener('click', () => act('creditDue', { id: z.id, how: b.dataset.due })));
   seizeDeadline = z ? performance.now() + z.msLeft : null;
+  seizeStage = z ? z.stage : null;
   box.classList.remove('hidden');
 }
-let seizeDeadline = null;
+let seizeDeadline = null, seizeStage = null;
+function tileValue(i) { const t = BOARD.tiles[i], s = S.game.props[i]; return (s.mortgaged ? t.price / 2 : t.price) + s.houses * (t.houseCost || 0); }
 
 // Chọn ô cho Du lịch / Lễ hội / Xây miễn phí, và bàn cược Tài Xỉu
 let festPick = null;
@@ -625,7 +642,7 @@ function newsText(n) {
     case 'jail': return { cls: 'jail', big: `🚨 BỊ BẮT! 🚨`, small: `${p} bị áp giải vào tù · Tội danh: <i>${esc(n.reason || '')}</i>` };
     case 'rent': return { cls: 'bad', big: pick([`💀 ${p} vừa nộp ${a} cho ${o}!`, `🧛 ${o} hút máu ${p}: ${a}!`, `😭 ${p} khóc thét ở ${t}`, `💸 Tạm biệt ${a}... ${p} ơi!`]), small: n.amount >= 600 ? 'Đau ví quá trời!' : `Tiền thuê ${t}` };
     case 'seize': return { cls: 'bad', big: pick([`😱 ${o} bị siết mất ${t}!`, `🏚️ ${p} xiết nợ: lấy ${t} của ${o}`]), small: 'Vay thì phải trả nha!' };
-    case 'pot': return { cls: 'good', big: pick([`🤑 ${p} ôm trọn hũ ${a}!`, `💰 Hũ đã có chủ: ${p} +${a}`]), small: 'Nằm mơ cũng cười' };
+    case 'pot': return null;   // đã có màn nổ hũ giữa màn hình
     case 'bet': return n.win ? { cls: 'good', big: `🎰 ${p} thắng đậm ${a} Tài Xỉu!`, small: 'Nhà cái khóc ròng' } : { cls: 'bad', big: `🎲 ${p} thua ${a} Tài Xỉu`, small: 'Hũ chung xin cảm ơn' };
     case 'buyout': return { cls: 'bad', big: pick([`🔁 ${p} cướp ${t} từ tay ${o}!`, `😤 ${o} mất ${t} vào tay ${p}`]), small: `Giá ${a}` };
     case 'bankrupt': return { cls: 'bad', big: pick([`💀 ${p} phá sản!`, `🪦 ${p} ra đi với hai bàn tay trắng`]), small: 'Một phút mặc niệm...' };
@@ -672,6 +689,44 @@ function renderBet(g) {
       box.querySelector('.bres').innerHTML = `= <b>${r.sum}</b> · ${r.sum >= 11 ? 'TÀI' : 'XỈU'} · ${r.win ? `<span class="win">Thắng +${money(r.amount)}</span>` : `<span class="lose">Thua −${money(r.amount)} (vào hũ)</span>`}`;
       play(r.win ? 'coin' : 'pay');
       renderBet.hide = setTimeout(() => box.classList.add('hidden'), 3500);
+    }
+  }, 90);
+}
+
+// Nổ hũ: hũ giữa màn hình, đổ 2 xúc xắc ra phần trăm được nhận
+let potSeqShown = null;
+function renderPot(g) {
+  const r = g.potRoll, box = $('potBox');
+  const seq = r ? r.seq : 0;
+  if (seq === potSeqShown) return;
+  const first = potSeqShown === null || !prevGame;
+  potSeqShown = seq;
+  if (first || !r) return; // vừa vào lại trang: không chiếu lại
+  const p = playerById(r.player);
+  const F = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  const total = r.amount + r.left;
+  box.className = 'pshake';
+  box.innerHTML = `<div class="ptitle">💥 NỔ HŨ! 💥</div>
+    <div class="pjar">🏺<span>${money(total)}</span></div>
+    <div class="pwho">${pName(p)} đổ xúc xắc</div>
+    <div class="pdice"><span>⚀</span><span>⚀</span></div>
+    <div class="pres">&nbsp;</div>`;
+  const spans = box.querySelectorAll('.pdice span');
+  play('dice');
+  let n = 0;
+  clearInterval(renderPot.iv); clearTimeout(renderPot.hide);
+  renderPot.iv = setInterval(() => {
+    spans.forEach(s => { s.textContent = F[Math.floor(Math.random() * 6)]; });
+    if (++n >= 16) {
+      clearInterval(renderPot.iv);
+      spans.forEach((s, k) => { s.textContent = F[r.dice[k] - 1]; });
+      const sum = r.dice[0] + r.dice[1];
+      box.classList.add(r.pct >= 25 ? 'jackpot' : 'boom');
+      box.querySelector('.pres').innerHTML = `${r.dice[0]} + ${r.dice[1]} = <b>${sum}</b> → <b>${String(r.pct).replace('.', ',')}%</b>
+        <div class="pwin">+${money(r.amount)}</div><div class="pleft">Hũ còn ${money(r.left)}</div>`;
+      box.querySelector('.pjar span').textContent = money(r.left);
+      play(r.pct >= 25 ? 'win' : 'coin');
+      renderPot.hide = setTimeout(() => box.classList.add('hidden'), 3800);
     }
   }, 90);
 }
@@ -828,8 +883,10 @@ function bankModal() {
       <span>Đang nợ vay</span><b style="color:var(--accent)">${money(p.loan)}</b>
       <span>Có thể vay thêm</span><b>${money(p.maxBorrow)}</b>
       <span>Lãi lần qua Bắt đầu tới (${rate * 100}%)</span><b>${money(Math.ceil(p.loan * rate))}</b>
+      ${(p.bankLoans || []).slice().sort((a, b) => a.due - b.due).map(l => `<span>${l.due <= g.round + 1 ? '⚠️ ' : ''}Đến hạn vòng ${l.due}</span><b>${money(l.amount)}</b>`).join('')}
     </div>
-    <div class="muted">Vay tối đa 50% tài sản ròng. Mỗi lần đi qua Bắt đầu trả lãi 10% khoản vay (sự kiện "Ngân hàng thắt chặt": 20%).
+    <div class="muted">Vay tối đa 50% tài sản ròng, mỗi khoản có hạn trả gốc 5 vòng. Mỗi lần đi qua Bắt đầu trả lãi 10% khoản vay (sự kiện "Ngân hàng thắt chặt": 20%).
+      Đến hạn ngân hàng thu gốc từ tiền mặt; thiếu thì siết đất theo giá trị (thừa thì thối lại, đất thành đất trống). Trả sớm thì trừ vào khoản đến hạn trước.
       Vay được trong lượt của mình (hoặc khi đang nợ). Phá sản khi còn nợ vay thì đất về ngân hàng.</div>
     <label>Số tiền (tr)<input id="bankAmount" type="number" min="1" step="10" value="${esc(prev)}" placeholder="VD: 200"></label>
     <div class="quick">${[100, 200, 500].map(v => `<button data-a="q" data-v="${v}">${v}</button>`).join('')}

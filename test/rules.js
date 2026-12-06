@@ -44,7 +44,11 @@ function setup(opts = {}) {
   g.turn = g.newTurn(); A.pos = 20; g.land(A, 5); g.afterAction();
   const m0 = A.money;
   assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'pot' }), null);
-  assert.strictEqual(A.money, m0 + 200); assert.strictEqual(g.pot, 0);
+  { const r = g.potRoll; // nổ hũ: 2 xúc xắc × 2,5%, tối đa 30%
+    assert.strictEqual(r.pct, (r.dice[0] + r.dice[1]) * 2.5); assert(r.pct >= 5 && r.pct <= 30);
+    assert.strictEqual(r.amount, Math.round(200 * r.pct / 100));
+    assert.strictEqual(A.money, m0 + r.amount); assert.strictEqual(g.pot, 200 - r.amount, 'phần còn lại giữ trong hũ'); }
+  g.pot = 0;
   // Tài Xỉu
   g.turn = g.newTurn(); g.land(A, 5); g.afterAction();
   assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'bet' }), null);
@@ -73,7 +77,7 @@ function setup(opts = {}) {
     if (w.key === 'fly') assert.strictEqual(pd.kind, 'travel');
     if (w.key === 'jail') assert(P.inJail);
     if (w.key === 'jailCard') { assert.deepStrictEqual(P.jailCards, ['wheel']); P.inJail = true; t.g.turn = t.g.newTurn(); const n = t.g.decks.chance.length; assert.strictEqual(t.g.handle(P.id, { type: 'useJailCard' }), null); assert.strictEqual(t.g.decks.chance.length, n, 'thẻ từ vòng quay không vào chồng'); }
-    if (w.key === 'pot') assert.strictEqual(P.money, 1570);
+    if (w.key === 'pot') assert.strictEqual(P.money, 1500 + Math.round(70 * t.g.potRoll.pct / 100));
     if (w.key === 'cash') assert.strictEqual(P.money, 1800);
     if (w.key === 'loss') { assert.strictEqual(P.money, 1300); assert.strictEqual(t.g.pot, 270); }
     if (w.key === 'rob') assert.strictEqual(P.money, 1600);
@@ -266,20 +270,50 @@ function setup(opts = {}) {
   // đến hạn, đủ tiền: tự trừ
   g.round = 3; g.collectDueCredits();
   assert.strictEqual(g.credits.length, 0); assert.strictEqual(B.money, 1520); assert.strictEqual(A.money, 1480);
-  // đến hạn, thiếu tiền: chủ nợ chọn đất
+  // đến hạn: chủ nợ chọn đòi tiền hay siết đất; siết theo giá trị, rẻ hơn nợ thì chọn tiếp
   assert.strictEqual(g.handle(C.id, { type: 'creditPropose', to: B.id, amount: 300, rate: 50, rounds: 1 }), null);
   assert.strictEqual(g.handle(B.id, { type: 'creditAccept' }), null);
   C.money = 100; g.props[1].owner = C.id; g.props[1].houses = 2; g.props[3].owner = C.id;
   g.round = 4; g.collectDueCredits();
-  assert.strictEqual(C.money, 0); assert.strictEqual(g.seizures.length, 1); assert.strictEqual(g.seizures[0].remaining, 350);
-  assert(g.handle(B.id, { type: 'creditSeize', id: g.seizures[0].id, tile: 5 }), 'phải chọn đất của con nợ');
-  assert.strictEqual(g.handle(B.id, { type: 'creditSeize', id: g.seizures[0].id, tile: 1 }), null);
+  assert.strictEqual(C.money, 100, 'chưa tự trừ tiền'); assert.strictEqual(g.seizures[0].stage, 'choose'); assert.strictEqual(g.seizures[0].remaining, 450);
+  const zid = g.seizures[0].id;
+  assert(g.handle(B.id, { type: 'creditSeize', id: zid, tile: 1 }), 'phải chọn đòi hay siết trước');
+  assert(g.handle(C.id, { type: 'creditDue', id: zid, how: 'seize' }), 'chỉ chủ nợ được chọn');
+  assert.strictEqual(g.handle(B.id, { type: 'creditDue', id: zid, how: 'seize' }), null);
+  assert(g.handle(B.id, { type: 'creditSeize', id: zid, tile: 5 }), 'phải chọn đất của con nợ');
+  assert.strictEqual(g.handle(B.id, { type: 'creditSeize', id: zid, tile: 1 }), null);
   assert.strictEqual(g.props[1].owner, B.id); assert.strictEqual(g.props[1].houses, 2, 'lấy cả nhà');
-  // chủ nợ không chọn kịp: tự lấy ô giá trị nhất
-  assert.strictEqual(g.handle(C.id, { type: 'creditPropose', to: A.id, amount: 10, rate: 0, rounds: 1 }), null);
+  assert.strictEqual(g.seizures[0].remaining, 450 - 160, 'Nguyễn Huệ + 2 nhà = 160tr');
+  const b0 = B.money;
+  assert.strictEqual(g.handle(B.id, { type: 'creditSeize', id: zid, tile: 3 }), null);
+  assert.strictEqual(g.seizures.length, 0, 'hết đất thì đòi tiền phần còn lại');
+  assert.strictEqual(C.money, 100 - 230); assert.strictEqual(C.debtTo, B.id); assert.strictEqual(B.money, b0 + 230);
+  // ô đắt hơn nợ: chủ nợ phải thối lại, thiếu tiền thối thì không lấy được
+  C.money = 0; C.debtTo = null; C.debtLast = 0; g.props[8].owner = C.id;
+  assert.strictEqual(g.handle(C.id, { type: 'creditPropose', to: B.id, amount: 50, rate: 0, rounds: 1 }), null);
+  assert.strictEqual(g.handle(B.id, { type: 'creditAccept' }), null);
+  C.money = 0; g.round = 5; g.collectDueCredits();
+  const z2 = g.seizures[0].id;
+  assert.strictEqual(g.handle(B.id, { type: 'creditDue', id: z2, how: 'seize' }), null);
+  const bm = B.money; B.money = 10;
+  assert(g.handle(B.id, { type: 'creditSeize', id: z2, tile: 8 }), 'không đủ tiền thối 50tr');
+  B.money = bm;
+  assert.strictEqual(g.handle(B.id, { type: 'creditSeize', id: z2, tile: 8 }), null);
+  assert.strictEqual(C.money, 50); assert.strictEqual(B.money, bm - 50); assert.strictEqual(g.seizures.length, 0);
+  // đòi tiền: con nợ thiếu thì thành nợ phải xoay xở
+  assert.strictEqual(g.handle(C.id, { type: 'creditPropose', to: A.id, amount: 100, rate: 0, rounds: 1 }), null);
   assert.strictEqual(g.handle(A.id, { type: 'creditAccept' }), null);
-  C.money = 0; g.props[6].owner = C.id; g.round = 5; g.collectDueCredits();
-  assert(tick(31000)); assert.strictEqual(g.props[6].owner, A.id, 'tự lấy ô giá trị nhất (Lương Định Của 100tr > Lê Lợi 60tr)');
+  C.money = 30; g.props[6].owner = C.id; g.round = 6; g.collectDueCredits();
+  const a0 = A.money;
+  assert.strictEqual(g.handle(A.id, { type: 'creditDue', id: g.seizures[0].id, how: 'demand' }), null);
+  assert.strictEqual(C.money, -70); assert.strictEqual(C.debtTo, A.id); assert.strictEqual(A.money, a0 + 100);
+  // chủ nợ không chọn kịp: con nợ thiếu tiền -> tự siết ô rẻ nhất đủ trừ nợ, thối lại phần dư
+  C.money = 0; C.debtTo = null; g.props[1].owner = C.id; g.props[1].houses = 0;   // C có Nguyễn Huệ 60tr, Lương Định Của 100tr
+  assert.strictEqual(g.handle(C.id, { type: 'creditPropose', to: A.id, amount: 80, rate: 0, rounds: 1 }), null);
+  assert.strictEqual(g.handle(A.id, { type: 'creditAccept' }), null);
+  C.money = 0; g.round = 7; g.collectDueCredits();
+  assert(tick(31000)); for (let k = 0; k < 5 && g.seizures.length; k++) tick(0); assert.strictEqual(g.props[6].owner, A.id, 'ô 100tr đủ trừ nợ 80tr'); assert.strictEqual(g.props[1].owner, C.id);
+  assert.strictEqual(C.money, 20, 'thối lại 20tr');
   console.log('✔ Vay tiền giữa người chơi: đề nghị, đồng ý, trả sớm, đến hạn, lấy đất'); }
 
 // 15. Đang chờ mua lại một ô mà nhận được ô đó qua trao đổi: bỏ lời mời mua lại, không bị kẹt
@@ -370,5 +404,24 @@ function setup(opts = {}) {
   assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 2 }), null);
   assert.strictEqual(g.props[1].houses, 2);
   console.log('✔ Xây dần từng cấp'); }
+
+// 20. Vay ngân hàng có hạn 5 vòng: đến hạn thu gốc, thiếu thì siết đất tương xứng, thừa thối lại
+{ const { g, A } = setup();
+  g.round = 1;
+  assert.strictEqual(g.borrow(A, 300), null);
+  assert.deepStrictEqual(A.bankLoans, [{ amount: 300, due: 6 }]);
+  assert.strictEqual(g.repay(A, 100), null);
+  assert.deepStrictEqual(A.bankLoans, [{ amount: 200, due: 6 }]);
+  g.round = 5; g.collectBankLoans(); assert.strictEqual(A.loan, 200, 'chưa đến hạn');
+  A.money = 50; g.props[1].owner = A.id; g.props[1].houses = 1; g.props[9].owner = A.id;   // 110tr và 120tr
+  g.round = 6; g.collectBankLoans();
+  assert.strictEqual(A.loan, 0); assert.deepStrictEqual(A.bankLoans, []);
+  assert.strictEqual(g.props[9].owner, null, 'thiếu 150tr: siết ô 120tr trước');
+  assert.strictEqual(g.props[1].owner, null); assert.strictEqual(g.props[1].houses, 0);
+  assert.strictEqual(A.money, 80, 'còn thiếu 30tr, ô 110tr thối lại 80tr');
+  // không còn đất: thành nợ ngân hàng
+  A.bankLoans = [{ amount: 200, due: 8 }]; A.loan = 200; A.money = 50; g.round = 8; g.collectBankLoans();
+  assert.strictEqual(A.money, -150); assert.strictEqual(A.debtTo, null);
+  console.log('✔ Vay ngân hàng có hạn, thu gốc, siết đất'); }
 
 console.log('Tất cả luật OK');

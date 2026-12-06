@@ -265,3 +265,27 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 body.policeFlash #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 7; animation: police .5s infinite; }
 @keyframes police { 0%, 49% { box-shadow: inset 0 0 80px 30px rgba(229,57,53,.55); } 50%, 100% { box-shadow: inset 0 0 80px 30px rgba(30,136,229,.55); } }
 .pcard .badges { display: block; font-size: 15px; letter-spacing: 1px; margin-top: 2px; }
+
+/* Nổ hũ giữa màn hình */
+#potBox { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 9; pointer-events: none; text-align: center;
+  padding: 14px 26px 16px; border-radius: 22px; min-width: 260px; color: #3b2a00;
+  background: radial-gradient(circle at 50% 30%, #fff8d6, #ffd54f 70%, #f9a825); border: 5px solid #c62828;
+  box-shadow: 0 0 0 6px #fdd835, 0 16px 40px rgba(0,0,0,.55); animation: potIn .35s cubic-bezier(.2,1.6,.4,1); }
+#potBox.hidden { display: none; }
+#potBox .ptitle { font-size: clamp(26px, 6vw, 40px); font-weight: 900; color: #c62828; letter-spacing: 2px; text-shadow: 0 2px 0 #fff; }
+#potBox .pjar { font-size: 72px; line-height: 1.1; position: relative; }
+#potBox .pjar span { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 15px; font-weight: 900;
+  background: #c62828; color: #fff; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+#potBox .pwho { font-size: 16px; margin-top: 2px; }
+#potBox .pdice { font-size: 64px; line-height: 1; letter-spacing: 8px; }
+#potBox .pres { font-size: 20px; margin-top: 4px; min-height: 1.4em; }
+#potBox .pwin { font-size: clamp(30px, 7vw, 46px); font-weight: 900; color: #1b5e20; text-shadow: 0 2px 0 #fff; }
+#potBox .pleft { font-size: 14px; color: #6d4c00; }
+#potBox.pshake .pjar { animation: jarShake .09s infinite alternate; }
+#potBox.boom .pjar, #potBox.jackpot .pjar { animation: jarPop .5s ease-out; }
+#potBox.jackpot { animation: jackpot .25s 6 alternate; }
+@keyframes potIn { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } }
+@keyframes jarShake { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes jarPop { 0% { transform: scale(1); } 40% { transform: scale(1.45) rotate(-6deg); } 100% { transform: scale(1); } }
+@keyframes jackpot { from { box-shadow: 0 0 0 6px #fdd835, 0 0 30px 10px #ffeb3b; } to { box-shadow: 0 0 0 6px #e53935, 0 0 60px 24px #ff9800; } }
+#creditBox .seizeList button small { display: block; font-size: 11px; color: #666; }

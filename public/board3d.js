@@ -398,7 +398,7 @@ export class Board3D {
     this.dice = [0, 1].map(k => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), faceMats);
       m.castShadow = true;
-      m.userData.home = new THREE.Vector3(k === 0 ? -0.45 : 0.45, 0.275, 2.6);
+      m.userData.home = new THREE.Vector3(k === 0 ? -0.45 : 0.45, 0.275, 3.0);
       m.position.copy(m.userData.home);
       scene.add(m);
       return m;
@@ -419,6 +419,7 @@ export class Board3D {
       pile.castShadow = true;
       scene.add(pile);
     }
+    this.makeJar();
     this.cardAnim = null;
     this.arrests = [];        // xe công an đang chạy
     this.fx = null;           // hiệu ứng thời tiết theo sự kiện vòng
@@ -618,7 +619,7 @@ export class Board3D {
 
     // Logo
     ctx.save();
-    ctx.translate(...at(0, 0.55)); ctx.rotate(-0.1);
+    ctx.translate(...at(0, 1.25)); ctx.rotate(-0.06);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `900 ${0.95 * PX}px ${FONT}`;
     ctx.lineJoin = 'round'; ctx.lineWidth = 0.12 * PX; ctx.strokeStyle = '#fff';
@@ -834,6 +835,7 @@ export class Board3D {
     this.updateDice(game);
     this.moneyEffects(game);
     this.updateFestival(game);
+    this.updatePot(game);
     const cur = game.players[game.cur];
     if (game.winner || !cur) this.highlight.visible = false;
     else {
@@ -883,6 +885,138 @@ export class Board3D {
   }
 
   // ---------- Bị bắt: xe công an chạy tới, chở quân cờ vào tù, song sắt sập xuống ----------
+  // ---------- Hũ chung giữa bàn ----------
+  makeJar() {
+    const g = this.jar = new THREE.Group();
+    g.position.set(0, 0, -0.1);
+    // thân hũ gốm men đỏ, miệng loe, có cửa sổ kính nhìn thấy tiền bên trong
+    const prof = [[0, 0], [0.42, 0], [0.5, 0.08], [0.6, 0.35], [0.62, 0.6], [0.55, 0.85], [0.38, 1.0], [0.34, 1.08], [0.4, 1.14], [0.4, 1.18]]
+      .map(([x, y]) => new THREE.Vector2(x, y));
+    const glass = new THREE.MeshStandardMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.45, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+    const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), glass);
+    body.renderOrder = 2;
+    g.add(body);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 10, 40), mat('#f2b705', { metalness: 0.6, roughness: 0.3 }));
+    rim.rotation.x = Math.PI / 2; rim.position.y = 1.17; g.add(rim);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.03, 10, 48), mat('#c62828'));
+    band.rotation.x = Math.PI / 2; band.position.y = 0.45; g.add(band);
+    // tiền vàng bên trong: cao dần theo số tiền trong hũ
+    const gold = mat('#f5c518', { metalness: 0.75, roughness: 0.28, emissive: '#5a3d00', emissiveIntensity: 0.25 });
+    this.jarFill = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.44, 1, 32), gold);
+    this.jarFill.position.y = 0.05; g.add(this.jarFill);
+    this.jarCoins = new THREE.Group();
+    const coinGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.025, 16);
+    for (let k = 0; k < 9; k++) {
+      const c = new THREE.Mesh(coinGeo, gold);
+      const a = k * 2.4, r = 0.12 + (k % 3) * 0.13;
+      c.position.set(Math.cos(a) * r, 0.02 + (k % 2) * 0.03, Math.sin(a) * r);
+      c.rotation.set((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8);
+      this.jarCoins.add(c);
+    }
+    g.add(this.jarCoins);
+    // nắp đỏ + núm vàng
+    const lid = this.jarLid = new THREE.Group();
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.46, 0.12, 32), mat('#c62828', { roughness: 0.4 }));
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), mat('#f2b705', { metalness: 0.6, roughness: 0.3 }));
+    knob.position.y = 0.12; lid.add(cap, knob);
+    lid.position.y = 1.24; lid.userData.y = 1.24;
+    g.add(lid);
+    g.traverse(o => { if (o.isMesh && o !== body) o.castShadow = true; });
+    // nhãn số tiền
+    this.jarLabelCanvas = document.createElement('canvas');
+    this.jarLabelCanvas.width = 512; this.jarLabelCanvas.height = 128;
+    this.jarLabelTex = new THREE.CanvasTexture(this.jarLabelCanvas);
+    this.jarLabelTex.colorSpace = THREE.SRGBColorSpace;
+    this.jarLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.jarLabelTex, depthTest: false, transparent: true }));
+    this.jarLabel.scale.set(1.8, 0.45, 1);
+    this.jarLabel.position.y = 1.75;
+    this.jarLabel.renderOrder = 9;
+    g.add(this.jarLabel);
+    g.scale.setScalar(1.2);
+    this.scene.add(g);
+    this.jarPot = null; this.jarShake = 0; this.jarBursts = []; this.potSeq = null;
+    this.setJarAmount(0);
+  }
+
+  setJarAmount(pot) {
+    const c = this.jarLabelCanvas, ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = 'rgba(20,20,20,.72)';
+    ctx.beginPath(); ctx.roundRect(40, 14, 432, 100, 50); ctx.fill();
+    ctx.strokeStyle = '#f5c518'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.font = `900 58px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffe082'; ctx.fillText(`💰 Hũ ${pot.toLocaleString('vi-VN')}tr`, 256, 66);
+    this.jarLabelTex.needsUpdate = true;
+    const h = Math.min(0.95, 0.04 + pot / 1200);   // đầy hũ khoảng 1.100tr
+    this.jarFill.scale.y = h; this.jarFill.position.y = 0.02 + h / 2;
+    this.jarFill.visible = pot > 0;
+    this.jarCoins.position.y = pot > 0 ? 0.02 + h : 0.02;
+    this.jarCoins.visible = pot > 0;
+  }
+
+  updatePot(game) {
+    if (game.pot !== this.jarPot) {
+      if (this.jarPot != null && game.pot > this.jarPot) this.jarShake = Math.max(this.jarShake, 0.4);
+      this.jarPot = game.pot; this.setJarAmount(game.pot);
+    }
+    const r = game.potRoll;
+    const seq = r ? r.seq : 0;
+    if (this.potSeq === null) { this.potSeq = seq; return; }
+    if (seq !== this.potSeq) { this.potSeq = seq; this.potBurst(r); }
+  }
+
+  // Nổ hũ: hũ rung, bật nắp, đồng vàng bay tới người trúng
+  potBurst(r) {
+    this.jarShake = 2.2;
+    this.jarPop = 0;
+    const gold = this.jarFill.material;
+    const geo = new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16);
+    const n = Math.min(18, 6 + Math.round(r.pct / 2.5));
+    for (let k = 0; k < n; k++) {
+      const c = new THREE.Mesh(geo, gold);
+      c.visible = false; this.scene.add(c);
+      this.jarBursts.push({ obj: c, t: -(1.6 + k * 0.06), dur: 1.1, pid: r.player,
+        spread: new THREE.Vector3((Math.random() - 0.5) * 2.2, 2.2 + Math.random() * 1.6, (Math.random() - 0.5) * 2.2), spin: 6 + Math.random() * 8 });
+    }
+  }
+
+  updateJar(dt, time) {
+    const g = this.jar;
+    g.rotation.y = Math.sin(time * 0.6) * 0.25;
+    if (this.jarShake > 0) {
+      this.jarShake = Math.max(0, this.jarShake - dt);
+      const a = Math.min(1, this.jarShake) * 0.12;
+      g.rotation.z = Math.sin(time * 40) * a; g.rotation.x = Math.cos(time * 33) * a;
+    } else { g.rotation.z = 0; g.rotation.x = 0; }
+    if (this.jarPop != null) {
+      this.jarPop += dt;
+      const k = this.jarPop;
+      // bật nắp sau 1,4 giây rung, rơi lại sau đó
+      const up = k < 1.4 ? 0 : k < 2.2 ? Math.sin((k - 1.4) / 0.8 * Math.PI) * 1.4 : 0;
+      this.jarLid.position.y = this.jarLid.userData.y + up;
+      this.jarLid.rotation.z = up * 0.5;
+      if (k > 2.3) this.jarPop = null;
+    }
+    this.jarLabel.position.y = 1.75 + Math.sin(time * 2) * 0.05;
+    const top = new THREE.Vector3();
+    this.jarBursts = this.jarBursts.filter(b => {
+      b.t += dt;
+      if (b.t < 0) return true;
+      const k = Math.min(b.t / b.dur, 1);
+      b.obj.visible = true;
+      g.localToWorld(top.set(0, 1.2, 0));
+      const to = this.tokenPos(b.pid) || top.clone();
+      to.y += 0.4;
+      // vọt lên rồi rơi về quân cờ
+      const mid = top.clone().add(b.spread);
+      const a = top.clone().lerp(mid, k), c = mid.clone().lerp(to, k);
+      b.obj.position.copy(a.lerp(c, k));
+      b.obj.rotation.x += dt * b.spin; b.obj.rotation.z += dt * b.spin * 0.7;
+      if (k >= 1) { this.scene.remove(b.obj); return false; }
+      return true;
+    });
+  }
+
   makePoliceCar() {
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.5), mat('#f5f5f5'));
@@ -1095,6 +1229,7 @@ export class Board3D {
 
     this.updateArrests(dt);
     this.updateFx(dt);
+    this.updateJar(dt, time);
     for (const tk of this.tokens.values()) {
       if (!tk.anim && tk.queue.length) {
         const step = tk.queue.shift();

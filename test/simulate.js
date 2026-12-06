@@ -61,12 +61,18 @@ for (let gi = 0; gi < GAMES; gi++) {
         if (Math.random() < 0.5 && p.money >= amt) assert.strictEqual(g.handle(p.id, { type: 'bid', amount: amt }), null);
       }
       assert(g.handle(g.current().id, { type: 'roll' }), 'không được tung khi đang đấu giá');
-      const winner = a.bidder, price = a.bid, sm = seller.money;
+      const winner = a.bidder, price = a.bid;
+      let sm = seller.money;
       clock += 13000;
-      assert(g.tick(), 'đấu giá phải kết thúc');
-      for (let k = 0; k < 5 && g.auction; k++) g.tick();   // mỗi tick xử lý 1 việc (vd. xiết nợ đến hạn trước)
+      // mỗi tick xử lý 1 việc (vd. khoản nợ đến hạn hết giờ chọn được xử lý trước)
+      let canPay = true;
+      for (let k = 0; k < 6 && g.auction && !g.winner; k++) {
+        sm = seller.money; canPay = winner && g.player(winner).money >= price && g.props[tile].owner === seller.id;
+        assert(g.tick(), 'đấu giá phải kết thúc');
+      }
+      if (g.winner) break;
       assert.strictEqual(g.auction, null);
-      if (winner && !g.winner) {
+      if (winner && canPay) {
         assert.strictEqual(g.props[tile].owner, winner, 'người trả cao nhất nhận đất');
         assert.strictEqual(seller.money, sm + price, 'tiền về người bán');
       } else if (!winner) assert.strictEqual(g.props[tile].owner, seller.id, 'không ai trả thì đất vẫn của chủ');
@@ -84,7 +90,26 @@ for (let gi = 0; gi < GAMES; gi++) {
     if (g.seizures.length && Math.random() < 0.5) {
       const z = g.seizures[0];
       const own = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === z.borrower);
-      if (own.length) { assert.strictEqual(g.handle(z.lender, { type: 'creditSeize', id: z.id, tile: pick(own) }), null); seen.seize = (seen.seize || 0) + 1; }
+      const l = g.player(z.lender), b = g.player(z.borrower);
+      if (z.stage === 'choose') {
+        const how = Math.random() < 0.5 ? 'demand' : 'seize';
+        if (how === 'demand') {
+          const lm = l.money, bm = b.money, owe = z.remaining;
+          assert.strictEqual(g.handle(z.lender, { type: 'creditDue', id: z.id, how }), null);
+          assert.strictEqual(l.money, lm + owe); assert.strictEqual(b.money, bm - owe);
+          seen.demand = (seen.demand || 0) + 1;
+        } else assert.strictEqual(g.handle(z.lender, { type: 'creditDue', id: z.id, how }), own.length ? null : g.handle(z.lender, { type: 'creditDue', id: z.id, how }));
+      } else if (own.length) {
+        const t = pick(own), v = g.tileValue(t), change = Math.max(0, v - z.remaining), lm = l.money, bm = b.money, rem = z.remaining;
+        const err = g.handle(z.lender, { type: 'creditSeize', id: z.id, tile: t });
+        if (change > lm || (g.auction && g.auction.tile === t)) assert(err);
+        else {
+          assert.strictEqual(err, null); seen.seize = (seen.seize || 0) + 1;
+          assert.strictEqual(g.props[t].owner, l.id);
+          if (change) { assert.strictEqual(l.money, lm - change); assert.strictEqual(b.money, bm + change); }
+          else if (rem - v > 0 && own.length === 1) assert.strictEqual(b.money, bm - (rem - v), 'hết đất thì đòi phần còn lại');
+        }
+      }
       if (g.winner) break;
     }
     if (Math.random() < 0.02) {
@@ -181,7 +206,7 @@ for (let gi = 0; gi < GAMES; gi++) {
         const pot0 = g.pot, m0 = p.money;
         const r = g.handle(p.id, { type: 'corner', opt: o });
         if (ok) assert.strictEqual(r, null); else { assert(r); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
-        if (ok && o === 'pot') { seen.pot++; assert.strictEqual(p.money, m0 + pot0); assert.strictEqual(g.pot, 0); }
+        if (ok && o === 'pot') { seen.pot++; const r = g.potRoll; assert(r.pct >= 5 && r.pct <= 30); assert.strictEqual(p.money, m0 + r.amount); assert.strictEqual(g.pot, pot0 - r.amount); }
       }
     } else if (ph === 'wheel') {
       seen.wheel++;
@@ -227,6 +252,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     for (const pl of g.players) {
       assert(pl.pos >= 0 && pl.pos < 40, 'vị trí sai');
       assert(pl.loan >= 0 && Number.isFinite(pl.money));
+      assert.strictEqual(pl.loan, pl.bankLoans.reduce((x, l) => x + l.amount, 0), 'tổng nợ ngân hàng khớp các khoản');
       if (pl.bankrupt) {
         assert(Object.values(g.props).every(s => s.owner !== pl.id), 'người phá sản vẫn còn đất');
         assert.strictEqual(pl.loan, 0);

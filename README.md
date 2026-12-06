@@ -44,9 +44,10 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** đất của mình, **tặng tiền** (nút 🎁), **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
 - **Ô mới:** 🎉 Lễ hội (ô 20) và 🧳 Du lịch (ô 38).
 - **🏅 Huy hiệu thành tích** (17 loại, chỉ để khoe): Tậu đất đầu tiên, Địa chủ, Trùm khu phố, Ông trùm khách sạn, Đại gia Sài Gòn, Chủ nhà khó tính, Cháy túi, Tù nhân gương mẫu, Tay to, Thánh Tài Xỉu, Thợ săn hũ, Chủ tiệm cầm đồ, Siết nợ không thương tiếc, Mạnh thường quân, Ông bầu lễ hội, Siêu trộm, Cướp đất. Hiện ở thẻ người chơi và bảng thống kê.
-- **📣 Tin nóng:** biểu ngữ lớn giữa màn hình cho cả bàn khi có chuyện lớn (trả thuê từ 300tr, bị siết đất, bị mua lại đất, ôm hũ, thắng/thua Tài Xỉu từ 300tr, phá sản, đạt huy hiệu), câu chữ đổi ngẫu nhiên.
+- **📣 Tin nóng:** biểu ngữ lớn giữa màn hình cho cả bàn khi có chuyện lớn (trả thuê từ 300tr, bị siết đất, bị mua lại đất, thắng/thua Tài Xỉu từ 300tr, phá sản, đạt huy hiệu), câu chữ đổi ngẫu nhiên.
 - **🚨 Bị bắt vào tù:** còi hú, màn hình nhấp nháy đèn xanh đỏ, biểu ngữ "BỊ BẮT!" kèm tội danh, xe công an 3D chạy tới chở quân cờ về tù, song sắt sập xuống.
 - **🌦️ Hiệu ứng theo sự kiện vòng trên bàn 3D:** Tết (hoa mai, lì xì, lồng đèn), Triều cường (mưa, nước dâng ở nhóm Hồng/Cam), Sốt đất (mũi tên tăng ở nhóm sốt), Về quê (xe buýt chạy quanh bàn), Thanh tra thuế (giấy tờ bay), Ngân hàng thắt chặt (trời tối, mây xám), Vật liệu giảm giá (gạch rơi, cần cẩu).
+- **💰 Hũ chung 3D giữa bàn cờ:** hũ thủy tinh nắp đỏ, đầy dần tiền vàng theo số tiền trong hũ, có nhãn số tiền. Khi nổ hũ: hũ rung, bật nắp, đồng vàng bay tới người trúng, và giữa màn hình hiện màn đổ xúc xắc cho cả bàn xem.
 - **Âm thanh** cho từng hành động, **nhạc nền** (nút 🎵, mặc định tắt), **pháo hoa** khi thắng, hiệu ứng tiền bay, **camera theo quân cờ** (nút 📷).
 - **Đồng hồ lượt** và **thống kê cuối ván** (nút 📊): bảng số liệu và các danh hiệu vui.
 
@@ -74,11 +75,11 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Mua lại:** sau khi trả tiền thuê, có thể mua lại ô đó với giá gấp đôi (giá đất + công trình). Chủ đất buộc phải bán. Không áp dụng cho ô có Khách sạn.
 - **Trao đổi:** trong lượt của mình (trước khi tung hoặc sau khi xong việc), gửi đề nghị đổi đất/tiền cho một người. Người kia Đồng ý hoặc Từ chối. Đề nghị bị huỷ khi hết lượt.
 - **🃏 Ô Cơ hội / Khí vận:** dừng ở ô thì chọn **Bốc ngay** (làm theo thẻ liền) hoặc **Để dành** (cất 1 thẻ úp, không ai biết nội dung, kể cả mình). Giữ tối đa 2 thẻ. Thẻ để dành mở trong lượt mình, trước khi tung xúc xắc; làm theo thẻ xong vẫn được tung. Sau 5 lượt của mình chưa mở thì đầu lượt game tự mở (đang ở tù thì chờ ra tù). Phá sản thì thẻ trả về chồng.
-- **🤲 Vay bạn bè:** bất cứ lúc nào, bấm 🤲, chọn người cho vay, số tiền, lãi (0–50%) và hạn (1–10 vòng). Người kia Cho vay hoặc Từ chối. Mỗi cặp chỉ một khoản nợ cùng lúc. Trả sớm được (một phần hoặc hết, lãi tính đủ ngay từ đầu). Đầu vòng đến hạn game tự trừ tiền mặt; thiếu thì người cho vay chọn 1 ô đất của người nợ (lấy cả nhà), quá 30 giây không chọn thì tự lấy ô giá trị nhất.
+- **🤲 Vay bạn bè:** bất cứ lúc nào, bấm 🤲, chọn người cho vay, số tiền, lãi (0–50%) và hạn (1–10 vòng). Người kia Cho vay hoặc Từ chối. Mỗi cặp chỉ một khoản nợ cùng lúc. Trả sớm được (một phần hoặc hết, lãi tính đủ ngay từ đầu). Đầu vòng đến hạn, người cho vay chọn **💵 Đòi tiền** (trừ tiền mặt người nợ; thiếu thì người nợ phải hạ nhà/thế chấp/vay hoặc phá sản như nợ tiền thuê) hoặc **🏚️ Siết đất**. Siết đất tính theo giá trị ô (giá đất, hoặc nửa giá nếu đang thế chấp, cộng tiền đã xây nhà): ô đáng giá hơn số nợ thì người cho vay phải thối lại phần dư; rẻ hơn thì trừ bớt nợ và chọn tiếp ô khác; người nợ hết đất thì đòi tiền phần còn lại. Quá 30 giây không chọn: người nợ đủ tiền mặt thì tự đòi tiền, không thì tự siết ô rẻ nhất đủ trừ hết nợ.
 - **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.
 - **🎉 Ô góc Lễ hội (ô 20):** dừng ở đây được chọn 1 trong 4 trò (hoặc bỏ qua):
-  - **🎡 Vòng quay may mắn:** 8 ô đều nhau: +300tr · −200tr (vào hũ) · Xây miễn phí 1 cấp · Lấy 100tr của người giàu nhất · Bay tới ô bất kỳ · Vào tù · Thẻ ra tù · Ôm luôn hũ chung. Bấm Dừng (hoặc tự dừng sau 5 giây), cả bàn cùng xem.
-  - **💰 Ôm hũ chung:** hũ gom tiền thuế, phạt ra tù, thẻ phạt, sự kiện Thanh tra thuế và tiền thua cược. Ai chọn ôm thì lấy hết. Số tiền trong hũ hiện ở góc trên màn hình.
+  - **🎡 Vòng quay may mắn:** 8 ô đều nhau: +300tr · −200tr (vào hũ) · Xây miễn phí 1 cấp · Lấy 100tr của người giàu nhất · Bay tới ô bất kỳ · Vào tù · Thẻ ra tù · Nổ hũ. Bấm Dừng (hoặc tự dừng sau 5 giây), cả bàn cùng xem.
+  - **💥 Nổ hũ:** hũ gom tiền thuế, phạt ra tù, thẻ phạt, sự kiện Thanh tra thuế và tiền thua cược. Nổ hũ thì đổ 2 xúc xắc, được nhận (tổng × 2,5%) số tiền trong hũ: thấp nhất 5% (1+1), cao nhất 30% (6+6). Phần còn lại vẫn để trong hũ.
   - **🎲 Cược Tài Xỉu:** cược 50–500tr (không quá tiền mặt), chọn Tài (11–18) hoặc Xỉu (3–10), tung 3 xúc xắc. Đúng thắng bằng tiền cược, sai thì tiền vào hũ.
   - **🎉 Lễ hội:** mua gói giá "giảm sốc": x2 tiền thuê ~~1.000tr~~ 100tr, x3 ~~2.000tr~~ 240tr, x4 ~~3.500tr~~ 420tr, cho 1 thành phố của mình trong 3 vòng. Cả bàn chỉ có 1 lễ hội; tổ chức lễ hội mới thì lễ hội cũ mất.
 - **🧳 Du lịch:** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.
@@ -89,7 +90,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Hết giờ lượt:** game tự làm thay (tung xúc xắc, bỏ qua, kết thúc lượt). Đang nợ mà hết giờ thì phá sản.
 - **Xây dần từng cấp:** vừa mua đất xong chỉ được xây Nhà cấp 4. Mỗi lần sau dừng ở đất của mình được nâng thêm đúng 1 cấp (Nhà phố → Biệt thự → Cao ốc → Khách sạn), mỗi cấp tốn bằng "giá xây" của ô. Không cần sở hữu cả nhóm màu.
 - Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.
-- **Ngân hàng:** vay tối đa 50% tài sản ròng. Mỗi lần đi qua Bắt đầu tự trừ lãi 10% khoản vay. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
+- **Ngân hàng:** vay tối đa 50% tài sản ròng, mỗi khoản có hạn trả gốc 5 vòng. Mỗi lần đi qua Bắt đầu tự trừ lãi 10% khoản vay. Đến hạn ngân hàng thu gốc từ tiền mặt; thiếu thì tự siết đất theo giá trị (ô rẻ nhất đủ trừ hết nợ, thừa thì thối lại; đất về ngân hàng thành đất trống), hết đất mà vẫn thiếu thì thành nợ phải xoay xở hoặc phá sản. Trả sớm thì trừ vào khoản đến hạn trước. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
 - Bến xe: 25/50/100/200tr. Công ty Điện lực/Cấp nước: 4× hoặc 10× tổng xúc xắc.
 - Thuế thu nhập 200tr. Có 13 thẻ Cơ hội và 13 thẻ Khí vận.
 - Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.

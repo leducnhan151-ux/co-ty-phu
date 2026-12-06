@@ -131,7 +131,7 @@ const WHEEL = [
   { key: 'fly', short: 'Bay', icon: '✈️', label: 'Bay tới ô bất kỳ', color: '#1e88e5' },
   { key: 'jail', short: 'Vào tù', icon: '🚔', label: 'Vào tù', color: '#546e7a' },
   { key: 'jailCard', short: 'Ra tù', icon: '🔓', label: 'Thẻ ra tù', color: '#00897b' },
-  { key: 'pot', short: 'Ôm hũ', icon: '💰', label: 'Ôm luôn hũ chung', color: '#fdd835' },
+  { key: 'pot', short: 'Nổ hũ', icon: '💥', label: 'Nổ hũ chung (đổ xúc xắc ăn 5–30%)', color: '#fdd835' },
 ];
 // Gói Lễ hội: giá gốc "nổ" thật cao rồi giảm giá sốc
 const FEST_PACKS = [
@@ -152,7 +152,7 @@ const BADGES = {
   jailbird: { icon: '🚔', name: 'Tù nhân gương mẫu', desc: 'Vào tù 3 lần' },
   bigHand: { icon: '🎲', name: 'Tay to', desc: 'Tung ra đôi 2 lần liền' },
   betKing: { icon: '🃏', name: 'Thánh Tài Xỉu', desc: 'Thắng Tài Xỉu 3 lần liền' },
-  potHunter: { icon: '💰', name: 'Thợ săn hũ', desc: 'Ôm hũ chung từ 300tr' },
+  potHunter: { icon: '💰', name: 'Thợ săn hũ', desc: 'Nổ hũ được từ 100tr' },
   pawnshop: { icon: '💼', name: 'Chủ tiệm cầm đồ', desc: 'Cho bạn bè vay tiền' },
   ruthless: { icon: '🏚️', name: 'Siết nợ không thương tiếc', desc: 'Lấy đất của con nợ' },
   generous: { icon: '🎁', name: 'Mạnh thường quân', desc: 'Tặng bạn bè tổng cộng 300tr' },
