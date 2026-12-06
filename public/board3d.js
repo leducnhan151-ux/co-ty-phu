@@ -358,8 +358,9 @@ export class Board3D {
     this.controls.minDistance = 5;
     this.controls.maxDistance = 32;
 
-    scene.add(new THREE.HemisphereLight('#ffffff', '#2c4a3a', 1.6));
-    const sun = new THREE.DirectionalLight('#fff6e0', 2.2);
+    this.hemi = new THREE.HemisphereLight('#ffffff', '#2c4a3a', 1.6);
+    scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight('#fff6e0', 2.2);
     sun.position.set(6, 16, 9);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -419,6 +420,9 @@ export class Board3D {
       scene.add(pile);
     }
     this.cardAnim = null;
+    this.arrests = [];        // xe công an đang chạy
+    this.fx = null;           // hiệu ứng thời tiết theo sự kiện vòng
+    this.fxKey = null;
 
     this.drawBoard(null);
     this.resetView();
@@ -758,10 +762,12 @@ export class Board3D {
         this.tokens.set(p.id, tk);
         return;
       }
+      if (tk.arrested) return; // đang bị xe công an áp giải
       if (tk.tile === p.pos) {
         if (!tk.queue.length && !tk.anim && tk.group.position.distanceTo(final) > 0.01) tk.queue.push({ to: final, h: 0, dur: 0.25 });
         return;
       }
+      tk.prevTile = tk.tile;
       const steps = (p.pos - tk.tile + 40) % 40;
       if (steps <= 12) {
         for (let s = 1; s < steps; s++) tk.queue.push({ to: this.slot((tk.tile + s) % 40, 0, 1), h: 0.45, dur: 0.17 });
@@ -875,12 +881,219 @@ export class Board3D {
     }
   }
 
+  // ---------- Bị bắt: xe công an chạy tới, chở quân cờ vào tù, song sắt sập xuống ----------
+  makePoliceCar() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.5), mat('#f5f5f5'));
+    body.position.y = 0.22;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 0.52), mat('#1e3a8a'));
+    stripe.position.y = 0.24;
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.44), mat('#cfd8dc', { metalness: 0.3 }));
+    cabin.position.set(-0.05, 0.47, 0);
+    const red = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.16), new THREE.MeshStandardMaterial({ color: '#ff1744', emissive: '#ff1744' }));
+    const blue = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.16), new THREE.MeshStandardMaterial({ color: '#2979ff', emissive: '#2979ff' }));
+    red.position.set(-0.05, 0.62, -0.1); blue.position.set(-0.05, 0.62, 0.1);
+    g.add(body, stripe, cabin, red, blue);
+    for (const [x, z] of [[0.3, 0.26], [-0.3, 0.26], [0.3, -0.26], [-0.3, -0.26]]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 14), mat('#222'));
+      w.rotation.x = Math.PI / 2; w.position.set(x, 0.1, z); g.add(w);
+    }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🚨') }));
+    sp.scale.set(0.45, 0.45, 0.45); sp.position.y = 0.95; g.add(sp);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    g.userData = { red, blue };
+    return g;
+  }
+
+  arrest(pid, from) {
+    const tk = this.tokens.get(pid);
+    if (!tk) return;
+    // Lấy chỗ đứng trong tù đã xếp sẵn, cho quân cờ đi tới ô bị bắt trước rồi mới gọi xe
+    const last = tk.queue[tk.queue.length - 1];
+    const jailTo = last ? last.to.clone() : tk.group.position.clone();
+    tk.queue = [];
+    const start = tk.prevTile != null ? tk.prevTile : tk.tile;
+    if (from != null && from !== tk.tile) {
+      const steps = (from - start + 40) % 40;
+      if (steps > 0 && steps <= 12) for (let k = 1; k <= steps; k++) tk.queue.push({ to: this.slot((start + k) % 40, 0, 1), h: 0.45, dur: 0.17 });
+      else if (steps) tk.queue.push({ to: this.slot(from, 0, 1), h: 2.2, dur: 0.8 });
+    }
+    tk.arrested = true;
+    const car = this.makePoliceCar();
+    car.visible = false;
+    this.scene.add(car);
+    this.arrests.push({ tk, car, jailTo, t: -1, start: null });
+  }
+
+  updateArrests(dt) {
+    this.arrests = this.arrests.filter(a => {
+      const { tk, car } = a;
+      if (a.t < 0) { // chờ quân cờ đi tới ô bị bắt
+        if (tk.anim || tk.queue.length) return true;
+        a.pawn = tk.group.position.clone();
+        const out = a.pawn.clone().setY(0); out.multiplyScalar(1.6); if (out.length() < 3) out.set(a.pawn.x + 4, 0, a.pawn.z + 4);
+        a.from = out; a.t = 0; car.visible = true; car.position.copy(out);
+      }
+      a.t += dt;
+      const blink = Math.floor(a.t * 8) % 2;
+      car.userData.red.material.emissiveIntensity = blink ? 2 : 0.1;
+      car.userData.blue.material.emissiveIntensity = blink ? 0.1 : 2;
+      const face = (to) => { const d = to.clone().sub(car.position); if (d.lengthSq() > 1e-4) car.rotation.y = Math.atan2(-d.z, d.x); };
+      const ease = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      const T1 = 1.1, T2 = 1.5, T3 = 2.8, T4 = 3.4;
+      if (a.t < T1) { const to = a.pawn.clone().setY(0); face(to); car.position.lerpVectors(a.from, to, ease(a.t / T1)); }
+      else if (a.t < T2) { tk.group.visible = false; }                       // còng tay, lên xe
+      else if (a.t < T3) { const k = ease((a.t - T2) / (T3 - T2)); const to = a.jailTo.clone().setY(0); face(to);
+        car.position.lerpVectors(a.pawn.clone().setY(0), to, k); }
+      else if (!a.cage) {                                                       // tới tù: thả quân cờ, song sắt sập xuống
+        tk.group.position.copy(a.jailTo); tk.group.visible = true; tk.arrested = false;
+        a.cage = this.makeCage(); a.cage.position.copy(a.jailTo).setY(2.5); this.scene.add(a.cage);
+      } else {
+        a.cage.position.y = Math.max(0, 2.5 - (a.t - T3) * 7);
+        if (a.t > T4) car.position.y -= dt * 2;                                // xe chạy đi
+        if (a.t > T4 + 2.2) { this.scene.remove(car); this.scene.remove(a.cage); return false; }
+      }
+      return true;
+    });
+  }
+
+  makeCage() {
+    const g = new THREE.Group();
+    const m = mat('#37474f', { metalness: 0.6, roughness: 0.3 });
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * Math.PI * 2;
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.0, 6), m);
+      bar.position.set(Math.cos(a) * 0.32, 0.5, Math.sin(a) * 0.32); g.add(bar);
+    }
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 20), m);
+    top.position.y = 1.0; g.add(top);
+    return g;
+  }
+
+  // ---------- Thời tiết / hiệu ứng theo sự kiện vòng ----------
+  setEventFx(ev) {
+    const key = ev ? `${ev.key}:${ev.group || ''}:${ev.round}` : null;
+    if (key === this.fxKey) return;
+    this.fxKey = key;
+    if (this.fx) { this.scene.remove(this.fx.group); this.fx = null; }
+    this.hemi.intensity = 1.6; this.sun.intensity = 2.2;
+    if (!ev) return;
+    const group = new THREE.Group();
+    const fx = { key: ev.key, group, parts: [], t: 0 };
+    const sprite = (emoji, size) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(emoji), transparent: true, depthWrite: false })); s.scale.set(size, size, size); return s; };
+    const rand = (a, b) => a + Math.random() * (b - a);
+    // Hạt rơi từ trên xuống (hoa mai, gạch, giấy tờ)
+    const fall = (emojis, n, size, speed, swirl = 0.6) => {
+      for (let k = 0; k < n; k++) {
+        const s = sprite(emojis[k % emojis.length], size);
+        s.position.set(rand(-HALF, HALF), rand(0.5, 7), rand(-HALF, HALF));
+        group.add(s);
+        fx.parts.push({ o: s, kind: 'fall', v: speed * rand(0.7, 1.3), ph: rand(0, 6), swirl });
+      }
+    };
+    const groupTiles = g => this.board.tiles.map((t, i) => [t, i]).filter(([t]) => t.type === 'property' && t.group === g).map(([, i]) => i);
+    switch (ev.key) {
+      case 'tet': {
+        fall(['🌼', '🌸', '🧧'], 60, 0.32, 0.6);
+        for (const [x, z] of [[-HALF, -HALF], [HALF, -HALF], [-HALF, HALF], [HALF, HALF]]) {
+          const l = sprite('🏮', 0.9); l.position.set(x * 0.92, 2.2, z * 0.92); group.add(l);
+          fx.parts.push({ o: l, kind: 'bob', base: 2.2, ph: rand(0, 6) });
+        }
+        break;
+      }
+      case 'storm': {
+        const n = 500, pos = new Float32Array(n * 6);
+        for (let k = 0; k < n; k++) { const x = rand(-HALF - 2, HALF + 2), y = rand(0, 9), z = rand(-HALF - 2, HALF + 2); pos.set([x, y, z, x - 0.03, y - 0.35, z], k * 6); }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#9ecbff', transparent: true, opacity: 0.6 }));
+        group.add(rain); fx.rain = rain;
+        const water = new THREE.MeshStandardMaterial({ color: '#4fc3f7', transparent: true, opacity: 0.45, roughness: 0.1, metalness: 0.2, depthWrite: false });
+        for (const i of [...groupTiles('pink'), ...groupTiles('orange')]) {
+          const g = tileGeom(i);
+          const w = new THREE.Mesh(new THREE.BoxGeometry((g.x1 - g.x0) * 0.98, 0.1, (g.z1 - g.z0) * 0.98), water);
+          w.position.set(g.cx, 0.05, g.cz); group.add(w);
+          fx.parts.push({ o: w, kind: 'water', ph: rand(0, 6) });
+        }
+        this.hemi.intensity = 1.1; this.sun.intensity = 1.3;
+        break;
+      }
+      case 'boom':
+        for (const i of groupTiles(ev.group)) {
+          const g = tileGeom(i);
+          for (let k = 0; k < 3; k++) {
+            const a = sprite(k % 2 ? '📈' : '⬆️', 0.6); a.position.set(g.cx + rand(-0.25, 0.25), rand(0, 2), g.cz + rand(-0.25, 0.25)); group.add(a);
+            fx.parts.push({ o: a, kind: 'rise', base: 0.3, top: 2.4, v: rand(0.6, 1.1) });
+          }
+        }
+        break;
+      case 'tourism': {
+        for (let k = 0; k < 2; k++) {
+          const b = sprite('🚌', 1.1); group.add(b);
+          fx.parts.push({ o: b, kind: 'lap', off: k * 0.5 });
+        }
+        break;
+      }
+      case 'tax':
+        fall(['📄', '🧾', '📑'], 40, 0.34, 0.5, 1.4);
+        break;
+      case 'tight':
+        for (let k = 0; k < 10; k++) {
+          const c = sprite('☁️', rand(0.9, 1.4)); c.position.set(rand(-HALF, HALF), rand(6.5, 8), rand(-HALF, HALF)); c.material.color.set('#9aa3ad'); c.material.opacity = 0.75; group.add(c);
+          fx.parts.push({ o: c, kind: 'drift', v: rand(0.2, 0.5) });
+        }
+        this.hemi.intensity = 0.9; this.sun.intensity = 0.9;
+        break;
+      case 'cheapBuild': {
+        fall(['🧱'], 30, 0.3, 1.4, 0.2);
+        const cr = sprite('🏗️', 1.6); cr.position.set(0, 1.2, -1.2); group.add(cr);
+        fx.parts.push({ o: cr, kind: 'bob', base: 1.2, ph: 0 });
+        break;
+      }
+    }
+    this.scene.add(group);
+    this.fx = fx;
+  }
+
+  updateFx(dt) {
+    const fx = this.fx; if (!fx) return;
+    fx.t += dt;
+    for (const p of fx.parts) {
+      const o = p.o;
+      if (p.kind === 'fall') {
+        o.position.y -= p.v * dt;
+        o.position.x += Math.sin(fx.t * 1.3 + p.ph) * p.swirl * dt;
+        o.material.rotation += dt * p.swirl;
+        if (o.position.y < 0.15) { o.position.y = 7; o.position.x = (Math.random() - 0.5) * SIZE; o.position.z = (Math.random() - 0.5) * SIZE; }
+      } else if (p.kind === 'bob') o.position.y = p.base + Math.sin(fx.t * 2 + p.ph) * 0.12;
+      else if (p.kind === 'water') { o.scale.y = 1 + 1.5 * (0.5 + 0.5 * Math.sin(fx.t * 1.5 + p.ph)); o.position.y = 0.05 * o.scale.y; }
+      else if (p.kind === 'rise') { o.position.y += p.v * dt; if (o.position.y > p.top) o.position.y = p.base; o.material.opacity = 1 - (o.position.y - p.base) / (p.top - p.base); }
+      else if (p.kind === 'drift') { o.position.x += p.v * dt; if (o.position.x > HALF + 2) o.position.x = -HALF - 2; }
+      else if (p.kind === 'lap') {
+        // chạy vòng quanh mép bàn
+        const k = ((fx.t / 16 + p.off) % 1) * 4, side = Math.floor(k), f = k - side, e = HALF + 0.55;
+        const pts = [[-e, e], [-e, -e], [e, -e], [e, e]];
+        const [x0, z0] = pts[side], [x1, z1] = pts[(side + 1) % 4];
+        o.position.set(x0 + (x1 - x0) * f, 0.4 + Math.abs(Math.sin(fx.t * 8)) * 0.05, z0 + (z1 - z0) * f);
+      }
+    }
+    if (fx.rain) {
+      const a = fx.rain.geometry.attributes.position, arr = a.array;
+      for (let k = 0; k < arr.length; k += 6) {
+        arr[k + 1] -= 9 * dt; arr[k + 4] -= 9 * dt;
+        if (arr[k + 4] < 0) { arr[k + 1] += 9; arr[k + 4] += 9; }
+      }
+      a.needsUpdate = true;
+    }
+  }
+
   // ---------- Vòng lặp vẽ ----------
   frame() {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const time = this.clock.elapsedTime;
     this.highlight.material.opacity = 0.25 + 0.2 * Math.sin(time * 4);
 
+    this.updateArrests(dt);
+    this.updateFx(dt);
     for (const tk of this.tokens.values()) {
       if (!tk.anim && tk.queue.length) {
         const step = tk.queue.shift();

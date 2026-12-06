@@ -43,6 +43,10 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Ngân hàng cho vay** (nút 🏦) và **vay tiền bạn bè** (nút 🤲).
 - **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** đất của mình, **tặng tiền** (nút 🎁), **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
 - **Ô mới:** 🎉 Lễ hội (ô 20) và 🧳 Du lịch (ô 38).
+- **🏅 Huy hiệu thành tích** (17 loại, chỉ để khoe): Tậu đất đầu tiên, Địa chủ, Trùm khu phố, Ông trùm khách sạn, Đại gia Sài Gòn, Chủ nhà khó tính, Cháy túi, Tù nhân gương mẫu, Tay to, Thánh Tài Xỉu, Thợ săn hũ, Chủ tiệm cầm đồ, Siết nợ không thương tiếc, Mạnh thường quân, Ông bầu lễ hội, Siêu trộm, Cướp đất. Hiện ở thẻ người chơi và bảng thống kê.
+- **📣 Tin nóng:** biểu ngữ lớn giữa màn hình cho cả bàn khi có chuyện lớn (trả thuê từ 300tr, bị siết đất, bị mua lại đất, ôm hũ, thắng/thua Tài Xỉu từ 300tr, phá sản, đạt huy hiệu), câu chữ đổi ngẫu nhiên.
+- **🚨 Bị bắt vào tù:** còi hú, màn hình nhấp nháy đèn xanh đỏ, biểu ngữ "BỊ BẮT!" kèm tội danh, xe công an 3D chạy tới chở quân cờ về tù, song sắt sập xuống.
+- **🌦️ Hiệu ứng theo sự kiện vòng trên bàn 3D:** Tết (hoa mai, lì xì, lồng đèn), Triều cường (mưa, nước dâng ở nhóm Hồng/Cam), Sốt đất (mũi tên tăng ở nhóm sốt), Về quê (xe buýt chạy quanh bàn), Thanh tra thuế (giấy tờ bay), Ngân hàng thắt chặt (trời tối, mây xám), Vật liệu giảm giá (gạch rơi, cần cẩu).
 - **Âm thanh** cho từng hành động, **nhạc nền** (nút 🎵, mặc định tắt), **pháo hoa** khi thắng, hiệu ứng tiền bay, **camera theo quân cờ** (nút 📷).
 - **Đồng hồ lượt** và **thống kê cuối ván** (nút 📊): bảng số liệu và các danh hiệu vui.
 

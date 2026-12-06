@@ -140,4 +140,25 @@ const FEST_PACKS = [
   { mult: 4, was: 3500, price: 420 },
 ];
 
-module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS };
+// Huy hiệu thành tích (chỉ để khoe)
+const BADGES = {
+  firstBuy: { icon: '🏡', name: 'Tậu đất đầu tiên', desc: 'Mua ô đất đầu tiên' },
+  landlord: { icon: '🗺️', name: 'Địa chủ', desc: 'Sở hữu 8 ô đất cùng lúc' },
+  monopoly: { icon: '👑', name: 'Trùm khu phố', desc: 'Sở hữu trọn một nhóm màu' },
+  hotel: { icon: '🏨', name: 'Ông trùm khách sạn', desc: 'Xây được Khách sạn' },
+  tycoon: { icon: '💎', name: 'Đại gia Sài Gòn', desc: 'Có 3.000tr tiền mặt' },
+  bigRent: { icon: '🧛', name: 'Chủ nhà khó tính', desc: 'Thu một lần tiền thuê từ 500tr' },
+  ouch: { icon: '🔥', name: 'Cháy túi', desc: 'Trả một lần tiền thuê từ 500tr' },
+  jailbird: { icon: '🚔', name: 'Tù nhân gương mẫu', desc: 'Vào tù 3 lần' },
+  bigHand: { icon: '🎲', name: 'Tay to', desc: 'Tung ra đôi 2 lần liền' },
+  betKing: { icon: '🃏', name: 'Thánh Tài Xỉu', desc: 'Thắng Tài Xỉu 3 lần liền' },
+  potHunter: { icon: '💰', name: 'Thợ săn hũ', desc: 'Ôm hũ chung từ 300tr' },
+  pawnshop: { icon: '💼', name: 'Chủ tiệm cầm đồ', desc: 'Cho bạn bè vay tiền' },
+  ruthless: { icon: '🏚️', name: 'Siết nợ không thương tiếc', desc: 'Lấy đất của con nợ' },
+  generous: { icon: '🎁', name: 'Mạnh thường quân', desc: 'Tặng bạn bè tổng cộng 300tr' },
+  festivalBoss: { icon: '🎉', name: 'Ông bầu lễ hội', desc: 'Mua gói Lễ hội x4' },
+  thief: { icon: '🦹', name: 'Siêu trộm', desc: 'Vòng quay cho lấy tiền người giàu nhất' },
+  raider: { icon: '🔁', name: 'Cướp đất', desc: 'Mua lại đất của người khác' },
+};
+
+module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES };

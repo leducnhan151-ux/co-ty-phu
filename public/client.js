@@ -46,7 +46,7 @@ function resetGameView() {
   prevGame = null; shownWinner = null;
   if (board3d) { board3d.renderer.setAnimationLoop(null); board3d.renderer.domElement.remove(); board3d = null; }
   lastCardSeq = -1; logKey = ''; actionsKey = '';
-  wheelUI.seq = null; wheelUI.target = null; wheelUI.done = false; betSeqShown = null; festPick = null;
+  wheelUI.seq = null; wheelUI.target = null; wheelUI.done = false; newsSeen = null; newsQueue.length = 0; betSeqShown = null; festPick = null;
   $('wheelBox').classList.add('hidden'); $('betBox').classList.add('hidden');
   if (modal) closeModal();
   $('cardBox').classList.add('hidden');
@@ -70,7 +70,7 @@ function ensureBoard3D() {
     try {
       board3d = new Board3D($('three'), BOARD, { onTileClick: onTileClick, onStep: () => play('step') });
       $('followBtn').classList.toggle('off', !board3d.follow);
-      if (S && S.game) { board3d.update(S.game, me.id); updatePickable(); }
+      if (S && S.game) { board3d.update(S.game, me.id); board3d.setEventFx(S.game.winner ? null : S.game.event); updatePickable(); }
     } catch (e) {
       console.error(e);
       $('three').innerHTML = '<div class="nogl">Trình duyệt không hỗ trợ đồ họa 3D (WebGL). Hãy thử Chrome/Edge bản mới.</div>';
@@ -157,7 +157,8 @@ function render() {
   }
   show('game');
   ensureBoard3D();
-  if (board3d) board3d.update(S.game, me.id);
+  if (board3d) { board3d.update(S.game, me.id); board3d.setEventFx(S.game.winner ? null : S.game.event); }
+  processNews(S.game);
   updatePickable();
   renderPlayers();
   renderHud();
@@ -215,6 +216,7 @@ function renderPlayers() {
         <span class="money${p.money < 0 ? ' neg' : ''}">${money(p.money)}</span></div>
       <div class="row muted"><span>${p.inJail ? '🚔 Đang ở tù' : '📍 ' + esc(BOARD.tiles[p.pos].name)}${p.jailCards ? ' · 🎫x' + p.jailCards : ''}${p.heldCards.map(h => ` <span class="held ${h.deck}" title="Thẻ ${h.deck === 'chance' ? 'Cơ hội' : 'Khí vận'} để dành (úp), tự mở sau ${h.turnsLeft} lượt">🂠</span>`).join('')}</span>
         <span>Tài sản: ${money(p.worth)}</span></div>
+      ${p.badges.length ? `<div class="badges" title="Huy hiệu">${p.badges.map(k => `<span title="${esc(BOARD.badges[k].name)}: ${esc(BOARD.badges[k].desc)}">${BOARD.badges[k].icon}</span>`).join('')}</div>` : ''}
       ${!p.bankrupt && p.money > 0 ? `<div class="notes" title="Tiền mặt: ${money(p.money)}">${breakdown(p.money).map(n =>
         `<span class="note"><img src="${noteURL(n.v)}" alt="${n.v}">${n.n > 1 ? `<b>×${n.n}</b>` : ''}</span>`).join('')}</div>` : ''}
       ${p.loan ? `<div class="row"><span class="loan">🏦 Nợ vay: ${money(p.loan)}</span></div>` : ''}
@@ -601,6 +603,51 @@ function animWheel() {
   wheelUI.raf = requestAnimationFrame(step);
 }
 
+// ---------------- Tin nóng: biểu ngữ lớn giữa màn hình ----------------
+let newsSeen = null;
+const newsQueue = [];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function processNews(g) {
+  const maxSeq = g.news.length ? g.news[g.news.length - 1].seq : 0;
+  if (newsSeen === null || !prevGame) { newsSeen = maxSeq; return; } // vừa vào trang: không chiếu lại tin cũ
+  for (const n of g.news) if (n.seq > newsSeen) {
+    newsQueue.push(n);
+    if (n.kind === 'jail' && board3d) board3d.arrest(n.player, n.from);
+  }
+  newsSeen = Math.max(newsSeen, maxSeq);
+  if (!processNews.busy) showNextNews();
+}
+function newsText(n) {
+  const P = id => { const p = playerById(id); return p ? `<b style="color:${p.color}">${esc(p.name)}</b>` : '?'; };
+  const p = P(n.player), o = n.owner ? P(n.owner) : '', a = n.amount != null ? `<b>${money(n.amount)}</b>` : '';
+  const t = n.tile != null ? `<b>${esc(BOARD.tiles[n.tile].name)}</b>` : '';
+  switch (n.kind) {
+    case 'jail': return { cls: 'jail', big: `🚨 BỊ BẮT! 🚨`, small: `${p} bị áp giải vào tù · Tội danh: <i>${esc(n.reason || '')}</i>` };
+    case 'rent': return { cls: 'bad', big: pick([`💀 ${p} vừa nộp ${a} cho ${o}!`, `🧛 ${o} hút máu ${p}: ${a}!`, `😭 ${p} khóc thét ở ${t}`, `💸 Tạm biệt ${a}... ${p} ơi!`]), small: n.amount >= 600 ? 'Đau ví quá trời!' : `Tiền thuê ${t}` };
+    case 'seize': return { cls: 'bad', big: pick([`😱 ${o} bị siết mất ${t}!`, `🏚️ ${p} xiết nợ: lấy ${t} của ${o}`]), small: 'Vay thì phải trả nha!' };
+    case 'pot': return { cls: 'good', big: pick([`🤑 ${p} ôm trọn hũ ${a}!`, `💰 Hũ đã có chủ: ${p} +${a}`]), small: 'Nằm mơ cũng cười' };
+    case 'bet': return n.win ? { cls: 'good', big: `🎰 ${p} thắng đậm ${a} Tài Xỉu!`, small: 'Nhà cái khóc ròng' } : { cls: 'bad', big: `🎲 ${p} thua ${a} Tài Xỉu`, small: 'Hũ chung xin cảm ơn' };
+    case 'buyout': return { cls: 'bad', big: pick([`🔁 ${p} cướp ${t} từ tay ${o}!`, `😤 ${o} mất ${t} vào tay ${p}`]), small: `Giá ${a}` };
+    case 'bankrupt': return { cls: 'bad', big: pick([`💀 ${p} phá sản!`, `🪦 ${p} ra đi với hai bàn tay trắng`]), small: 'Một phút mặc niệm...' };
+    case 'badge': { const b = BOARD.badges[n.key]; return { cls: 'badge', big: `🏅 ${p} đạt huy hiệu ${b.icon} ${esc(b.name)}`, small: esc(b.desc) }; }
+  }
+  return null;
+}
+function showNextNews() {
+  const n = newsQueue.shift();
+  const el = $('newsBanner');
+  if (!n || !S || !S.game) { processNews.busy = false; el.classList.add('hidden'); document.body.classList.remove('policeFlash'); return; }
+  const x = newsText(n);
+  if (!x) return showNextNews();
+  processNews.busy = true;
+  el.className = 'news ' + x.cls;
+  el.innerHTML = `<div class="big">${x.big}</div><div class="small">${x.small}</div>`;
+  void el.offsetWidth; el.classList.add('show');
+  document.body.classList.toggle('policeFlash', n.kind === 'jail');
+  play(n.kind === 'jail' ? 'siren' : n.kind === 'badge' ? 'badge' : x.cls === 'good' ? 'coin' : 'pay');
+  setTimeout(showNextNews, n.kind === 'jail' ? 3200 : 2400);
+}
+
 // Kết quả Tài Xỉu: cả bàn cùng xem
 let betSeqShown = null;
 function renderBet(g) {
@@ -946,6 +993,7 @@ function statsModal() {
     ['Đã vay', p => money(p.stats.borrowed)], ['Trả lãi', p => money(p.stats.interest)],
     ['Qua Bắt đầu', p => p.stats.passGo], ['Vào tù', p => p.stats.jail],
     ['Rút thẻ', p => p.stats.cards], ['Trao đổi', p => p.stats.trades],
+    ['Huy hiệu', p => p.badges.map(k => `<span title="${esc(BOARD.badges[k].name)}">${BOARD.badges[k].icon}</span>`).join(' ') || '—'],
     ['Đã tặng', p => money(p.stats.donated)], ['Được tặng', p => money(p.stats.received)],
     ['Cho bạn vay', p => money(p.stats.p2pLent)], ['Vay bạn', p => money(p.stats.p2pBorrowed)], ['Siết đất', p => p.stats.seized],
   ];

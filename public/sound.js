@@ -55,6 +55,8 @@ function noise(dur, { vol = 0.3, delay = 0, freq = 2000 } = {}) {
 }
 
 const SFX = {
+  siren() { for (let k = 0; k < 6; k++) tone(k % 2 ? 960 : 700, 0.42, { type: 'sawtooth', vol: 0.07, delay: k * 0.42, slide: k % 2 ? -200 : 200 }); },
+  badge() { [784, 988, 1175, 1568].forEach((f, k) => tone(f, 0.18, { type: 'triangle', vol: 0.18, delay: k * 0.09 })); },
   dice() { for (let k = 0; k < 7; k++) noise(0.05, { delay: k * 0.09 + Math.random() * 0.04, vol: 0.5, freq: 1500 + Math.random() * 1500 }); },
   step() { tone(520 + Math.random() * 60, 0.06, { type: 'triangle', vol: 0.12 }); },
   coin() { tone(988, 0.08, { type: 'square', vol: 0.12 }); tone(1319, 0.25, { type: 'square', vol: 0.12, delay: 0.08 }); },

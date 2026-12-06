@@ -336,4 +336,24 @@ function setup(opts = {}) {
   assert.strictEqual(g.decks.chest.length, n + 1);
   console.log('✔ Thẻ Cơ hội/Khí vận: bốc ngay hoặc để dành'); }
 
+// 17. Huy hiệu & tin nóng
+{ const { g, A, B } = setup();
+  A.pos = 1; g.land(A, 1); g.afterAction();
+  assert.strictEqual(g.handle(A.id, { type: 'buy' }), null);
+  assert.deepStrictEqual(A.badges, ['firstBuy']);
+  assert.strictEqual(g.news.at(-1).kind, 'badge');
+  g.handle(A.id, { type: 'buy' }); assert.strictEqual(A.badges.filter(b => b === 'firstBuy').length, 1, 'không nhận trùng');
+  g.props[3].owner = A.id; A.money = 3200; g.checkBadges();
+  assert(A.badges.includes('monopoly') && A.badges.includes('tycoon'));
+  // vào tù có tin nóng kèm lý do
+  g.turn = g.newTurn(); A.pos = 30; g.land(A, 5);
+  const n = g.news.filter(x => x.kind === 'jail').at(-1);
+  assert.strictEqual(n.player, A.id); assert(n.reason);
+  // trả thuê lớn
+  g.props[39].owner = B.id; g.props[39].houses = 5; g.turn = g.newTurn(); A.inJail = false; A.pos = 39; g.land(A, 5);
+  assert(g.news.some(x => x.kind === 'rent' && x.amount >= 300));
+  assert(B.badges.includes('bigRent') && A.badges.includes('ouch'));
+  assert(g.news.length <= 8, 'chỉ giữ 8 tin gần nhất');
+  console.log('✔ Huy hiệu và tin nóng'); }
+
 console.log('Tất cả luật OK');
