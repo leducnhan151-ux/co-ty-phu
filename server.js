@@ -8,8 +8,8 @@ const { Game, normalizeSettings, DEFAULT_SETTINGS } = require('./game');
 const { TILES, GROUPS, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES } = require('./board');
 
 const PORT = process.env.PORT || 3000;
-const MAX_PLAYERS = 4;
-const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835'];
+const MAX_PLAYERS = 5;
+const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa'];
 const EMOTES = ['😂', '😡', '😭', '💸', '👏', '🔥', '🙏', '😎'];
 
 const app = express();

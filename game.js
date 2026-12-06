@@ -1167,7 +1167,7 @@ class Game {
     return this.ev('cheapBuild') ? Math.round(cost / 2) : cost;
   }
 
-  // Xây thẳng lên cấp mong muốn (chỉ khi vừa mua hoặc dừng ở đất của mình trong lượt này)
+  // Nâng đúng 1 cấp (chỉ khi vừa mua hoặc dừng ở đất của mình trong lượt này): lần đầu chỉ được Nhà cấp 4
   buildTo(p, idx, level) {
     const err = this.checkOwn(p, idx); if (err) return err;
     const t = TILES[idx], s = this.props[idx];
@@ -1177,6 +1177,7 @@ class Game {
     if (s.mortgaged) return 'Đất đang thế chấp';
     if (!Number.isInteger(level) || level < 1 || level > 5) return 'Cấp không hợp lệ';
     if (level <= s.houses) return `Đã có ${LEVELS[s.houses]}`;
+    if (level !== s.houses + 1) return `Mỗi lần dừng chỉ nâng được 1 cấp, lần này lên ${LEVELS[s.houses + 1]}`;
     const cost = this.buildCost(idx, level);
     if (p.money < cost) return 'Không đủ tiền';
     p.money -= cost;
@@ -1370,7 +1371,7 @@ class Game {
       news: this.news,
       event: this.settings.events ? this.event : null,
       buyoutPrice: this.turn.pending && this.turn.pending.kind === 'buyout' ? this.buyoutPrice(this.turn.pending.tile) : null,
-      buildCosts: this.turn.buildTile != null ? [1, 2, 3, 4, 5].map(l => (l > this.props[this.turn.buildTile].houses ? this.buildCost(this.turn.buildTile, l) : null)) : null,
+      buildCosts: this.turn.buildTile != null ? [1, 2, 3, 4, 5].map(l => (l === this.props[this.turn.buildTile].houses + 1 ? this.buildCost(this.turn.buildTile, l) : null)) : null,
       tileRent: this.tileRent,
       dice: this.dice,
       seq: this.seq,

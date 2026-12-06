@@ -18,6 +18,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     { id: 'a', name: 'An', color: 'r', zodiac: 0 },
     { id: 'b', name: 'Bình', color: 'g', zodiac: 1 },
     { id: 'c', name: 'Chi', color: 'b', zodiac: 2 },
+    ...(gi % 3 === 1 ? [{ id: 'd', name: 'Dũng', color: 'y', zodiac: 3 }, { id: 'e', name: 'Em', color: 'p', zodiac: 4 }] : []),
   ], {
     clock: () => clock,
     diceCount: gi % 2 ? 1 : 2,
@@ -63,6 +64,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       const winner = a.bidder, price = a.bid, sm = seller.money;
       clock += 13000;
       assert(g.tick(), 'đấu giá phải kết thúc');
+      for (let k = 0; k < 5 && g.auction; k++) g.tick();   // mỗi tick xử lý 1 việc (vd. xiết nợ đến hạn trước)
       assert.strictEqual(g.auction, null);
       if (winner && !g.winner) {
         assert.strictEqual(g.props[tile].owner, winner, 'người trả cao nhất nhận đất');
@@ -185,7 +187,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       seen.wheel++;
       if (Math.random() < 0.5) assert.strictEqual(g.handle(p.id, { type: 'wheelStop' }), null);
       else { clock += 5100; assert(g.tick()); }
-      assert.notStrictEqual(g.wheel.result, null);
+      if (!g.winner) assert.notStrictEqual(g.wheel.result, null, 'wheel ' + JSON.stringify({w: g.winner, ph: g.turn.phase}));
     } else if (ph === 'freeBuild') {
       seen.freeBuild++;
       const ok = g.freeBuildTiles(p);
@@ -207,8 +209,9 @@ for (let gi = 0; gi < GAMES; gi++) {
     } else if (ph === 'done') {
       if (g.turn.buildTile != null && Math.random() < 0.6) {
         const i = g.turn.buildTile;
-        const lv = g.props[i].houses + 1 + rnd(5 - g.props[i].houses);
-        if (!g.handle(p.id, { type: 'buildTo', tile: i, level: lv })) assert.strictEqual(g.props[i].houses, lv);
+        const h0 = g.props[i].houses;
+        if (h0 < 4) assert(g.handle(p.id, { type: 'buildTo', tile: i, level: h0 + 2 }), 'không được nhảy cóc 2 cấp');
+        if (!g.handle(p.id, { type: 'buildTo', tile: i, level: h0 + 1 })) assert.strictEqual(g.props[i].houses, h0 + 1);
       }
       assert.strictEqual(g.handle(p.id, { type: 'endTurn' }), null);
       totalTurns++;

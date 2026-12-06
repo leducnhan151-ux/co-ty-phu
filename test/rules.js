@@ -356,4 +356,19 @@ function setup(opts = {}) {
   assert(g.news.length <= 8, 'chỉ giữ 8 tin gần nhất');
   console.log('✔ Huy hiệu và tin nóng'); }
 
+// 19. Xây dần: lần đầu chỉ Nhà cấp 4, mỗi lần dừng sau nâng đúng 1 cấp
+{ const { g, A } = setup();
+  g.turn = g.newTurn(); A.pos = 1; g.land(A, 5); g.afterAction();
+  assert.strictEqual(g.handle(A.id, { type: 'buy' }), null);
+  assert.strictEqual(g.turn.buildTile, 1);
+  assert(g.handle(A.id, { type: 'buildTo', tile: 1, level: 3 }), 'không được xây thẳng lên Biệt thự');
+  assert.deepStrictEqual(g.toJSON().buildCosts.map(c => c != null), [true, false, false, false, false]);
+  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 1 }), null);
+  assert.strictEqual(g.props[1].houses, 1);
+  assert(g.handle(A.id, { type: 'buildTo', tile: 1, level: 2 }), 'cùng lượt không nâng tiếp');
+  g.turn = g.newTurn(); A.pos = 1; g.land(A, 5);
+  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 2 }), null);
+  assert.strictEqual(g.props[1].houses, 2);
+  console.log('✔ Xây dần từng cấp'); }
+
 console.log('Tất cả luật OK');

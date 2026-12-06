@@ -1,6 +1,6 @@
 # 🇻🇳 Cờ Tỷ Phú Việt Nam (chơi online)
 
-Game cờ tỷ phú với bản đồ các con đường Sài Gòn, giao diện kiểu bàn cờ giấy in (thẻ Cơ hội đỏ, Khí vận vàng, tiền giấy nhiều mệnh giá), chơi qua trình duyệt cho 2–4 người (thiết kế cho 3 người).
+Game cờ tỷ phú với bản đồ các con đường Sài Gòn, giao diện kiểu bàn cờ giấy in (thẻ Cơ hội đỏ, Khí vận vàng, tiền giấy nhiều mệnh giá), chơi qua trình duyệt cho 2–5 người (thiết kế cho 3 người).
 
 ## Chạy thử trên máy
 
@@ -87,7 +87,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Giới hạn ván:** hết số vòng hoặc hết giờ thì người có tổng tài sản cao nhất thắng.
 - **Tự kết thúc lượt:** đi xong (không còn phải mua/chọn gì, không nợ) thì game đếm 3 giây rồi tự chuyển lượt. Mỗi thao tác mới (xây nhà, vay...) đếm lại từ đầu. Bấm "✋ Chờ đã", hoặc mở Trao đổi/Ngân hàng/ô đất của mình, thì dừng đếm cho tới khi tự bấm Kết thúc lượt.
 - **Hết giờ lượt:** game tự làm thay (tung xúc xắc, bỏ qua, kết thúc lượt). Đang nợ mà hết giờ thì phá sản.
-- **Xây theo cấp:** khi vừa mua đất hoặc dừng ở đất của mình, chọn xây thẳng lên cấp mong muốn và trả một lần (mỗi cấp tốn bằng "giá xây" của ô). Không cần sở hữu cả nhóm màu. Mỗi lần dừng được xây một lần.
+- **Xây dần từng cấp:** vừa mua đất xong chỉ được xây Nhà cấp 4. Mỗi lần sau dừng ở đất của mình được nâng thêm đúng 1 cấp (Nhà phố → Biệt thự → Cao ốc → Khách sạn), mỗi cấp tốn bằng "giá xây" của ô. Không cần sở hữu cả nhóm màu.
 - Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.
 - **Ngân hàng:** vay tối đa 50% tài sản ròng. Mỗi lần đi qua Bắt đầu tự trừ lãi 10% khoản vay. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
 - Bến xe: 25/50/100/200tr. Công ty Điện lực/Cấp nước: 4× hoặc 10× tổng xúc xắc.

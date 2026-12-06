@@ -683,7 +683,7 @@ function renderBuildBox(g, cur, mine) {
   if (!mine || g.winner || i == null || g.turn.pending || g.auction) { box.classList.add('hidden'); return; }
   const t = BOARD.tiles[i], s = g.props[i];
   const cheap = g.event && g.event.key === 'cheapBuild';
-  box.innerHTML = `<div class="bt">🏗️ Xây ở ${esc(t.name)} · hiện có: ${BOARD.levels[s.houses]}${cheap ? ' · 🧱 đang giảm 50%' : ''}</div><div class="bl">${
+  box.innerHTML = `<div class="bt">🏗️ Nâng cấp ${esc(t.name)} · hiện có: ${BOARD.levels[s.houses]} · mỗi lần dừng lên 1 cấp${cheap ? ' · 🧱 đang giảm 50%' : ''}</div><div class="bl">${
     (g.buildCosts || []).map((cost, k) => {
       const lv = k + 1;
       if (cost == null) return '';

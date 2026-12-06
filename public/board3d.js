@@ -735,11 +735,12 @@ export class Board3D {
   slot(tile, k, m) {
     const g = tileGeom(tile);
     if (g.corner) {
-      const off = [[-0.35, 0.3], [0.35, 0.3], [-0.35, -0.3], [0.35, -0.3]][k % 4];
+      const off = [[-0.35, 0.3], [0.35, 0.3], [-0.35, -0.3], [0.35, -0.3], [0, 0]][k % 5];
       return new THREE.Vector3(g.cx + off[0], 0, g.cz + off[1]);
     }
     let along = 0, depth = -0.3;
     if (m === 2) along = (k - 0.5) * 0.48;
+    else if (m > 4) { along = k < 3 ? (k - 1) * 0.42 : (k - 3.5) * 0.46; depth = k < 3 ? -0.48 : -0.05; }   // 5 quân: hàng 3 + hàng 2
     else if (m > 2) { along = (k % 2 - 0.5) * 0.46; depth = k < 2 ? -0.48 : -0.05; }
     return new THREE.Vector3(g.cx + g.t[0] * along + g.n[0] * depth, 0, g.cz + g.t[1] * along + g.n[1] * depth);
   }
