@@ -390,20 +390,33 @@ function setup(opts = {}) {
   assert(g.news.length <= 8, 'chỉ giữ 8 tin gần nhất');
   console.log('✔ Huy hiệu và tin nóng'); }
 
-// 19. Xây dần: lần đầu chỉ Nhà cấp 4, mỗi lần dừng sau nâng đúng 1 cấp
+// 19. Xây dần: vừa mua được xây tới Nhà phố, mỗi lần dừng sau nâng đúng 1 cấp
 { const { g, A } = setup();
   g.turn = g.newTurn(); A.pos = 1; g.land(A, 5); g.afterAction();
   assert.strictEqual(g.handle(A.id, { type: 'buy' }), null);
   assert.strictEqual(g.turn.buildTile, 1);
   assert(g.handle(A.id, { type: 'buildTo', tile: 1, level: 3 }), 'không được xây thẳng lên Biệt thự');
-  assert.deepStrictEqual(g.toJSON().buildCosts.map(c => c != null), [true, false, false, false, false]);
-  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 1 }), null);
-  assert.strictEqual(g.props[1].houses, 1);
-  assert(g.handle(A.id, { type: 'buildTo', tile: 1, level: 2 }), 'cùng lượt không nâng tiếp');
-  g.turn = g.newTurn(); A.pos = 1; g.land(A, 5);
+  assert.deepStrictEqual(g.toJSON().buildCosts.map(c => c != null), [true, true, false, false, false]);
+  const m0 = A.money;
   assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 2 }), null);
-  assert.strictEqual(g.props[1].houses, 2);
-  console.log('✔ Xây dần từng cấp'); }
+  assert.strictEqual(g.props[1].houses, 2); assert.strictEqual(A.money, m0 - 100, 'trả 2 cấp');
+  assert(g.handle(A.id, { type: 'buildTo', tile: 1, level: 3 }), 'cùng lượt không nâng tiếp');
+  g.turn = g.newTurn(); A.pos = 1; g.land(A, 5);
+  assert.deepStrictEqual(g.toJSON().buildCosts.map(c => c != null), [false, false, true, false, false]);
+  assert(g.handle(A.id, { type: 'buildTo', tile: 1, level: 4 }), 'lần sau chỉ +1');
+  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 3 }), null);
+  // mua xong chỉ xây cấp 4, lần dừng sau lên Nhà phố
+  g.turn = g.newTurn(); A.pos = 3; g.land(A, 5); g.afterAction();
+  assert.strictEqual(g.handle(A.id, { type: 'buy' }), null);
+  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 3, level: 1 }), null);
+  g.turn = g.newTurn(); A.pos = 3; g.land(A, 5);
+  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 3, level: 2 }), null);
+  // mua xong rồi lượt đôi dừng ở đất cũ: chỉ +1
+  g.turn = g.newTurn(); A.pos = 6; g.land(A, 5); g.afterAction();
+  assert.strictEqual(g.handle(A.id, { type: 'buy' }), null);
+  A.pos = 1; g.land(A, 5);
+  assert.strictEqual(g.buildLimit(1), 4);
+  console.log('✔ Xây dần: mua tới Nhà phố, sau đó +1 cấp mỗi lần dừng'); }
 
 // 20. Vay ngân hàng có hạn 5 vòng: đến hạn thu gốc, thiếu thì siết đất tương xứng, thừa thối lại
 { const { g, A } = setup();

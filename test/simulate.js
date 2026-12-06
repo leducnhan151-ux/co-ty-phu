@@ -235,8 +235,11 @@ for (let gi = 0; gi < GAMES; gi++) {
       if (g.turn.buildTile != null && Math.random() < 0.6) {
         const i = g.turn.buildTile;
         const h0 = g.props[i].houses;
-        if (h0 < 4) assert(g.handle(p.id, { type: 'buildTo', tile: i, level: h0 + 2 }), 'không được nhảy cóc 2 cấp');
-        if (!g.handle(p.id, { type: 'buildTo', tile: i, level: h0 + 1 })) assert.strictEqual(g.props[i].houses, h0 + 1);
+        const lim = g.buildLimit(i);
+        assert(lim === h0 + 1 || (lim === 2 && h0 === 0), 'giới hạn cấp xây sai');
+        if (lim < 5) assert(g.handle(p.id, { type: 'buildTo', tile: i, level: lim + 1 }), 'không được vượt giới hạn');
+        const lv = h0 + 1 + rnd(lim - h0);
+        if (!g.handle(p.id, { type: 'buildTo', tile: i, level: lv })) assert.strictEqual(g.props[i].houses, lv);
       }
       assert.strictEqual(g.handle(p.id, { type: 'endTurn' }), null);
       totalTurns++;

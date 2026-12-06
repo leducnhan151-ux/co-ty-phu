@@ -10,6 +10,7 @@ const OWNABLE = ['property', 'airport', 'utility'];
 const LOAN_RATIO = 0.5;       // vay tối đa 50% tài sản ròng
 const LOAN_INTEREST = 0.1;    // lãi 10% mỗi lần qua Bắt đầu
 const LOAN_ROUNDS = 5;        // mỗi khoản vay ngân hàng có hạn trả gốc 5 vòng
+const BUY_BUILD_MAX = 2;       // vừa mua đất: được xây thẳng tới Nhà phố
 const POT_STEP = 2.5;         // nổ hũ: tổng 2 xúc xắc × 2,5% (tối đa 30%)
 const AUCTION_MS = 12000;     // thời gian đấu giá ban đầu
 const AUCTION_BID_MS = 7000;  // mỗi lần trả giá, đồng hồ còn ít nhất 7 giây
@@ -392,7 +393,7 @@ class Game {
     p.stats.bought++;
     this.award(p, 'firstBuy');
     this.addLog(`🏠 ${p.name} mua ${t.name} giá ${t.price}tr.`);
-    if (t.type === 'property') this.turn.buildTile = pd.tile; // mua xong được xây luôn
+    if (t.type === 'property') { this.turn.buildTile = pd.tile; this.turn.buildMax = BUY_BUILD_MAX; } // mua xong được xây luôn, tối đa Nhà phố
     this.turn.pending = null;
     this.afterAction();
     return null;
@@ -564,7 +565,7 @@ class Game {
         const s = this.props[p.pos];
         if (s.owner == null) { this.turn.pending = { kind: 'buy', tile: p.pos }; return; }
         if (s.owner === p.id) {
-          if (t.type === 'property' && !s.mortgaged && s.houses < 5) this.turn.buildTile = p.pos;
+          if (t.type === 'property' && !s.mortgaged && s.houses < 5) { this.turn.buildTile = p.pos; this.turn.buildMax = null; }
           return;
         }
         if (s.mortgaged) { this.addLog(`${t.name} đang thế chấp, không phải trả tiền thuê.`); return; }
@@ -832,7 +833,7 @@ class Game {
     this.headline('buyout', { player: p.id, owner: owner.id, tile: idx, amount: price });
     this.award(p, 'raider');
     this.turn.pending = null;
-    if (t.type === 'property' && s.houses < 5 && !s.mortgaged) this.turn.buildTile = idx;
+    if (t.type === 'property' && s.houses < 5 && !s.mortgaged) { this.turn.buildTile = idx; this.turn.buildMax = null; }
     this.afterAction();
     return null;
   }
@@ -1220,7 +1221,10 @@ class Game {
     return this.ev('cheapBuild') ? Math.round(cost / 2) : cost;
   }
 
-  // Nâng đúng 1 cấp (chỉ khi vừa mua hoặc dừng ở đất của mình trong lượt này): lần đầu chỉ được Nhà cấp 4
+  // Cấp cao nhất được xây lượt này: vừa mua thì tới Nhà phố, dừng ở đất mình thì +1 cấp
+  buildLimit(idx) { return Math.max(this.props[idx].houses + 1, this.turn.buildMax || 0); }
+
+  // Xây/nâng cấp (chỉ khi vừa mua hoặc dừng ở đất của mình trong lượt này)
   buildTo(p, idx, level) {
     const err = this.checkOwn(p, idx); if (err) return err;
     const t = TILES[idx], s = this.props[idx];
@@ -1230,7 +1234,7 @@ class Game {
     if (s.mortgaged) return 'Đất đang thế chấp';
     if (!Number.isInteger(level) || level < 1 || level > 5) return 'Cấp không hợp lệ';
     if (level <= s.houses) return `Đã có ${LEVELS[s.houses]}`;
-    if (level !== s.houses + 1) return `Mỗi lần dừng chỉ nâng được 1 cấp, lần này lên ${LEVELS[s.houses + 1]}`;
+    if (level > this.buildLimit(idx)) return `Lần này chỉ xây được tới ${LEVELS[this.buildLimit(idx)]}`;
     const cost = this.buildCost(idx, level);
     if (p.money < cost) return 'Không đủ tiền';
     p.money -= cost;
@@ -1462,7 +1466,7 @@ class Game {
       news: this.news,
       event: this.settings.events ? this.event : null,
       buyoutPrice: this.turn.pending && this.turn.pending.kind === 'buyout' ? this.buyoutPrice(this.turn.pending.tile) : null,
-      buildCosts: this.turn.buildTile != null ? [1, 2, 3, 4, 5].map(l => (l === this.props[this.turn.buildTile].houses + 1 ? this.buildCost(this.turn.buildTile, l) : null)) : null,
+      buildCosts: this.turn.buildTile != null ? [1, 2, 3, 4, 5].map(l => (l > this.props[this.turn.buildTile].houses && l <= this.buildLimit(this.turn.buildTile) ? this.buildCost(this.turn.buildTile, l) : null)) : null,
       tileRent: this.tileRent,
       dice: this.dice,
       seq: this.seq,

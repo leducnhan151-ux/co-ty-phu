@@ -88,7 +88,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Giới hạn ván:** hết số vòng hoặc hết giờ thì người có tổng tài sản cao nhất thắng.
 - **Tự kết thúc lượt:** đi xong (không còn phải mua/chọn gì, không nợ) thì game đếm 3 giây rồi tự chuyển lượt. Mỗi thao tác mới (xây nhà, vay...) đếm lại từ đầu. Bấm "✋ Chờ đã", hoặc mở Trao đổi/Ngân hàng/ô đất của mình, thì dừng đếm cho tới khi tự bấm Kết thúc lượt.
 - **Hết giờ lượt:** game tự làm thay (tung xúc xắc, bỏ qua, kết thúc lượt). Đang nợ mà hết giờ thì phá sản.
-- **Xây dần từng cấp:** vừa mua đất xong chỉ được xây Nhà cấp 4. Mỗi lần sau dừng ở đất của mình được nâng thêm đúng 1 cấp (Nhà phố → Biệt thự → Cao ốc → Khách sạn), mỗi cấp tốn bằng "giá xây" của ô. Không cần sở hữu cả nhóm màu.
+- **Xây dần từng cấp:** vừa mua đất xong được xây Nhà cấp 4 hoặc lên thẳng Nhà phố (trả đủ tiền 2 cấp). Mỗi lần sau dừng ở đất của mình được nâng thêm đúng 1 cấp (Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn), mỗi cấp tốn bằng "giá xây" của ô. Không cần sở hữu cả nhóm màu.
 - Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.
 - **Ngân hàng:** vay tối đa 50% tài sản ròng, mỗi khoản có hạn trả gốc 5 vòng. Mỗi lần đi qua Bắt đầu tự trừ lãi 10% khoản vay. Đến hạn ngân hàng thu gốc từ tiền mặt; thiếu thì tự siết đất theo giá trị (ô rẻ nhất đủ trừ hết nợ, thừa thì thối lại; đất về ngân hàng thành đất trống), hết đất mà vẫn thiếu thì thành nợ phải xoay xở hoặc phá sản. Trả sớm thì trừ vào khoản đến hạn trước. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
 - Bến xe: 25/50/100/200tr. Công ty Điện lực/Cấp nước: 4× hoặc 10× tổng xúc xắc.
