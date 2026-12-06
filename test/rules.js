@@ -236,4 +236,45 @@ function setup(opts = {}) {
   assert.strictEqual(g.handle(A.id, { type: 'endTurn' }), null);
   console.log('✔ Trao đổi đúng ô đang chờ mua lại'); }
 
+// 16. Ô Cơ hội/Khí vận: bốc ngay hoặc để dành (úp), tối đa 2, mở trước khi tung, quá 5 lượt tự mở
+{ const { g, A, B, C } = setup();
+  const { CHANCE } = require('../board');
+  A.pos = 7; g.land(A, 7); g.afterAction();
+  assert.strictEqual(g.turn.phase, 'card');
+  assert(g.handle(A.id, { type: 'endTurn' }), 'phải chọn bốc hay để dành');
+  const top = g.decks.chance[0];
+  assert.strictEqual(g.handle(A.id, { type: 'cardKeep' }), null);
+  assert.strictEqual(A.heldCards.length, 1); assert.strictEqual(A.heldCards[0].idx, top);
+  assert.strictEqual(g.decks.chance.length, CHANCE.length - 1, 'thẻ để dành rời khỏi chồng');
+  const pub = g.toJSON().players.find(x => x.id === A.id).heldCards;
+  assert.deepStrictEqual(pub, [{ deck: 'chance', turnsLeft: 5 }], 'người khác không thấy nội dung thẻ');
+  assert.strictEqual(g.turn.phase, 'done');
+  // giữ tối đa 2
+  A.heldCards.push({ deck: 'chest', idx: g.decks.chest.shift(), turnsLeft: 5 });
+  g.turn = g.newTurn(); g.land(A, 7); g.afterAction();
+  assert(g.handle(A.id, { type: 'cardKeep' }), 'tối đa 2 thẻ');
+  assert.strictEqual(g.handle(A.id, { type: 'cardDraw' }), null);
+  // mở thẻ: chỉ trước khi tung, mở xong vẫn tung được
+  g.turn = g.newTurn();
+  A.heldCards = [{ deck: 'chance', idx: CHANCE.findIndex(c => c.kind === 'money' && c.amount === 150), turnsLeft: 3 }];
+  g.decks.chance = g.decks.chance.filter(i => i !== A.heldCards[0].idx);
+  const m0 = A.money;
+  assert.strictEqual(g.handle(A.id, { type: 'cardOpen', i: 0 }), null);
+  assert.strictEqual(A.money, m0 + 150); assert.strictEqual(A.heldCards.length, 0);
+  assert.strictEqual(g.turn.phase, 'roll', 'mở xong vẫn được tung');
+  assert.strictEqual(g.handle(A.id, { type: 'roll' }), null);
+  A.heldCards = [{ deck: 'chest', idx: g.decks.chest.shift(), turnsLeft: 1 }];
+  assert(g.handle(A.id, { type: 'cardOpen', i: 0 }), 'tung rồi thì không mở được');
+  assert(g.handle(B.id, { type: 'cardOpen', i: 0 }), 'không phải lượt');
+  // hết hạn: đến lượt A thì tự mở
+  g.turn.phase = 'done'; g.turn.pending = null; A.money = Math.max(A.money, 0);
+  g.cur = 2; g.nextTurn();
+  assert.strictEqual(g.current().id, A.id);
+  assert.strictEqual(A.heldCards.length, 0, 'hết hạn tự mở');
+  // phá sản: trả thẻ về chồng
+  B.heldCards = [{ deck: 'chest', idx: g.decks.chest.shift(), turnsLeft: 4 }];
+  const n = g.decks.chest.length; B.money = -1; g.declareBankrupt(B);
+  assert.strictEqual(g.decks.chest.length, n + 1);
+  console.log('✔ Thẻ Cơ hội/Khí vận: bốc ngay hoặc để dành'); }
+
 console.log('Tất cả luật OK');

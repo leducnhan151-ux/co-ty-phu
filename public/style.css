@@ -202,3 +202,13 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 #modalBody h5 { margin: 10px 0 4px; }
 #actions button.spin { animation: pulse .6s infinite alternate; }
 @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.07); } }
+
+/* Thẻ Cơ hội / Khí vận để dành */
+#actions button.cardBtn.chance { background: #e53935; color: #fff; }
+#actions button.cardBtn.chest { background: #fbc02d; color: #3b2a00; }
+#actions button.cardBtn:disabled { opacity: .5; }
+.pcard .held { display: inline-block; padding: 0 3px; border-radius: 3px; font-size: 13px; line-height: 16px; margin-left: 2px; }
+.pcard .held.chance { background: #e53935; color: #fff; }
+.pcard .held.chest { background: #fbc02d; color: #3b2a00; }
+#actions button.keepBtn { background: #fff8e7; color: #3b2a00; border: 2px dashed #e53935; }
+#actions button.keepBtn.chest { border-color: #c99700; }

@@ -3,14 +3,14 @@
 // Dùng đồng hồ giả để kiểm tra cả đấu giá, hết giờ lượt và giới hạn thời gian.
 const assert = require('assert');
 const { Game } = require('../game');
-const { TILES } = require('../board');
+const { TILES, CHANCE, CHEST } = require('../board');
 
 const GAMES = Number(process.argv[2] || 200);
 const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 let finished = 0, totalTurns = 0;
 const reasons = {};
-const seen = { auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0 };
+const seen = { card: 0, kept: 0, opened: 0, auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0 };
 
 for (let gi = 0; gi < GAMES; gi++) {
   let clock = 0;
@@ -137,6 +137,11 @@ for (let gi = 0; gi < GAMES; gi++) {
       if (Math.random() < 0.05) g.handle(p.id, { type: 'borrow', amount: 1 + rnd(Math.max(1, g.maxBorrow(p))) });
       if (p.loan && Math.random() < 0.2) g.handle(p.id, { type: 'repay', amount: Math.min(p.loan, Math.max(1, p.money)) });
       for (const i of Object.keys(g.props)) if (Math.random() < 0.05) g.handle(p.id, { type: 'unmortgage', tile: i });
+      if (p.heldCards.length && !p.inJail && p.money >= 0 && Math.random() < 0.3) {
+        assert.strictEqual(g.handle(p.id, { type: 'cardOpen', i: rnd(p.heldCards.length) }), null);
+        seen.opened++;
+        continue; // làm theo thẻ xong vẫn được tung (vòng lặp sau)
+      }
       assert.strictEqual(g.handle(p.id, { type: 'roll' }), null);
     } else if (ph === 'buy') {
       const t = TILES[g.turn.pending.tile];
@@ -149,6 +154,11 @@ for (let gi = 0; gi < GAMES; gi++) {
         assert.strictEqual(g.props[p.pos].owner, p.id, 'mua lại phải đổi chủ');
         assert.notStrictEqual(owner, p.id);
       } else assert.strictEqual(g.handle(p.id, { type: 'skip' }), null);
+    } else if (ph === 'card') {
+      seen.card++;
+      if (p.heldCards.length >= 2) assert(g.handle(p.id, { type: 'cardKeep' }), 'giữ tối đa 2 thẻ');
+      if (p.heldCards.length < 2 && Math.random() < 0.4) { assert.strictEqual(g.handle(p.id, { type: 'cardKeep' }), null); seen.kept++; }
+      else assert.strictEqual(g.handle(p.id, { type: 'cardDraw' }), null);
     } else if (ph === 'festival') {
       seen.festival++;
       const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id && TILES[i].type === 'property');
@@ -171,6 +181,11 @@ for (let gi = 0; gi < GAMES; gi++) {
     if (g.event) seen.event++;
 
     // Bất biến
+    for (const [deck, list] of [['chance', CHANCE], ['chest', CHEST]]) {
+      const n = g.decks[deck].length + g.players.reduce((a, pl) => a + pl.heldCards.filter(h => h.deck === deck).length + pl.jailCards.filter(d => d === deck).length, 0);
+      assert.strictEqual(n, list.length, 'mất hoặc thừa thẻ ' + deck);
+    }
+    for (const pl of g.players) assert(pl.heldCards.length <= 2 && pl.heldCards.every(h => h.turnsLeft >= 0), 'thẻ để dành sai');
     for (const pl of g.players) {
       assert(pl.pos >= 0 && pl.pos < 40, 'vị trí sai');
       assert(pl.loan >= 0 && Number.isFinite(pl.money));

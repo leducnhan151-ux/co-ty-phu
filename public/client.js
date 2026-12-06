@@ -201,7 +201,7 @@ function renderPlayers() {
     return `<div class="pcard${i === g.cur && !g.winner ? ' active' : ''}${p.bankrupt ? ' bankrupt' : ''}" style="border-color:${p.color}">
       <div class="row"><b><span class="pz">${zEmoji(p.zodiac)}</span>${esc(p.name)}${p.id === me.id ? ' (bạn)' : ''}${p.id === S.hostId ? ' 👑' : ''}</b>
         <span class="money${p.money < 0 ? ' neg' : ''}">${money(p.money)}</span></div>
-      <div class="row muted"><span>${p.inJail ? '🚔 Đang ở tù' : '📍 ' + esc(BOARD.tiles[p.pos].name)}${p.jailCards ? ' · 🎫x' + p.jailCards : ''}</span>
+      <div class="row muted"><span>${p.inJail ? '🚔 Đang ở tù' : '📍 ' + esc(BOARD.tiles[p.pos].name)}${p.jailCards ? ' · 🎫x' + p.jailCards : ''}${p.heldCards.map(h => ` <span class="held ${h.deck}" title="Thẻ ${h.deck === 'chance' ? 'Cơ hội' : 'Khí vận'} để dành (úp), tự mở sau ${h.turnsLeft} lượt">🂠</span>`).join('')}</span>
         <span>Tài sản: ${money(p.worth)}</span></div>
       ${!p.bankrupt && p.money > 0 ? `<div class="notes" title="Tiền mặt: ${money(p.money)}">${breakdown(p.money).map(n =>
         `<span class="note"><img src="${noteURL(n.v)}" alt="${n.v}">${n.n > 1 ? `<b>×${n.n}</b>` : ''}</span>`).join('')}</div>` : ''}
@@ -285,7 +285,7 @@ function renderHud() {
 
   $('turnText').innerHTML = mine
     ? `${zEmoji(cur.zodiac)} <span style="color:var(--accent)">Đến lượt bạn!</span>`
-    : `${zEmoji(cur.zodiac)} Lượt của <span style="color:${cur.color}">${esc(cur.name)}</span>${spinDeadline ? ' · đang tung 🎲' : ''}`;
+    : `${zEmoji(cur.zodiac)} Lượt của <span style="color:${cur.color}">${esc(cur.name)}</span>${spinDeadline ? ' · đang tung 🎲' : g.turn.phase === 'card' ? ' · đang chọn thẻ 🃏' : ''}`;
 
   if (myP && !myP.bankrupt && myP.money < 0) {
     A.insertAdjacentHTML('beforeend', `<div class="warn">Bạn đang nợ! Bấm vào đất của bạn để hạ cấp nhà/thế chấp, hoặc vay ngân hàng.${g.settings.turnSeconds && mine ? ' Hết giờ mà còn nợ sẽ bị phá sản!' : ''}</div>`);
@@ -299,10 +299,19 @@ function renderHud() {
         if (spinDeadline) btn('⏹ Dừng', () => act('roll'), 'primary spin').id = 'spinBtn';
         else btn(g.diceCount === 1 ? '🎲 Tung (cầu ra 6)' : '🎲 Tung (cầu đôi)', () => act('rollStart'), 'primary', cur.money < 0);
       } else {
+        // Thẻ để dành: mở trước khi tung
+        if (!spinDeadline && !g.turn.pending) cur.heldCards.forEach((h, i) => btn(
+          `🃏 Mở thẻ ${h.deck === 'chance' ? 'Cơ hội' : 'Khí vận'} để dành${h.turnsLeft <= 1 ? ' (lượt sau tự mở)' : ` (tự mở sau ${h.turnsLeft} lượt)`}`,
+          () => act('cardOpen', { i }), h.deck === 'chance' ? 'cardBtn chance' : 'cardBtn chest', cur.money < 0));
         const again = g.diceCount === 1 ? '🎲 Tung tiếp (được 6)' : '🎲 Tung tiếp (được đôi)';
         if (spinDeadline) btn('⏹ Dừng', () => act('roll'), 'primary spin').id = 'spinBtn';
         else btn(g.turn.doubles ? again : '🎲 Tung xúc xắc', () => act('rollStart'), 'primary', cur.money < 0);
       }
+    } else if (ph === 'card') {
+      const name = pd.deck === 'chance' ? 'Cơ hội' : 'Khí vận';
+      const full = cur.heldCards.length >= 2;
+      btn(`🃏 Bốc thẻ ${name} ngay`, () => act('cardDraw'), 'primary');
+      btn(full ? '📥 Để dành (đã giữ đủ 2 thẻ)' : `📥 Để dành, mở sau (đang giữ ${cur.heldCards.length}/2)`, () => act('cardKeep'), `keepBtn ${pd.deck}`, full);
     } else if (ph === 'buy') {
       const t = BOARD.tiles[pd.tile];
       btn(`Mua ${t.name} (${money(t.price)})`, () => act('buy'), 'gold', cur.money < t.price);

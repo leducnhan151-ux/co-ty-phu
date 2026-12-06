@@ -26,7 +26,9 @@ const DEFAULT_SETTINGS = {
 };
 const AUTO_END_MS = 3000;
 const SPIN_MS = 5000;         // xúc xắc quay tối đa 5 giây rồi tự dừng
-const SEIZE_MS = 30000;       // chủ nợ có 30 giây để chọn ô đất khi con nợ quá hạn
+const SEIZE_MS = 30000;
+const HELD_MAX = 2;            // giữ tối đa 2 thẻ để dành
+const HELD_TURNS = 5;          // sau 5 lượt của mình chưa mở thì tự mở       // chủ nợ có 30 giây để chọn ô đất khi con nợ quá hạn
 // Hành động làm được bất cứ lúc nào (kể cả lúc đang đấu giá, đang tung xúc xắc)
 const ANYTIME = ['donate', 'creditPropose', 'creditAccept', 'creditDecline', 'creditCancel', 'creditRepay', 'creditSeize'];
 
@@ -65,7 +67,7 @@ class Game {
     this.players = shuffle(members.map(m => ({
       id: m.id, name: m.name, color: m.color, zodiac: m.zodiac ?? 0,
       money: START_MONEY, loan: 0, pos: 0, inJail: false, jailTurns: 0,
-      jailCards: [], bankrupt: false, debtTo: null, debtLast: 0,
+      jailCards: [], heldCards: [], bankrupt: false, debtTo: null, debtLast: 0,
       stats: { rentPaid: 0, rentGot: 0, jail: 0, bought: 0, buildSpent: 0, borrowed: 0, interest: 0,
         cards: 0, passGo: 0, maxMoney: START_MONEY, auctionsWon: 0, auctionsSold: 0, donated: 0, received: 0, p2pLent: 0, p2pBorrowed: 0, seized: 0, buyouts: 0, trades: 0, taxPaid: 0 },
     })));
@@ -124,7 +126,7 @@ class Game {
     if (p.bankrupt) return 'Bạn đã phá sản';
     const isCur = this.current().id === pid;
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
-      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart'];
+      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
     if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt', ...ANYTIME].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.spinUntil && isCur && a.type !== 'roll' && !ANYTIME.includes(a.type)) return 'Đang tung xúc xắc, hãy bấm Dừng';
@@ -142,6 +144,9 @@ class Game {
       case 'creditRepay': err = this.creditRepay(p, Number(a.id), Number(a.amount)); break;
       case 'creditSeize': err = this.creditSeize(p, Number(a.id), idx); break;
       case 'buy': err = this.buy(p); break;
+      case 'cardDraw': err = this.cardDraw(p); break;
+      case 'cardKeep': err = this.cardKeep(p); break;
+      case 'cardOpen': err = this.cardOpen(p, Number(a.i)); break;
       case 'skip': err = this.skip(p); break;
       case 'payJail': err = this.payJail(p); break;
       case 'useJailCard': err = this.useJailCard(p); break;
@@ -236,6 +241,7 @@ class Game {
     switch (this.turn.phase) {
       case 'roll': this.roll(p); break;
       case 'buy': case 'buyout': case 'festival': case 'travel': this.skip(p); break;
+      case 'card': this.cardDraw(p); break;
       case 'done': this.endTurn(p); break;
     }
     if (!this.auction) this.resetTimer();
@@ -401,6 +407,10 @@ class Game {
     const p = this.current();
     this.addLog(`— Lượt của ${p.name}${p.inJail ? ' (đang ở tù)' : ''} —`);
     this.resetTimer();
+    // Thẻ để dành: đếm lùi mỗi lượt, hết hạn thì tự mở đầu lượt (đang ở tù thì chờ ra tù)
+    p.heldCards.forEach(h => { if (h.turnsLeft > 0) h.turnsLeft--; });
+    const due = p.heldCards.findIndex(h => h.turnsLeft <= 0);
+    if (due >= 0 && !p.inJail) this.cardOpen(p, due, true);
   }
 
   // Bỏ lượt người đang mất kết nối (server gọi)
@@ -502,7 +512,8 @@ class Game {
         this.pay(p, t.amount, null);
         return;
       case 'chance': case 'chest':
-        this.drawCard(p, t.type, dice);
+        // Chọn bốc ngay hoặc để dành (úp, mở sau)
+        this.turn.pending = { kind: 'card', deck: t.type, tile: p.pos, dice };
         return;
       case 'gotojail':
         this.sendToJail(p);
@@ -520,9 +531,57 @@ class Game {
     }
   }
 
+  // ---------- Ô Cơ hội / Khí vận: bốc ngay hoặc để dành ----------
+  cardDraw(p) {
+    const pd = this.turn.pending;
+    if (!pd || pd.kind !== 'card') return 'Không có thẻ để bốc';
+    this.turn.pending = null;
+    this.drawCard(p, pd.deck, pd.dice);
+    this.afterAction();
+    return null;
+  }
+
+  cardKeep(p) {
+    const pd = this.turn.pending;
+    if (!pd || pd.kind !== 'card') return 'Không có thẻ để bốc';
+    if (p.heldCards.length >= HELD_MAX) return `Chỉ giữ tối đa ${HELD_MAX} thẻ để dành`;
+    this.turn.pending = null;
+    p.heldCards.push({ deck: pd.deck, idx: this.decks[pd.deck].shift(), turnsLeft: HELD_TURNS });
+    this.addLog(`📥 ${p.name} để dành 1 thẻ ${pd.deck === 'chance' ? 'Cơ hội' : 'Khí vận'} (úp, chưa ai biết).`);
+    this.afterAction();
+    return null;
+  }
+
+  // Mở thẻ để dành: trong lượt mình, trước khi tung. Làm theo thẻ xong vẫn được tung xúc xắc.
+  cardOpen(p, i, auto = false) {
+    const h = p.heldCards[i];
+    if (!h) return 'Không có thẻ này';
+    if (!auto) {
+      if (this.turn.phase !== 'roll' || this.turn.pending) return 'Chỉ mở thẻ để dành trước khi tung xúc xắc';
+      if (p.inJail) return 'Đang ở tù, chưa mở thẻ được';
+      if (p.money < 0) return 'Bạn đang nợ, hãy trả nợ trước';
+    }
+    p.heldCards.splice(i, 1);
+    this.addLog(`📤 ${p.name} ${auto ? 'hết hạn, tự ' : ''}mở thẻ ${h.deck === 'chance' ? 'Cơ hội' : 'Khí vận'} để dành.`);
+    this.turn.extraRoll = true; // làm theo thẻ xong vẫn còn lượt tung
+    const dice = this.dice.reduce((a, b) => a + b, 0) || 7;
+    this.applyCard(p, h.deck, h.idx, dice);
+    this.afterAction();
+    return null;
+  }
+
+  // Trả thẻ để dành về chồng (khi phá sản)
+  returnHeld(p) {
+    p.heldCards.forEach(h => this.decks[h.deck].push(h.idx));
+    p.heldCards = [];
+  }
+
   drawCard(p, deck, dice) {
+    this.applyCard(p, deck, this.decks[deck].shift(), dice);
+  }
+
+  applyCard(p, deck, idx, dice) {
     const list = deck === 'chance' ? CHANCE : CHEST;
-    const idx = this.decks[deck].shift();
     const c = list[idx];
     if (c.kind !== 'jailCard') this.decks[deck].push(idx);
     p.stats.cards++;
@@ -1046,6 +1105,7 @@ class Game {
       this.decks[deck].push(list.findIndex(c => c.kind === 'jailCard'));
     });
     p.jailCards = [];
+    this.returnHeld(p);
     p.money = 0; p.loan = 0; p.bankrupt = true; p.inJail = false;
     if (this.trade && (this.trade.from === p.id || this.trade.to === p.id)) this.trade = null;
     if (this.creditReq && (this.creditReq.borrower === p.id || this.creditReq.lender === p.id)) this.creditReq = null;
@@ -1098,7 +1158,7 @@ class Game {
       players: this.players.map(p => ({
         id: p.id, name: p.name, color: p.color, zodiac: p.zodiac, money: p.money, pos: p.pos,
         loan: p.loan, maxBorrow: this.maxBorrow(p),
-        inJail: p.inJail, jailTurns: p.jailTurns, jailCards: p.jailCards.length,
+        inJail: p.inJail, jailTurns: p.jailTurns, jailCards: p.jailCards.length, heldCards: p.heldCards.map(h => ({ deck: h.deck, turnsLeft: h.turnsLeft })),
         bankrupt: p.bankrupt, worth: this.netWorth(p), stats: p.stats,
       })),
       props: this.props,
