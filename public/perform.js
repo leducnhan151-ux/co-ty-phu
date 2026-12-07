@@ -107,7 +107,7 @@ function wheel(r = 0.12) {
 // ---------- Vòng đời màn diễn ----------
 export function startPerf(B, k, key, level) {
   if (k.perf) endPerf(B, k);
-  k.perf = { key, level, t: 0, objs: [], fired: new Set(), st: {} };
+  k.perf = { key, level, t: 0, start: performance.now(), objs: [], fired: new Set(), st: {} };
 }
 
 export function endPerf(B, k) {
@@ -125,7 +125,7 @@ export function endPerf(B, k) {
 
 export function runPerf(B, k, tk, pawn, dt, time) {
   const P = k.perf;
-  P.t += dt;
+  P.t = (performance.now() - P.start) / 1000;   // theo giờ thật: máy chậm vẫn diễn đúng ~10 giây
   if (P.t >= CYCLE * REPS) { endPerf(B, k); return; }
   const c = P.t % CYCLE, rep = Math.floor(P.t / CYCLE);
   const g = k.group, u = g.userData;
