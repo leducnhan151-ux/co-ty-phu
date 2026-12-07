@@ -1,5 +1,5 @@
 'use strict';
-const { TILES, GROUPS, CHANCE, CHEST, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS } = require('./board');
+const { TILES, GROUPS, CHANCE, CHEST, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
 
 const START_MONEY = 1500;
 const GO_SALARY = 200;
@@ -119,6 +119,8 @@ class Game {
     this.seizures = [];     // khoản vay bạn đến hạn: chủ nợ chọn đòi tiền hay siết đất { id, lender, borrower, remaining, stage: 'choose'|'seize', endsAt }
     this.potRoll = null;    // lần nổ hũ gần nhất { seq, player, dice, pct, amount, left }
     this.potSeq = 0;
+    this.show = null;       // màn diễn gần nhất của người đòi nợ { seq, debtor, lender, who, level }
+    this.showSeq = 0;
     this.quake = null;      // động đất gần nhất { seq, moves: [{ id, from, to }] }
     this.quakeSeq = 0;
     this.bigDie = null;     // xúc xắc khổng lồ gần nhất { seq, side, crushed: [id] }
@@ -132,7 +134,7 @@ class Game {
     this.resetTimer();
   }
 
-  newTurn() { return { phase: 'roll', doubles: 0, extraRoll: false, pending: null, buildTile: null, hold: false }; }
+  newTurn() { return { phase: 'roll', doubles: 0, extraRoll: false, pending: null, buildTile: null, hold: false, showed: false }; }
   addLog(msg) { this.log.push(msg); if (this.log.length > 100) this.log.shift(); }
   player(id) { return this.players.find(p => p.id === id); }
   current() { return this.players[this.cur]; }
@@ -158,7 +160,7 @@ class Game {
     if (p.bankrupt) return 'Bạn đã phá sản';
     const isCur = this.current().id === pid;
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
-      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'bet'];
+      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'bet', 'collectorShow'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
     if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt', ...ANYTIME].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.spinUntil && isCur && a.type !== 'roll' && !ANYTIME.includes(a.type)) return 'Đang tung xúc xắc, hãy bấm Dừng';
@@ -176,6 +178,7 @@ class Game {
       case 'creditRepay': err = this.creditRepay(p, Number(a.id), Number(a.amount)); break;
       case 'creditSeize': err = this.creditSeize(p, Number(a.id), idx); break;
       case 'creditDue': err = this.creditDue(p, Number(a.id), a.how); break;
+      case 'collectorShow': err = this.collectorShow(p, Number(a.id), Number(a.level)); break;
       case 'collectorHire': err = this.collectorHire(p, Number(a.id), Number(a.who), Number(a.rounds)); break;
       case 'buy': err = this.buy(p); break;
       case 'cardDraw': err = this.cardDraw(p); break;
@@ -1043,6 +1046,25 @@ class Game {
     return null;
   }
 
+  // Người cho vay trả tiền cho người đòi nợ diễn (chỉ để vui, tiền vào hũ chung).
+  // Chỉ trong lượt của mình, mỗi lượt 1 lần. Nhân vật diễn liền 2 lần cho cả bàn xem.
+  collectorShow(p, id, level) {
+    const c = this.credits.find(x => x.id === id && x.lender === p.id);
+    if (!c) return 'Không tìm thấy khoản cho vay';
+    if (!c.collector) return 'Hãy thuê người đi đòi trước';
+    if (this.turn.showed) return 'Mỗi lượt chỉ được cho diễn 1 lần';
+    const lv = SHOW_LEVELS[level];
+    if (!Number.isInteger(level) || !lv) return 'Hãy chọn mức diễn';
+    if (p.money < lv.price) return `Cần ${lv.price}tr tiền mặt`;
+    this.toPot(p, lv.price);
+    this.turn.showed = true;
+    const w = COLLECTORS[c.collector.who], b = this.player(c.borrower);
+    this.show = { seq: ++this.showSeq, debtor: b.id, lender: p.id, who: c.collector.who, level };
+    this.headline('collectorShow', { player: b.id, lender: p.id, who: c.collector.who, level, amount: lv.price });
+    this.addLog(`🎭 ${p.name} chi ${lv.price}tr (vào hũ) cho ${w.name} diễn "${w.shows[level].name}" (${lv.name}) trước mặt ${b.name}!`);
+    return null;
+  }
+
   // Cuối vòng (đầu vòng mới): người đòi nợ thu tiền
   runCollectors() {
     for (const c of [...this.credits]) {
@@ -1608,6 +1630,7 @@ class Game {
       pot: this.pot,
       potRoll: this.potRoll,
       quake: this.quake,
+      show: this.show,
       bigDie: this.bigDie,
       collectorFee: COLLECTOR_FEE,
       wheel: this.wheel ? { seq: this.wheel.seq, player: this.wheel.player, result: this.wheel.result,

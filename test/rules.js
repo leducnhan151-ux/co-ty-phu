@@ -545,4 +545,35 @@ function setup(opts = {}) {
   const off = setup().g; for (let k = 0; k < 500; k++) off.startRound(); assert.strictEqual(off.bigDie, null);
   console.log('✔ Xúc xắc khổng lồ'); }
 
+// 23. Người đòi nợ diễn: 4 mức 10/20/50/80tr vào hũ, chỉ trong lượt mình, 1 lần mỗi lượt, không ảnh hưởng nợ
+{ const { g, A, B, C } = setup();
+  const { SHOW_LEVELS, COLLECTORS } = require('../board');
+  assert.deepStrictEqual(SHOW_LEVELS.map(l => l.price), [10, 20, 50, 80]);
+  assert(COLLECTORS.every(w => w.shows.length === 4));
+  assert.strictEqual(g.handle(B.id, { type: 'creditPropose', to: A.id, amount: 200, rate: 0, rounds: 5 }), null);
+  assert.strictEqual(g.handle(A.id, { type: 'creditAccept' }), null);
+  const c = g.credits[0];
+  assert(g.handle(A.id, { type: 'collectorShow', id: c.id, level: 0 }), 'chưa thuê thì chưa diễn được');
+  assert.strictEqual(g.handle(A.id, { type: 'collectorHire', id: c.id, who: 1, rounds: 2 }), null);
+  g.cur = 1;   // lượt của B
+  assert(g.handle(A.id, { type: 'collectorShow', id: c.id, level: 0 }), 'chỉ trong lượt mình');
+  g.cur = 0;
+  assert(g.handle(A.id, { type: 'collectorShow', id: c.id, level: 4 }), 'chỉ có 4 mức');
+  assert(g.handle(B.id, { type: 'collectorShow', id: c.id, level: 0 }), 'con nợ không bấm được');
+  const m0 = A.money, pot0 = g.pot, owed = c.owed, bm = B.money;
+  A.money = 40;
+  assert(g.handle(A.id, { type: 'collectorShow', id: c.id, level: 3 }), 'không đủ 80tr');
+  A.money = m0;
+  assert.strictEqual(g.handle(A.id, { type: 'collectorShow', id: c.id, level: 2 }), null);
+  assert.strictEqual(A.money, m0 - 50); assert.strictEqual(g.pot, pot0 + 50, 'tiền diễn vào hũ chung');
+  assert.strictEqual(c.owed, owed); assert.strictEqual(B.money, bm, 'chỉ để vui, không đụng tới nợ');
+  assert.deepStrictEqual(g.show, { seq: 1, debtor: B.id, lender: A.id, who: 1, level: 2 });
+  assert(g.news.some(n => n.kind === 'collectorShow' && n.level === 2));
+  assert(g.handle(A.id, { type: 'collectorShow', id: c.id, level: 0 }), 'mỗi lượt 1 lần');
+  g.turn.phase = 'done'; assert.strictEqual(g.handle(A.id, { type: 'endTurn' }), null);
+  g.cur = 0; g.turn = g.newTurn();
+  assert.strictEqual(g.handle(A.id, { type: 'collectorShow', id: c.id, level: 0 }), null, 'lượt sau diễn tiếp được');
+  assert.strictEqual(g.show.seq, 2);
+  console.log('✔ Người đòi nợ diễn 4 mức, tiền vào hũ, 1 lần mỗi lượt'); }
+
 console.log('Tất cả luật OK');

@@ -68,7 +68,7 @@ function ensureBoard3D() {
   board3dLoading = true;
   import('./board3d.js').then(({ Board3D }) => {
     try {
-      board3d = new Board3D($('three'), BOARD, { onTileClick: onTileClick, onStep: () => play('step') });
+      board3d = new Board3D($('three'), BOARD, { onTileClick: onTileClick, onStep: () => play('step'), onSfx: name => play(name) });
       $('followBtn').classList.toggle('off', !board3d.follow);
       if (S && S.game) { board3d.update(S.game, me.id); board3d.setEventFx(S.game.winner ? null : S.game.event); updatePickable(); }
     } catch (e) {
@@ -353,6 +353,10 @@ function renderHud() {
     } else if (ph === 'done') {
       btn('Kết thúc lượt ➜', () => act('endTurn'), 'primary', cur.money < 0).id = 'endBtn';
       if (autoEndDeadline) btn('✋ Chờ đã', () => act('holdTurn'));
+    }
+    // Người đòi nợ đang theo con nợ của mình: mỗi lượt được cho diễn 1 lần
+    if (!spinDeadline && g.credits.some(c => c.lender === me.id && c.collector)) {
+      btn(g.turn.showed ? '🎭 Lượt này đã cho diễn' : '🎭 Cho người đòi nợ diễn', () => openModal({ kind: 'show' }), 'showBtn', g.turn.showed);
     }
   } else {
     const m = memberById(cur.id);
@@ -656,6 +660,11 @@ function newsText(n) {
         `${p} vừa ${n.why === 'buy' ? 'mua đất' : n.why === 'build' ? 'xây nhà' : 'nhận tiền'} · nợ ${P(n.lender)}`;
       return { cls: 'collector', big: `${w.icon} “${esc(pool[n.line] || pool[0])}”`, small: `${esc(w.name)} · ${ctx}` };
     }
+    case 'collectorShow': {
+      const w = BOARD.collectors[n.who], lv = BOARD.showLevels[n.level], sh = w.shows[n.level];
+      return { cls: 'perf perf' + n.level, big: `🎭 ${'🔥'.repeat(n.level + 1)} ${esc(lv.name.toUpperCase())}: ${esc(sh.name)}!`,
+        small: `${w.icon} “${esc(sh.line)}” · ${P(n.lender)} chi ${a} vào hũ · diễn cho ${p} xem` };
+    }
     case 'collectorHire': { const w = BOARD.collectors[n.who]; return { cls: 'collector', big: `${w.icon} ${esc(w.name)} bắt đầu theo ${p}!`, small: `${P(n.lender)} thuê đi đòi nợ ${n.rounds} vòng · mỗi vòng thu ${a}` }; }
     case 'collectorTake': { const w = BOARD.collectors[n.who]; return { cls: 'collector', big: `${w.icon} ${esc(w.name)} thu của ${p} ${a}`, small: `Trả cho ${P(n.lender)} · ${n.left ? `còn nợ ${money(n.left)}` : 'hết nợ, đi về!'}` }; }
     case 'quake': return { cls: 'quake', big: '🌋 ĐỘNG ĐẤT! 🌋', small: `${p} rút trúng thẻ động đất · cả bàn trượt chân` };
@@ -667,6 +676,26 @@ function newsText(n) {
   }
   return null;
 }
+// Cô Tư livestream bóc phốt: khung LIVE, tim và bình luận bay trên màn hình mọi người
+function liveOverlay(n) {
+  const p = playerById(n.player);
+  const box = document.createElement('div');
+  box.className = 'liveBox';
+  box.innerHTML = `<div class="liveTag">🔴 LIVE · ${Math.floor(1000 + Math.random() * 9000).toLocaleString('vi-VN')} đang xem</div><div class="liveTitle">Bóc phốt ${esc(p ? p.name : '')} quỵt nợ!!!</div>`;
+  $('three').appendChild(box);
+  const cmts = ['😂😂😂', 'trả nợ đi bạn ơi', 'hóng drama 🍿', 'ai quen người này hông?', 'share mạnh lên mọi người', 'cô Tư đỉnh quá', '+1 gạch đá 🧱', 'quỵt nợ là hông được nha', 'xin link full', '🤣 chết cười', 'nợ bao nhiêu vậy cô?', 'thả tim cho cô Tư ❤️'];
+  let k = 0;
+  const iv = setInterval(() => {
+    const e = document.createElement('div');
+    if (k % 2) { e.className = 'liveHeart'; e.textContent = ['❤️', '😂', '👍', '😮', '😡'][Math.floor(Math.random() * 5)]; e.style.right = (8 + Math.random() * 60) + 'px'; }
+    else { e.className = 'liveCmt'; e.innerHTML = `<b>${['Tèo', 'Mai', 'Tuấn', 'Hoa', 'Bảo', 'Ngân'][Math.floor(Math.random() * 6)]}</b> ${esc(cmts[Math.floor(Math.random() * cmts.length)])}`; }
+    box.appendChild(e);
+    setTimeout(() => e.remove(), 3000);
+    if (++k > 34) clearInterval(iv);
+  }, 280);
+  setTimeout(() => { clearInterval(iv); box.remove(); }, 10500);
+}
+
 function showNextNews() {
   const n = newsQueue.shift();
   const el = $('newsBanner');
@@ -679,9 +708,10 @@ function showNextNews() {
   void el.offsetWidth; el.classList.add('show');
   document.body.classList.toggle('policeFlash', n.kind === 'jail');
   document.body.classList.toggle('quakeShake', n.kind === 'quake');
-  const sfx = { jail: 'siren', badge: 'badge', quake: 'quake', bigDie: 'bigDie', collector: 'nag', collectorJail: 'nag', collectorWhine: 'nag', collectorHire: 'nag' }[n.kind];
+  if (n.kind === 'collectorShow' && n.who === 1 && n.level === 3) liveOverlay(n);
+  const sfx = { collectorShow: 'show', jail: 'siren', badge: 'badge', quake: 'quake', bigDie: 'bigDie', collector: 'nag', collectorJail: 'nag', collectorWhine: 'nag', collectorHire: 'nag' }[n.kind];
   play(sfx || (x.cls === 'good' ? 'coin' : 'pay'));
-  setTimeout(showNextNews, n.kind === 'jail' ? 3200 : n.kind.startsWith('collector') ? 3000 : 2400);
+  setTimeout(showNextNews, n.kind === 'jail' ? 3200 : n.kind === 'collectorShow' ? 4200 : n.kind.startsWith('collector') ? 3000 : 2400);
 }
 
 // Kết quả Tài Xỉu: cả bàn cùng xem
@@ -794,7 +824,7 @@ function holdIfCounting() { if (autoEndDeadline && isMyTurn()) act('holdTurn'); 
 
 function openModal(m) {
   const fresh = !modal || modal.kind !== m.kind || modal.i !== m.i;
-  if (fresh && (m.kind === 'bank' || m.kind === 'trade' || m.kind === 'credit' ||
+  if (fresh && (m.kind === 'bank' || m.kind === 'trade' || m.kind === 'credit' || m.kind === 'show' ||
     (m.kind === 'tile' && S.game.props[m.i] && S.game.props[m.i].owner === me.id))) holdIfCounting();
   modal = m;
   $('modalBody').classList.toggle('wideModal', m.kind === 'trade' || m.kind === 'stats');
@@ -804,6 +834,7 @@ function openModal(m) {
   else if (m.kind === 'donate') donateModal();
   else if (m.kind === 'credit') creditModal();
   else if (m.kind === 'stats') statsModal();
+  else if (m.kind === 'show') showModal();
   $('modal').classList.remove('hidden');
 }
 function closeModal() { modal = null; $('modal').classList.add('hidden'); }
@@ -1047,6 +1078,26 @@ function creditModal() {
       type: 'creditPropose', to: $('crTo').value, amount: Math.floor(Number($('crAmount').value)),
       rate: Number($('crRate').value), rounds: Number($('crRounds').value),
     }, res => { if (res && res.error) toast(res.error); else closeModal(); }),
+  });
+}
+
+// Cho người đòi nợ diễn: chọn 1 trong 4 mức, tiền vào hũ chung, chỉ để vui
+function showModal() {
+  const g = S.game, mine = playerById(me.id);
+  const list = g.credits.filter(c => c.lender === me.id && c.collector);
+  if (!mine || g.winner || !isMyTurn() || g.turn.showed || !list.length) return closeModal();
+  $('modalBody').innerHTML = `<div class="mhead" style="background:#8e24aa">🎭 Cho người đòi nợ diễn</div><div class="mcontent">
+    <div class="muted">Diễn liền 2 lần cho cả bàn xem. Chỉ để vui, không đổi số nợ. Tiền diễn vào hũ chung. Mỗi lượt cho diễn 1 lần.</div>
+    ${list.map(c => {
+      const w = BOARD.collectors[c.collector.who], b = playerById(c.borrower);
+      return `<h5>${w.icon} ${esc(w.name)} → ${pName(b)}</h5><div class="showList">${BOARD.showLevels.map((lv, k) => `
+        <button class="lv${k}" data-a="show" data-id="${c.id}" data-lv="${k}" ${mine.money < lv.price ? 'disabled' : ''}>
+          <b>${'🔥'.repeat(k + 1)} ${esc(lv.name)} · ${money(lv.price)}</b><small>${esc(w.shows[k].name)}</small></button>`).join('')}</div>`;
+    }).join('')}
+    <div class="mbtns"><button data-close>Đóng</button></div></div>`;
+  wireModal({
+    show: b => socket.emit('action', { type: 'collectorShow', id: Number(b.dataset.id), level: Number(b.dataset.lv) },
+      res => { if (res && res.error) toast(res.error); else closeModal(); }),
   });
 }
 

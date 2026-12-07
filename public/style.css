@@ -305,3 +305,22 @@ body.quakeShake #three { animation: quake .09s 18 alternate; }
 .hirePick button.on { outline: 3px solid #f9a825; background: #fff59d; }
 .hireRow { display: flex; gap: 6px; }
 .hireRow select { flex: 1; }
+
+/* Người đòi nợ diễn */
+#actions button.showBtn { background: #8e24aa; color: #fff; }
+.showList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 8px; }
+.showList button { text-align: left; padding: 6px 8px; line-height: 1.25; }
+.showList button small { display: block; color: #555; font-size: 12px; margin-top: 2px; }
+.showList .lv0 { background: #fff8e1; } .showList .lv1 { background: #ffe0b2; }
+.showList .lv2 { background: #ffccbc; } .showList .lv3 { background: #f8bbd0; outline: 2px solid #c2185b; }
+#newsBanner.perf { border-color: #8e24aa; background: linear-gradient(135deg, #fff, #f3e5f5); }
+#newsBanner.perf3 { animation: jailShake .12s 6 alternate; background: linear-gradient(135deg, #fff3e0, #fce4ec); }
+.liveBox { position: absolute; inset: 0; pointer-events: none; z-index: 7; overflow: hidden; }
+.liveTag { position: absolute; top: 120px; left: 12px; background: #e53935; color: #fff; font-weight: 900; padding: 4px 10px; border-radius: 6px; animation: livePulse 1s infinite; }
+.liveTitle { position: absolute; top: 152px; left: 12px; background: rgba(0,0,0,.6); color: #fff; padding: 3px 8px; border-radius: 6px; font-weight: 700; }
+.liveCmt { position: absolute; left: 12px; bottom: 90px; background: rgba(0,0,0,.55); color: #fff; padding: 4px 10px; border-radius: 14px; font-size: 13px; animation: liveUp 3s linear forwards; max-width: 70%; }
+.liveCmt b { color: #ffd54f; }
+.liveHeart { position: absolute; bottom: 80px; font-size: 28px; animation: liveFloat 3s ease-out forwards; }
+@keyframes liveUp { from { transform: translateY(0); opacity: 1; } 80% { opacity: 1; } to { transform: translateY(-180px); opacity: 0; } }
+@keyframes liveFloat { from { transform: translateY(0) scale(.6); opacity: 1; } to { transform: translateY(-300px) scale(1.3); opacity: 0; } }
+@keyframes livePulse { 50% { opacity: .6; } }

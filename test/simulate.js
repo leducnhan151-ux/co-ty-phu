@@ -120,6 +120,13 @@ for (let gi = 0; gi < GAMES; gi++) {
       }
     }
     for (const c of g.credits) if (Math.random() < 0.02) g.handle(c.borrower, { type: 'creditRepay', id: c.id, amount: 1 + rnd(c.owed) });
+    // Người cho vay (đang tới lượt) cho người đòi nợ diễn
+    for (const c of g.credits) if (c.collector && c.lender === g.current().id && Math.random() < 0.1) {
+      const l = g.player(c.lender), lv = rnd(4), price = [10, 20, 50, 80][lv], m0 = l.money, pot0 = g.pot, was = g.turn.showed;
+      const err = g.handle(l.id, { type: 'collectorShow', id: c.id, level: lv });
+      if (!was && m0 >= price && !g.auction && !g.spinUntil) { assert.strictEqual(err, null); assert.strictEqual(g.pot, pot0 + price); seen.show = (seen.show || 0) + 1; }
+      else assert(err, 'diễn sai điều kiện');
+    }
     // Người cho vay thuê người đòi nợ
     for (const c of g.credits) if (!c.collector && Math.random() < 0.05) {
       const l = g.player(c.lender), rounds = 1 + rnd(5), m0 = l.money;

@@ -147,21 +147,53 @@ const FEST_PACKS = [
 // jail: câu chửi giọng Bắc khi con nợ bị bắt vào tù; whine: than vãn khi đứng chờ ngoài tù
 const COLLECTORS = [
   { key: 'ba', icon: '👨‍🦲', name: 'Anh Ba Đầu Trọc',
+    shows: [
+      { name: 'Bẻ khớp tay', line: 'Rắc… rắc… Thấy cái tay tui chưa? Trả tiền lẹ đi!' },
+      { name: 'Xé áo khoe xăm', line: 'Nhìn kỹ hình xăm nè: chữ NỢ đó, xăm vì cưng đó!' },
+      { name: 'Gọi đàn em', line: 'Tụi bây đâu, ra đây đứng với anh coi!' },
+      { name: 'Xe độ vòng quanh bàn', line: 'Bin bin! Cả Sài Gòn biết cưng nợ tui rồi nha!' },
+    ],
     lines: ['Mua nhà đẹp ghê ta, vậy chừng nào trả tui?', 'Có tiền xây nhà mà không có tiền trả nợ hả?', 'Tui đứng đây hoài nha, đừng có giả bộ không thấy!', 'Tiền vô túi rồi thì móc ra trả tui liền!'],
     jail: ['Ối giời ơi, nợ chưa trả đã vào bóc lịch, thế tôi đòi ai bây giờ!', 'Đi tù cũng phải trả nợ nhé, đừng tưởng trốn được tôi!', 'Thôi xong, ông đứng đây canh cửa trại giam cho mà xem!'],
     whine: ['Đứng ngoài cổng trại giam muỗi đốt khắp người, khổ thân tôi chưa!', 'Bao giờ mới ra hả giời, tôi còn đi đòi nhà khác nữa!'] },
   { key: 'tu', icon: '🙎‍♀️', name: 'Cô Tư Bán Cá',
+    shows: [
+      { name: 'Bắc loa la làng', line: 'Alô alô! Bà con ra coi người ăn quỵt nè!' },
+      { name: 'Ném cá', line: 'Cho con cá ươn nè, nợ thì cũng ươn y chang!' },
+      { name: 'Bày sạp cá trước cửa', line: 'Nợ tươi đây bà con ơi, ai mua nợ hông!' },
+      { name: 'Livestream bóc phốt', line: 'Cả nhà ơi thả tim giùm em, bóc phốt người quỵt nợ nè!' },
+    ],
     lines: ['Bà con ơi coi nè, nợ chưa trả mà xây khách sạn kìa!', 'Tiền đâu mà mua đất dữ vậy? Trả tui trước đi!', 'Cá tui ươn hết rồi nè, trả tiền lẹ lên!', 'Nhận tiền rồi đó nha, tui thấy hết rồi đó nha!'],
     jail: ['Thôi xong, mất cả chì lẫn chài rồi các bác ơi!', 'Nợ ngập đầu còn vào tù ngồi, đúng là cái loại ăn quỵt!', 'Các bác xem này, vào tù để trốn nợ đấy!'],
     whine: ['Đứng chờ cả buổi, cá ở nhà thối hết rồi đây này!', 'Ra nhanh lên mà trả tiền, bà không đứng mãi được đâu!'] },
   { key: 'sau', icon: '👵', name: 'Bà Sáu Cho Vay',
+    shows: [
+      { name: 'Bấm đốt ngón tay tính lãi', line: 'Tháng này lãi, tháng sau lãi của lãi… chậc chậc.' },
+      { name: 'Gõ dép tổ ong', line: 'Bà gõ cho tỉnh nè, nhớ ra chưa con?' },
+      { name: 'Đạp xe chở bàn tính', line: 'Lạch cạch lạch cạch, lãi lên vù vù nè con ơi!' },
+      { name: 'Ăn vạ cùng hội hàng xóm', line: 'Trời ơi bà con ơi, nó quỵt tiền bà già này!' },
+    ],
     lines: ['Lãi mẹ đẻ lãi con rồi đó nghen cưng.', 'Ăn sung mặc sướng vậy mà quên bà Sáu rồi hả?', 'Bà già rồi, đừng để bà đạp xe theo hoài nghen!', 'Có tiền thì nhớ phần bà Sáu nghen con.'],
     jail: ['Vào đấy ăn cơm tù cho no, ra là trả bà ngay nhé!', 'Giời đất ơi, cho vay xong nó đi tù, bà đòi ai bây giờ!', 'Đã nghèo còn mắc cái eo, đi tù nữa thì chết!'],
     whine: ['Bà ngồi ngoài cổng tù đan len chờ đấy, đừng hòng trốn!', 'Già cả rồi còn phải đứng canh trại giam, khổ thân bà!'] },
   { key: 'bi', icon: '🧒', name: 'Bé Bi',
+    shows: [
+      { name: 'Dậm chân phồng má', line: 'Hứ! Hứ! Trả tiền đi mà!' },
+      { name: 'Lăn đùng ra khóc', line: 'Oa oa oa! Chú không trả là con khóc tới sáng luôn!' },
+      { name: 'Gọi mẹ tới', line: 'Mẹ ơiii! Chú này nè mẹ!' },
+      { name: 'Cả họ kéo tới', line: 'Ông bà bố mẹ ơi, ra đây hết đi!' },
+    ],
     lines: ['Mẹ con biểu đòi tiền nè, trả lẹ đi không con khóc á!', 'Chú mua nhà rồi kìa, mẹ con nói chú còn nợ mà!', 'Con đứng đây tới chiều luôn á, trả tiền đi chú!', 'Chú có tiền rồi kìa, đưa con mang về cho mẹ đi!'],
     jail: ['Huhu, mẹ ơi chú ấy đi tù rồi, con về kiểu gì đây!', 'Chú hư quá, mẹ cháu bảo chú phải trả tiền cơ!', 'Oa oa, chú vào tù thì ai trả tiền kẹo cho cháu!'],
     whine: ['Cháu đói rồi, chú ra nhanh lên để cháu còn về ăn cơm!', 'Mẹ ơi, chú ấy chưa ra tù, cháu đứng mỏi chân quá!'] },
+];
+
+// Giá các mức diễn: Lố, Rất lố, Siêu lố, Cực kỳ lố (tiền vào hũ chung)
+const SHOW_LEVELS = [
+  { name: 'Lố', price: 10 },
+  { name: 'Rất lố', price: 20 },
+  { name: 'Siêu lố', price: 50 },
+  { name: 'Cực kỳ lố', price: 80 },
 ];
 
 // Huy hiệu thành tích (chỉ để khoe)
@@ -185,4 +217,4 @@ const BADGES = {
   raider: { icon: '🔁', name: 'Cướp đất', desc: 'Mua lại đất của người khác' },
 };
 
-module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS };
+module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS };

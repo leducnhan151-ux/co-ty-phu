@@ -1,12 +1,13 @@
 // Bàn cờ 3D dùng Three.js
 import * as THREE from 'three';
+import { startPerf, runPerf, endPerf, updatePerfParts } from './perform.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
 
 const C = 1.6;                 // cạnh ô góc
 const W = 1;                   // bề ngang ô thường
 const SIZE = 2 * C + 9 * W;    // 12.2
-const HALF = SIZE / 2;
+export const HALF = SIZE / 2;
 const TEX = 2048;              // độ phân giải texture mặt bàn
 const PX = TEX / SIZE;
 const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
@@ -217,7 +218,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function emojiTexture(emoji, size = 128) {
+export function emojiTexture(emoji, size = 128) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
@@ -230,7 +231,7 @@ function emojiTexture(emoji, size = 128) {
   return tex;
 }
 
-function textSprite(text, color) {
+export function textSprite(text, color) {
   const c = document.createElement('canvas');
   c.width = 320; c.height = 96;
   const ctx = c.getContext('2d');
@@ -278,7 +279,7 @@ function dieQuaternion(v, yaw) {
 }
 
 // ---------- Công trình theo cấp ----------
-function mat(color, opts = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...opts }); }
+export function mat(color, opts = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...opts }); }
 function box(w, h, d, material, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   m.position.set(x, y + h / 2, z);
@@ -349,7 +350,8 @@ export function makeCollector(key) {
   };
   u.legL = leg(1); u.legR = leg(-1);
   // thân
-  const body = add(g, new THREE.CylinderGeometry(0.13, 0.15, 0.32, 14), m(C.shirt), 0, 0.46, 0);
+  const body = u.body = add(g, new THREE.CylinderGeometry(0.13, 0.15, 0.32, 14), m(C.shirt), 0, 0.46, 0);
+  u.props = [];
   // tay (khớp ở vai)
   const arm = side => {
     const j = new THREE.Group(); j.position.set(side * 0.17, 0.59, 0); g.add(j);
@@ -368,32 +370,32 @@ export function makeCollector(key) {
   add(head, new THREE.BoxGeometry(hr * 0.6, 0.014, 0.01), m('#8d1c1c'), 0, hr * 0.45, hr * 0.98);   // miệng
   if (key === 'ba') {
     // kính đen, dây chuyền vàng, xăm trên ngực
-    add(head, new THREE.BoxGeometry(0.2, 0.045, 0.03), m('#000', { roughness: 0.1, metalness: 0.5 }), 0, hr * 0.92, hr * 0.95);
+    u.glasses = add(head, new THREE.BoxGeometry(0.2, 0.045, 0.03), m('#000', { roughness: 0.1, metalness: 0.5 }), 0, hr * 0.92, hr * 0.95);
     const chain = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 8, 24), m('#ffc400', { metalness: 0.9, roughness: 0.2, emissive: '#5a4300' }));
-    chain.position.set(0, 0.58, 0.07); chain.rotation.x = 1.2; g.add(chain);
+    chain.position.set(0, 0.58, 0.07); chain.rotation.x = 1.2; g.add(chain); u.props.push(chain);
   } else if (key === 'tu') {
     // búi tóc, loa cầm tay, con cá
     add(head, new THREE.SphereGeometry(hr * 1.02, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m('#1b1b1b'), 0, hr * 0.85, -0.01);
     add(head, new THREE.SphereGeometry(0.06, 12, 10), m('#1b1b1b'), 0, hr * 1.7, -0.06);
     const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 14, 1, true), m('#fdd835', { side: THREE.DoubleSide }));
-    horn.position.set(0, -0.3, 0.08); horn.rotation.x = -Math.PI / 2; u.armR.add(horn);
+    horn.position.set(0, -0.3, 0.08); horn.rotation.x = -Math.PI / 2; u.armR.add(horn); u.props.push(horn); u.horn = horn;
     const fish = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), m('#90a4ae', { metalness: 0.4 }));
-    fish.scale.set(0.6, 0.6, 2); fish.position.set(0, -0.3, 0.05); u.armL.add(fish);
+    fish.scale.set(0.6, 0.6, 2); fish.position.set(0, -0.3, 0.05); u.armL.add(fish); u.props.push(fish);
   } else if (key === 'sau') {
     // nón lá, tóc bạc, giỏ xách
     add(head, new THREE.SphereGeometry(hr * 1.02, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m('#e0e0e0'), 0, hr * 0.85, -0.01);
     const hat = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.16, 24), m('#e8d29a', { roughness: 0.9 }));
     hat.position.y = hr * 1.85; hat.castShadow = true; head.add(hat);
     const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.08, 12), m('#a1887f'));
-    bag.position.set(0, -0.32, 0); u.armL.add(bag);
+    bag.position.set(0, -0.32, 0); u.armL.add(bag); u.props.push(bag);
   } else if (key === 'bi') {
     // mũ lưỡi trai, kẹo mút
     add(head, new THREE.SphereGeometry(hr * 1.04, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m('#e53935'), 0, hr * 0.95, 0);
     add(head, new THREE.BoxGeometry(0.16, 0.02, 0.12), m('#e53935'), 0, hr * 1.05, hr + 0.03);
     const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), m('#fff'));
-    stick.position.set(0, -0.33, 0.02); u.armL.add(stick);
+    stick.position.set(0, -0.33, 0.02); u.armL.add(stick); u.props.push(stick);
     const pop = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.02, 8, 16), m('#ff4081', { emissive: '#5a0020' }));
-    pop.position.set(0, -0.42, 0.02); u.armL.add(pop);
+    pop.position.set(0, -0.42, 0.02); u.armL.add(pop); u.props.push(pop);
   }
   // tờ giấy nợ trên tay phải (trừ cô Tư đang cầm loa)
   if (key !== 'tu') {
@@ -407,7 +409,7 @@ export function makeCollector(key) {
       makeCollector.billTex = new THREE.CanvasTexture(c); makeCollector.billTex.colorSpace = THREE.SRGBColorSpace;
     }
     const bill = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.17), new THREE.MeshBasicMaterial({ map: makeCollector.billTex, side: THREE.DoubleSide }));
-    bill.position.set(0, -0.34, 0.04); u.armR.add(bill); u.bill = bill;
+    bill.position.set(0, -0.34, 0.04); u.armR.add(bill); u.bill = bill; u.props.push(bill);
   }
   // bóng dưới chân
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false }));
@@ -417,8 +419,11 @@ export function makeCollector(key) {
 }
 
 export class Board3D {
-  constructor(container, board, { onTileClick, onStep } = {}) {
+  constructor(container, board, { onTileClick, onStep, onSfx } = {}) {
     this.onStep = onStep;
+    this.onSfx = onSfx || (() => {});
+    this.showSeq = null;
+    this.perfParts = [];
     this.floaters = [];        // hiệu ứng bay (biểu cảm, tiền, đồng xu)
     this.prevMoney = null;
     this.follow = localStorage.getItem('ctp_follow') !== 'off';
@@ -933,6 +938,7 @@ export class Board3D {
     this.updateBigDie(game);
     this.updateTokens(game, meId);
     this.updateCollectors(game);
+    this.updateShow(game);
     this.updateBuildings(game);
     this.updateDice(game);
     this.moneyEffects(game);
@@ -1020,7 +1026,7 @@ export class Board3D {
     for (const [id, tk] of this.tokens) {
       const q = this.squash.get(id);
       const hit = q != null && (!this.giant || (this.giant.k ?? 0) >= q.u);
-      const want = hit ? 0.22 : 1;
+      const want = hit ? 0.22 : tk.bonkUntil && performance.now() < tk.bonkUntil ? 0.45 : 1;
       const s = tk.group.scale.y;
       tk.group.scale.y = s + (want - s) * Math.min(1, dt * (hit ? 18 : 4));
       tk.group.scale.x = tk.group.scale.z = 1 + (1 - tk.group.scale.y) * 0.5;
@@ -1039,7 +1045,7 @@ export class Board3D {
     const want = new Map();
     for (const c of game.credits) if (c.collector) want.set(c.borrower, c.collector.who);
     for (const [id, k] of this.collectors) {
-      if (want.get(id) !== k.who) { this.scene.remove(k.group); this.collectors.delete(id); }
+      if (want.get(id) !== k.who) { if (k.perf) endPerf(this, k); this.scene.remove(k.group); this.collectors.delete(id); }
     }
     for (const [id, who] of want) {
       const p = game.players.find(x => x.id === id);
@@ -1058,6 +1064,16 @@ export class Board3D {
     }
   }
 
+  // Màn diễn mới của người đòi nợ (người cho vay vừa trả tiền)
+  updateShow(game) {
+    const s = game.show, seq = s ? s.seq : 0;
+    if (this.showSeq === null) { this.showSeq = seq; return; }
+    if (seq === this.showSeq) return;
+    this.showSeq = seq;
+    const k = this.collectors.get(s.debtor);
+    if (k) startPerf(this, k, this.board.collectors[s.who].key, s.level);
+  }
+
   updateCollectorsFrame(dt, time) {
     for (const [id, k] of this.collectors) {
       const tk = this.tokens.get(id);
@@ -1067,6 +1083,7 @@ export class Board3D {
       k.born = Math.min(1, k.born + dt * 2.5);
       g.scale.setScalar(u.size * (k.born < 1 ? 1 - Math.pow(1 - k.born, 3) * Math.cos(k.born * 9) : 1));
       const pawn = tk.group.position.clone().setY(0);
+      if (k.perf) { runPerf(this, k, tk, pawn, dt, time); continue; }
       const busy = tk.anim || tk.queue.length || tk.arrested;
       const jail = k.inJail && !tk.arrested;
       let base;
@@ -1524,6 +1541,7 @@ export class Board3D {
     }
     this.updateSquash(dt);
     this.updateCollectorsFrame(dt, time);
+    updatePerfParts(this, dt);
     this.updateGiant(dt);
     if (this.quakeT != null) {
       // động đất: cả bàn nghiêng lắc, tắt dần
