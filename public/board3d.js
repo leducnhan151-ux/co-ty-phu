@@ -326,6 +326,96 @@ function makeBuilding(level, groupColor) {
 }
 
 // ---------- Lớp chính ----------
+// ---------- Nhân vật đòi nợ 3D (ghép từ khối đơn giản) ----------
+// Mặt hướng về +z. userData: head, armL, armR, legL, legR (xoay quanh khớp vai/hông), size
+export function makeCollector(key) {
+  const SKIN = '#f1c27d';
+  const C = {
+    ba:  { shirt: '#212121', pants: '#37474f', size: 1.0 },
+    tu:  { shirt: '#e91e63', pants: '#4e342e', size: 0.95 },
+    sau: { shirt: '#5d4037', pants: '#212121', size: 0.9 },
+    bi:  { shirt: '#29b6f6', pants: '#1565c0', size: 0.72 },
+  }[key] || { shirt: '#666', pants: '#333', size: 1 };
+  const g = new THREE.Group(), u = g.userData;
+  const m = (c, o) => mat(c, o);
+  const add = (parent, geo, material, x, y, z) => { const o = new THREE.Mesh(geo, material); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+  const kid = key === 'bi';
+  // chân (khớp ở hông)
+  const leg = side => {
+    const j = new THREE.Group(); j.position.set(side * 0.075, 0.3, 0); g.add(j);
+    add(j, new THREE.CylinderGeometry(0.045, 0.04, 0.27, 10), m(C.pants), 0, -0.14, 0);
+    add(j, new THREE.BoxGeometry(0.08, 0.05, 0.13), m(key === 'sau' ? '#8d6e63' : '#111'), 0, -0.28, 0.03);
+    return j;
+  };
+  u.legL = leg(1); u.legR = leg(-1);
+  // thân
+  const body = add(g, new THREE.CylinderGeometry(0.13, 0.15, 0.32, 14), m(C.shirt), 0, 0.46, 0);
+  // tay (khớp ở vai)
+  const arm = side => {
+    const j = new THREE.Group(); j.position.set(side * 0.17, 0.59, 0); g.add(j);
+    const bare = key === 'ba';   // anh Ba mặc ba lỗ, tay xăm kín
+    add(j, new THREE.CylinderGeometry(0.035, 0.032, 0.25, 8), m(bare ? '#3e5f8a' : C.shirt), 0, -0.12, 0);
+    add(j, new THREE.SphereGeometry(0.04, 10, 8), m(SKIN), 0, -0.26, 0);
+    return j;
+  };
+  u.armL = arm(1); u.armR = arm(-1);
+  // đầu
+  const head = u.head = new THREE.Group(); head.position.y = 0.6; g.add(head);
+  const hr = kid ? 0.15 : 0.12;
+  add(head, new THREE.SphereGeometry(hr, 20, 16), m(SKIN, { roughness: key === 'ba' ? 0.25 : 0.7 }), 0, hr * 0.8, 0);
+  const eyes = m('#111');
+  for (const sx of [-1, 1]) add(head, new THREE.SphereGeometry(kid ? 0.022 : 0.017, 8, 6), eyes, sx * hr * 0.38, hr * 0.9, hr * 0.92);
+  add(head, new THREE.BoxGeometry(hr * 0.6, 0.014, 0.01), m('#8d1c1c'), 0, hr * 0.45, hr * 0.98);   // miệng
+  if (key === 'ba') {
+    // kính đen, dây chuyền vàng, xăm trên ngực
+    add(head, new THREE.BoxGeometry(0.2, 0.045, 0.03), m('#000', { roughness: 0.1, metalness: 0.5 }), 0, hr * 0.92, hr * 0.95);
+    const chain = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 8, 24), m('#ffc400', { metalness: 0.9, roughness: 0.2, emissive: '#5a4300' }));
+    chain.position.set(0, 0.58, 0.07); chain.rotation.x = 1.2; g.add(chain);
+  } else if (key === 'tu') {
+    // búi tóc, loa cầm tay, con cá
+    add(head, new THREE.SphereGeometry(hr * 1.02, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m('#1b1b1b'), 0, hr * 0.85, -0.01);
+    add(head, new THREE.SphereGeometry(0.06, 12, 10), m('#1b1b1b'), 0, hr * 1.7, -0.06);
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 14, 1, true), m('#fdd835', { side: THREE.DoubleSide }));
+    horn.position.set(0, -0.3, 0.08); horn.rotation.x = -Math.PI / 2; u.armR.add(horn);
+    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), m('#90a4ae', { metalness: 0.4 }));
+    fish.scale.set(0.6, 0.6, 2); fish.position.set(0, -0.3, 0.05); u.armL.add(fish);
+  } else if (key === 'sau') {
+    // nón lá, tóc bạc, giỏ xách
+    add(head, new THREE.SphereGeometry(hr * 1.02, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m('#e0e0e0'), 0, hr * 0.85, -0.01);
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.16, 24), m('#e8d29a', { roughness: 0.9 }));
+    hat.position.y = hr * 1.85; hat.castShadow = true; head.add(hat);
+    const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.08, 12), m('#a1887f'));
+    bag.position.set(0, -0.32, 0); u.armL.add(bag);
+  } else if (key === 'bi') {
+    // mũ lưỡi trai, kẹo mút
+    add(head, new THREE.SphereGeometry(hr * 1.04, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m('#e53935'), 0, hr * 0.95, 0);
+    add(head, new THREE.BoxGeometry(0.16, 0.02, 0.12), m('#e53935'), 0, hr * 1.05, hr + 0.03);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), m('#fff'));
+    stick.position.set(0, -0.33, 0.02); u.armL.add(stick);
+    const pop = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.02, 8, 16), m('#ff4081', { emissive: '#5a0020' }));
+    pop.position.set(0, -0.42, 0.02); u.armL.add(pop);
+  }
+  // tờ giấy nợ trên tay phải (trừ cô Tư đang cầm loa)
+  if (key !== 'tu') {
+    if (!makeCollector.billTex) {
+      const c = document.createElement('canvas'); c.width = 96; c.height = 128;
+      const x = c.getContext('2d');
+      x.fillStyle = '#fffde7'; x.fillRect(0, 0, 96, 128);
+      x.strokeStyle = '#999'; x.lineWidth = 3; x.strokeRect(2, 2, 92, 124);
+      x.fillStyle = '#c62828'; x.font = `900 44px ${FONT}`; x.textAlign = 'center'; x.fillText('NỢ', 48, 58);
+      x.fillStyle = '#555'; for (let k = 0; k < 4; k++) x.fillRect(14, 76 + k * 12, 68 - (k % 2) * 20, 4);
+      makeCollector.billTex = new THREE.CanvasTexture(c); makeCollector.billTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    const bill = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.17), new THREE.MeshBasicMaterial({ map: makeCollector.billTex, side: THREE.DoubleSide }));
+    bill.position.set(0, -0.34, 0.04); u.armR.add(bill); u.bill = bill;
+  }
+  // bóng dưới chân
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; g.add(sh);
+  u.size = C.size * 1.3;
+  return g;
+}
+
 export class Board3D {
   constructor(container, board, { onTileClick, onStep } = {}) {
     this.onStep = onStep;
@@ -943,7 +1033,8 @@ export class Board3D {
     }
   }
 
-  // ---------- Người đòi nợ thuê: đứng cạnh con nợ (ở tù thì đứng ngoài cổng tù) ----------
+  // ---------- Người đòi nợ thuê: nhân vật 3D đi theo con nợ ----------
+  // Con nợ đi thì chạy theo; con nợ đứng yên thì đi vòng quanh, xoay, nhảy, giơ nắm đấm, vẫy giấy nợ; ở tù thì đi tới đi lui ngoài cổng
   updateCollectors(game) {
     const want = new Map();
     for (const c of game.credits) if (c.collector) want.set(c.borrower, c.collector.who);
@@ -955,20 +1046,12 @@ export class Board3D {
       if (!p || p.bankrupt) continue;
       let k = this.collectors.get(id);
       if (!k) {
-        const w = this.board.collectors[who];
-        const group = new THREE.Group();
-        const body = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(w.icon) }));
-        body.scale.set(0.62, 0.62, 0.62); body.position.y = 0.42;
-        const bill = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🧾'), transparent: true }));
-        bill.scale.set(0.3, 0.3, 0.3); bill.position.set(0.2, 0.85, 0);
-        const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.18, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
-        shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
-        group.add(body, bill, shadow);
-        group.userData = { body, bill };
+        const group = makeCollector(this.board.collectors[who].key);
         const tk = this.tokens.get(id);
-        if (tk) group.position.copy(tk.group.position);
+        if (tk) group.position.copy(tk.group.position).add(new THREE.Vector3(0.6, 0, 0.6));
+        group.scale.setScalar(0.01);
         this.scene.add(group);
-        k = { group, who };
+        k = { group, who, mode: 0, modeT: 0, phase: Math.random() * 6, born: 0 };
         this.collectors.set(id, k);
       }
       k.inJail = p.inJail;
@@ -979,25 +1062,63 @@ export class Board3D {
     for (const [id, k] of this.collectors) {
       const tk = this.tokens.get(id);
       if (!tk) continue;
-      let target;
-      if (k.inJail && !tk.arrested) {
-        // đứng ngoài ô tù, phía trong bàn cờ
-        const g = tileGeom(10);
-        target = new THREE.Vector3(g.cx + 0.95, 0, g.cz - 0.95);
+      const g = k.group, u = g.userData;
+      // mới thuê: nhân vật bật lên từ mặt bàn
+      k.born = Math.min(1, k.born + dt * 2.5);
+      g.scale.setScalar(u.size * (k.born < 1 ? 1 - Math.pow(1 - k.born, 3) * Math.cos(k.born * 9) : 1));
+      const pawn = tk.group.position.clone().setY(0);
+      const busy = tk.anim || tk.queue.length || tk.arrested;
+      const jail = k.inJail && !tk.arrested;
+      let base;
+      if (jail) {
+        const t = tileGeom(10);
+        base = new THREE.Vector3(t.cx + 0.95, 0, t.cz - 0.95);   // ngoài cổng tù, phía trong bàn
       } else {
-        // đứng sau lưng con nợ, lệch về phía trong bàn
-        const p = tk.group.position;
-        const toCenter = new THREE.Vector3(-p.x, 0, -p.z).normalize();
-        target = p.clone().setY(0).addScaledVector(toCenter, 0.55).add(new THREE.Vector3(toCenter.z * 0.3, 0, -toCenter.x * 0.3));
+        const toC = new THREE.Vector3(-pawn.x, 0, -pawn.z).normalize();
+        base = pawn.clone().addScaledVector(toC, 0.6);
       }
-      const g = k.group;
-      const before = g.position.clone();
-      g.position.lerp(target, 1 - Math.exp(-dt * 3.2));
-      const moving = before.distanceTo(g.position) > 0.002;
-      g.position.y = moving ? Math.abs(Math.sin(time * 14)) * 0.12 : 0;
-      // than vãn / réo: lắc người, tờ giấy nợ phe phẩy
-      g.userData.body.material.rotation = k.inJail ? Math.sin(time * 6) * 0.25 : Math.sin(time * 3) * 0.08;
-      g.userData.bill.position.y = 0.85 + Math.sin(time * 5) * 0.06;
+      let target = base, act = 'walk';
+      if (!busy) {
+        // đứng yên lâu thì đổi trò mỗi ~3 giây
+        k.modeT += dt;
+        if (k.modeT > 3.2) { k.modeT = 0; k.mode = (k.mode + 1 + Math.floor(Math.random() * 3)) % 5; }
+        const t = time + k.phase;
+        const modes = jail ? ['pace', 'stomp', 'pace', 'fist', 'spin'] : ['circle', 'spin', 'jump', 'fist', 'pace'];
+        act = modes[k.mode];
+        if (act === 'circle') {
+          const r = 0.55, a = t * 1.6;
+          target = pawn.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+        } else if (act === 'pace') {
+          const side = jail ? new THREE.Vector3(1, 0, 1).normalize() : new THREE.Vector3(base.z - pawn.z, 0, pawn.x - base.x).normalize();
+          target = base.clone().addScaledVector(side, Math.sin(t * 1.8) * 0.45);
+        }
+      } else k.modeT = 3.2;   // vừa dừng là múa ngay
+      const before = g.position.clone().setY(0);
+      const cur = before.clone().lerp(target, 1 - Math.exp(-dt * (act === 'circle' ? 9 : 4)));
+      const vel = cur.clone().sub(before);
+      const speed = vel.length() / Math.max(dt, 1e-3);
+      g.position.set(cur.x, 0, cur.z);
+      // hướng mặt: theo hướng đi, đứng yên thì nhìn con nợ
+      let yaw = g.rotation.y;
+      if (act === 'spin') yaw += dt * 9;
+      else if (speed > 0.15) yaw = Math.atan2(vel.x, vel.z);
+      else { const d = pawn.clone().sub(cur); if (d.lengthSq() > 1e-4) yaw = Math.atan2(d.x, d.z); }
+      if (act !== 'spin') { let dy = yaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 10); }
+      else g.rotation.y = yaw;
+      // tay chân
+      const t = time + k.phase, walk = Math.min(1, speed * 1.5);
+      const swing = Math.sin(t * 14) * 0.8 * walk;
+      u.legL.rotation.x = swing; u.legR.rotation.x = -swing;
+      let aL = -swing * 0.8, aR = swing * 0.8, zL = 0.15, zR = -0.15, hop = Math.abs(Math.sin(t * 14)) * 0.05 * walk;
+      if (act === 'spin') { zL = 1.4; zR = -1.4; aL = aR = 0; hop = Math.abs(Math.sin(t * 6)) * 0.08; }
+      else if (act === 'jump') { hop = Math.max(0, Math.sin(t * 7)) * 0.35; aL = aR = -2.6 + Math.sin(t * 14) * 0.3; zL = 0.3; zR = -0.3; u.legL.rotation.x = u.legR.rotation.x = hop > 0.05 ? -0.5 : 0; }
+      else if (act === 'fist') { aR = -2.7 + Math.sin(t * 16) * 0.45; aL = -0.4; zR = -0.2; hop = Math.abs(Math.sin(t * 8)) * 0.04; }   // giơ nắm đấm, lắc lắc
+      else if (act === 'stomp') { const st = Math.max(0, Math.sin(t * 9)); u.legL.rotation.x = -st * 0.9; aL = aR = -0.9 + Math.sin(t * 9) * 0.4; zL = 0.6; zR = -0.6; hop = 0; }
+      else if (act === 'circle' || act === 'pace') { aR = -2.2 + Math.sin(t * 10) * 0.5; }   // vừa đi vừa vẫy giấy nợ
+      u.armL.rotation.x = aL; u.armR.rotation.x = aR; u.armL.rotation.z = zL; u.armR.rotation.z = zR;
+      u.head.rotation.z = Math.sin(t * 5) * 0.12;
+      g.position.y = hop;
+      if (u.bill) u.bill.rotation.z = Math.sin(t * 12) * 0.4;
     }
   }
 
