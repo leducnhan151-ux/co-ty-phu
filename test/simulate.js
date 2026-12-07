@@ -120,6 +120,13 @@ for (let gi = 0; gi < GAMES; gi++) {
       }
     }
     for (const c of g.credits) if (Math.random() < 0.02) g.handle(c.borrower, { type: 'creditRepay', id: c.id, amount: 1 + rnd(c.owed) });
+    // Người cho vay thuê người đòi nợ
+    for (const c of g.credits) if (!c.collector && Math.random() < 0.05) {
+      const l = g.player(c.lender), rounds = 1 + rnd(5), m0 = l.money;
+      const err = g.handle(l.id, { type: 'collectorHire', id: c.id, who: rnd(4), rounds });
+      if (m0 >= rounds * 20) { assert.strictEqual(err, null); assert.strictEqual(l.money, m0 - rounds * 20); seen.hire = (seen.hire || 0) + 1; }
+      else assert(err, 'không đủ tiền thuê');
+    }
     if (g.winner) break;
     // Tung bằng cách bấm Tung rồi Dừng (hoặc để tự dừng)
     if (g.turn.phase === 'roll' && !g.spinUntil && Math.random() < 0.3 && g.current().money >= 0) {
@@ -262,6 +269,14 @@ for (let gi = 0; gi < GAMES; gi++) {
       }
     }
     for (const s of Object.values(g.props)) assert(s.houses >= 0 && s.houses <= 5);
+    for (const c of g.credits) {
+      assert(c.owed > 0, 'khoản nợ đã hết phải bị xoá');
+      if (c.collector) assert(c.collector.roundsLeft >= 1 && c.collector.roundsLeft <= 5 && c.collector.per >= 1, 'người đòi nợ sai');
+    }
+    for (const pl of g.players) assert(pl.flat === 0 || (pl.flat === 1 && !pl.bankrupt), 'bẹp dí sai');
+    if (!g.winner) assert.strictEqual(g.players[g.cur].flat, 0, 'người bị bẹp không được tới lượt');
+    if (g.quake && g.quake.seq !== seen.lastQuake) { seen.lastQuake = g.quake.seq; seen.quake = (seen.quake || 0) + 1; }
+    if (g.bigDie && g.bigDie.seq !== seen.lastBig) { seen.lastBig = g.bigDie.seq; seen.bigDie = (seen.bigDie || 0) + 1; }
     if (!g.winner) assert(!g.players[g.cur].bankrupt, 'lượt thuộc người phá sản');
     if (g.settings.limitRounds) assert(g.round <= g.settings.limitRounds || g.winner);
     JSON.stringify(g.toJSON());
@@ -273,4 +288,5 @@ for (let gi = 0; gi < GAMES; gi++) {
 }
 console.log(`OK: ${GAMES} ván, trung bình ${(totalTurns / GAMES).toFixed(0)} lượt/ván`);
 console.log('Lý do thắng:', reasons);
+delete seen.lastQuake; delete seen.lastBig;
 console.log('Số lần gặp:', seen);

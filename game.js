@@ -1,5 +1,5 @@
 'use strict';
-const { TILES, GROUPS, CHANCE, CHEST, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES } = require('./board');
+const { TILES, GROUPS, CHANCE, CHEST, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS } = require('./board');
 
 const START_MONEY = 1500;
 const GO_SALARY = 200;
@@ -12,6 +12,10 @@ const LOAN_INTEREST = 0.1;    // lãi 10% mỗi lần qua Bắt đầu
 const LOAN_ROUNDS = 5;        // mỗi khoản vay ngân hàng có hạn trả gốc 5 vòng
 const BUY_BUILD_MAX = 2;       // vừa mua đất: được xây thẳng tới Nhà phố
 const POT_STEP = 2.5;         // nổ hũ: tổng 2 xúc xắc × 2,5% (tối đa 30%)
+const COLLECTOR_FEE = 20;     // thuê người đòi nợ: 20tr mỗi vòng, trả trọn gói lúc thuê
+const COLLECTOR_MAX = 5;      // thuê tối đa 5 vòng mỗi lần
+const COLLECT_PCT = 10;       // cuối mỗi vòng tự thu 10% tổng nợ lúc thuê
+const BIG_DIE_CHANCE = 0.1;   // đầu mỗi vòng 10% có xúc xắc khổng lồ lăn qua một cạnh bàn
 const AUCTION_MS = 12000;     // thời gian đấu giá ban đầu
 const AUCTION_BID_MS = 7000;  // mỗi lần trả giá, đồng hồ còn ít nhất 7 giây
 const SIDES = [[0, 10], [10, 20], [20, 30], [30, 40]];
@@ -35,7 +39,7 @@ const BET_MIN = 50, BET_MAX = 500;
 const HELD_MAX = 2;            // giữ tối đa 2 thẻ để dành
 const HELD_TURNS = 5;          // sau 5 lượt của mình chưa mở thì tự mở       // chủ nợ có 30 giây để chọn ô đất khi con nợ quá hạn
 // Hành động làm được bất cứ lúc nào (kể cả lúc đang đấu giá, đang tung xúc xắc)
-const ANYTIME = ['donate', 'creditPropose', 'creditAccept', 'creditDecline', 'creditCancel', 'creditRepay', 'creditSeize', 'creditDue'];
+const ANYTIME = ['donate', 'creditPropose', 'creditAccept', 'creditDecline', 'creditCancel', 'creditRepay', 'creditSeize', 'creditDue', 'collectorHire'];
 
 function normalizeSettings(input = {}, base = DEFAULT_SETTINGS) {
   const s = { ...base };
@@ -72,7 +76,7 @@ class Game {
     this.players = shuffle(members.map(m => ({
       id: m.id, name: m.name, color: m.color, zodiac: m.zodiac ?? 0,
       money: START_MONEY, loan: 0, bankLoans: [], pos: 0, inJail: false, jailTurns: 0,
-      jailCards: [], heldCards: [], badges: [], betStreak: 0, bankrupt: false, debtTo: null, debtLast: 0,
+      jailCards: [], heldCards: [], badges: [], betStreak: 0, bankrupt: false, debtTo: null, debtLast: 0, flat: 0,
       stats: { rentPaid: 0, rentGot: 0, jail: 0, bought: 0, buildSpent: 0, borrowed: 0, interest: 0,
         cards: 0, passGo: 0, maxMoney: START_MONEY, auctionsWon: 0, auctionsSold: 0, donated: 0, received: 0, p2pLent: 0, p2pBorrowed: 0, seized: 0, buyouts: 0, trades: 0, taxPaid: 0 },
     })));
@@ -115,6 +119,11 @@ class Game {
     this.seizures = [];     // khoản vay bạn đến hạn: chủ nợ chọn đòi tiền hay siết đất { id, lender, borrower, remaining, stage: 'choose'|'seize', endsAt }
     this.potRoll = null;    // lần nổ hũ gần nhất { seq, player, dice, pct, amount, left }
     this.potSeq = 0;
+    this.quake = null;      // động đất gần nhất { seq, moves: [{ id, from, to }] }
+    this.quakeSeq = 0;
+    this.bigDie = null;     // xúc xắc khổng lồ gần nhất { seq, side, crushed: [id] }
+    this.bigDieSeq = 0;
+    this.nagged = new Set(); // con nợ đã bị réo trong thao tác này (mỗi thao tác réo tối đa 1 lần)
     this.creditSeq = 0;
     this.tradeSeq = 0;
     this.turn = this.newTurn();
@@ -136,6 +145,13 @@ class Game {
 
   // ---------- Dispatcher ----------
   handle(pid, a) {
+    const snap = this.nagSnap();
+    const err = this.dispatch(pid, a);
+    if (!err) this.nagFlush(snap, a.type);
+    return err;
+  }
+
+  dispatch(pid, a) {
     if (this.winner) return 'Ván đã kết thúc';
     const p = this.player(pid);
     if (!p) return 'Bạn không ở trong ván này';
@@ -160,6 +176,7 @@ class Game {
       case 'creditRepay': err = this.creditRepay(p, Number(a.id), Number(a.amount)); break;
       case 'creditSeize': err = this.creditSeize(p, Number(a.id), idx); break;
       case 'creditDue': err = this.creditDue(p, Number(a.id), a.how); break;
+      case 'collectorHire': err = this.collectorHire(p, Number(a.id), Number(a.who), Number(a.rounds)); break;
       case 'buy': err = this.buy(p); break;
       case 'cardDraw': err = this.cardDraw(p); break;
       case 'cardKeep': err = this.cardKeep(p); break;
@@ -207,6 +224,13 @@ class Game {
 
   // Gọi định kỳ bởi server. Trả về true nếu trạng thái thay đổi.
   tick() {
+    const snap = this.nagSnap();
+    const changed = this.tickOnce();
+    if (changed) this.nagFlush(snap, 'tick');
+    return changed;
+  }
+
+  tickOnce() {
     if (this.winner) return false;
     const now = this.now();
     if (this.settings.limitMinutes && now - this.startedAt >= this.settings.limitMinutes * 60000) {
@@ -393,6 +417,7 @@ class Game {
     p.stats.bought++;
     this.award(p, 'firstBuy');
     this.addLog(`🏠 ${p.name} mua ${t.name} giá ${t.price}tr.`);
+    this.nag(p, 'buy');
     if (t.type === 'property') { this.turn.buildTile = pd.tile; this.turn.buildMax = BUY_BUILD_MAX; } // mua xong được xây luôn, tối đa Nhà phố
     this.turn.pending = null;
     this.afterAction();
@@ -475,6 +500,12 @@ class Game {
       if (this.winner) return;
     }
     const p = this.current();
+    if (p.flat > 0) {
+      // bị xúc xắc khổng lồ đè bẹp: mất lượt này
+      p.flat--;
+      this.addLog(`🫓 ${p.name} còn bẹp dí vì bị xúc xắc khổng lồ đè, mất lượt.`);
+      return this.nextTurn();
+    }
     this.addLog(`— Lượt của ${p.name}${p.inJail ? ' (đang ở tù)' : ''} —`);
     this.resetTimer();
     // Thẻ để dành: đếm lùi mỗi lượt, hết hạn thì tự mở đầu lượt (đang ở tù thì chờ ra tù)
@@ -496,6 +527,7 @@ class Game {
   // ---------- Sự kiện mỗi vòng ----------
   startRound() {
     this.addLog(`══ Vòng ${this.round}${this.settings.limitRounds ? '/' + this.settings.limitRounds : ''} ══`);
+    this.runCollectors();
     this.collectDueCredits();
     this.collectBankLoans();
     if (this.festival != null && this.festivalUntil != null && this.round >= this.festivalUntil) {
@@ -503,6 +535,7 @@ class Game {
       this.festival = null; this.festivalUntil = null;
     }
     if (!this.settings.events) { this.event = null; return; }
+    if (Math.random() < BIG_DIE_CHANCE) this.rollBigDie();
     let def;
     do { def = EVENTS[Math.floor(Math.random() * EVENTS.length)]; } while (this.event && def.key === this.event.key && EVENTS.length > 1);
     const e = { key: def.key, icon: def.icon, name: def.name, text: def.text, round: this.round };
@@ -556,6 +589,13 @@ class Game {
     p.stats.jail++;
     this.turn.extraRoll = false;
     this.addLog(`🚔 ${p.name} vào tù!`);
+    const c = this.credits.find(x => x.borrower === p.id && x.collector);
+    if (c) {
+      const who = COLLECTORS[c.collector.who];
+      const line = Math.floor(Math.random() * who.jail.length);
+      this.headline('collectorJail', { player: p.id, lender: c.lender, who: c.collector.who, line });
+      this.addLog(`🧾 ${who.name}: "${who.jail[line]}"`);
+    }
   }
 
   land(p, dice) {
@@ -689,6 +729,7 @@ class Game {
         if (total > 0) { this.addLog(`${p.name} trả ${total}tr tiền sửa chữa.`); this.toPot(p, total); }
         break;
       }
+      case 'quake': this.doQuake(p); break;
       case 'payEach': others.forEach(o => this.pay(p, c.amount, o)); break;
       case 'collectEach': others.forEach(o => this.pay(o, c.amount, p)); break;
     }
@@ -759,6 +800,7 @@ class Game {
     this.props[idx].houses++;
     this.turn.pending = null;
     this.addLog(`🏗️ ${p.name} xây miễn phí ${TILES[idx].name} lên ${LEVELS[this.props[idx].houses]}.`);
+    this.nag(p, 'build');
     this.afterAction();
     return null;
   }
@@ -831,6 +873,7 @@ class Game {
     p.stats.buyouts++;
     this.addLog(`🔁 ${p.name} mua lại ${t.name} từ ${owner.name} với giá ${price}tr!`);
     this.headline('buyout', { player: p.id, owner: owner.id, tile: idx, amount: price });
+    this.nag(p, 'buy');
     this.award(p, 'raider');
     this.turn.pending = null;
     if (t.type === 'property' && s.houses < 5 && !s.mortgaged) { this.turn.buildTile = idx; this.turn.buildMax = null; }
@@ -886,6 +929,7 @@ class Game {
       w.stats.bought++;
       seller.stats.auctionsSold++;
       this.addLog(`🔨 ${w.name} thắng đấu giá ${t.name} với ${a.bid}tr, trả cho ${seller.name}!`);
+      this.nag(w, 'buy');
     } else {
       this.addLog(`🔨 Không ai trả đủ giá sàn, ${t.name} vẫn thuộc về ${seller.name}.`);
     }
@@ -976,6 +1020,108 @@ class Game {
     if (!c.owed) this.credits = this.credits.filter(y => y !== c);
     this.addLog(`💵 ${p.name} trả ${lender.name} ${x}tr${c.owed ? `, còn nợ ${c.owed}tr` : ', đã trả hết nợ'}.`);
     return null;
+  }
+
+  // ---------- Thuê người đòi nợ ----------
+  // Người cho vay thuê 1 trong 4 nhân vật đi theo con nợ trong số vòng chọn (trả trọn gói 20tr/vòng).
+  // Cuối mỗi vòng nhân vật tự thu 10% tổng nợ (lúc thuê); thiếu tiền thì con nợ bị âm tiền, tự xoay xở hoặc phá sản.
+  // Con nợ ở tù: nhân vật đứng ngoài tù than vãn, vòng đó không tính và không thu.
+  collectorHire(p, id, who, rounds) {
+    const c = this.credits.find(x => x.id === id && x.lender === p.id);
+    if (!c) return 'Không tìm thấy khoản cho vay';
+    if (c.collector) return `${COLLECTORS[c.collector.who].name} đang đi đòi khoản này rồi`;
+    if (!Number.isInteger(who) || !COLLECTORS[who]) return 'Hãy chọn người đi đòi nợ';
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > COLLECTOR_MAX) return `Thuê từ 1 đến ${COLLECTOR_MAX} vòng`;
+    const fee = rounds * COLLECTOR_FEE;
+    if (p.money < fee) return `Cần ${fee}tr tiền mặt để thuê`;
+    p.money -= fee;
+    const per = Math.max(1, Math.ceil(c.owed * COLLECT_PCT / 100));
+    c.collector = { who, roundsLeft: rounds, rounds, per };
+    const b = this.player(c.borrower), w = COLLECTORS[who];
+    this.addLog(`🧾 ${p.name} thuê ${w.icon} ${w.name} đi đòi nợ ${b.name} trong ${rounds} vòng (${fee}tr). Cuối mỗi vòng thu ${per}tr.`);
+    this.headline('collectorHire', { player: b.id, lender: p.id, who, rounds, amount: per });
+    return null;
+  }
+
+  // Cuối vòng (đầu vòng mới): người đòi nợ thu tiền
+  runCollectors() {
+    for (const c of [...this.credits]) {
+      const k = c.collector;
+      if (!k) continue;
+      const b = this.player(c.borrower), l = this.player(c.lender), w = COLLECTORS[k.who];
+      if (b.inJail) {
+        const line = Math.floor(Math.random() * w.whine.length);
+        this.addLog(`🧾 ${w.name} đứng ngoài tù chờ ${b.name}: "${w.whine[line]}" (vòng này không tính)`);
+        this.headline('collectorWhine', { player: b.id, lender: l.id, who: k.who, line });
+        continue;
+      }
+      const x = Math.min(k.per, c.owed);
+      this.pay(b, x, l);
+      this.clearDebt(l);
+      c.owed -= x;
+      k.roundsLeft--;
+      this.addLog(`🧾 ${w.name} thu của ${b.name} ${x}tr trả ${l.name}${c.owed ? `, còn nợ ${c.owed}tr` : ', hết nợ'}.`);
+      this.headline('collectorTake', { player: b.id, lender: l.id, who: k.who, amount: x, left: c.owed });
+      if (!c.owed) { this.credits = this.credits.filter(y => y !== c); continue; }
+      if (k.roundsLeft <= 0) { c.collector = null; this.addLog(`🧾 ${w.name} hết hạn thuê, đi về.`); }
+    }
+  }
+
+  // Con nợ đang bị theo đòi mua đất / xây nhà / nhận tiền: hiện câu đòi nợ ngẫu nhiên (chỉ để vui)
+  nag(p, why) {
+    if (!p || p.bankrupt || this.nagged.has(p.id)) return;
+    const c = this.credits.find(x => x.borrower === p.id && x.collector);
+    if (!c) return;
+    this.nagged.add(p.id);
+    const w = COLLECTORS[c.collector.who];
+    const line = Math.floor(Math.random() * w.lines.length);
+    this.headline('collector', { player: p.id, lender: c.lender, who: c.collector.who, line, why });
+  }
+
+  nagSnap() {
+    this.nagged = new Set();
+    const snap = new Map();
+    for (const c of this.credits) if (c.collector) snap.set(c.borrower, this.player(c.borrower).money);
+    return snap;
+  }
+
+  // Sau mỗi thao tác: con nợ có tiền tăng thì bị réo (trừ khi tự bán nhà/thế chấp để xoay tiền)
+  nagFlush(snap, type) {
+    if (!snap.size || ['sell', 'mortgage'].includes(type)) return;
+    for (const [id, m0] of snap) {
+      const p = this.player(id);
+      if (p && p.money > m0) this.nag(p, 'money');
+    }
+  }
+
+  // ---------- Động đất (thẻ Cơ hội/Khí vận) ----------
+  // Quân của mọi người (trừ người đang ở tù) trượt ngẫu nhiên 1–3 ô tới hoặc lui. Ô mới tới không tính gì, qua Bắt đầu không nhận tiền.
+  doQuake(p) {
+    const moves = [];
+    for (const o of this.active()) {
+      if (o.inJail) continue;
+      const n = (1 + Math.floor(Math.random() * 3)) * (Math.random() < 0.5 ? -1 : 1);
+      const from = o.pos, to = (from + n + 40) % 40;
+      o.pos = to;
+      moves.push({ id: o.id, from, to, n });
+      if (o.id === this.current().id) this.turn.buildTile = null;
+    }
+    this.quake = { seq: ++this.quakeSeq, by: p.id, moves };
+    this.headline('quake', { player: p.id });
+    this.addLog(`🌋 Động đất! ${moves.map(m => `${this.player(m.id).name} trượt ${m.n > 0 ? 'tới' : 'lùi'} ${Math.abs(m.n)} ô`).join(', ') || 'Không ai bị trượt'}.`);
+  }
+
+  // ---------- Xúc xắc khổng lồ (đầu vòng, 10%) ----------
+  // Lăn dọc một cạnh bàn (ưu tiên cạnh có người), ai đứng ở ô thường trên cạnh đó bị đè bẹp, mất 1 lượt.
+  rollBigDie() {
+    const onSide = s => this.active().filter(o => !o.inJail && o.pos > s * 10 && o.pos < s * 10 + 10);
+    const busy = [0, 1, 2, 3].filter(s => onSide(s).length);
+    const side = busy.length ? busy[Math.floor(Math.random() * busy.length)] : Math.floor(Math.random() * 4);
+    const crushed = onSide(side);
+    crushed.forEach(o => { o.flat = 1; });
+    this.bigDie = { seq: ++this.bigDieSeq, side, crushed: crushed.map(o => o.id), face: 1 + Math.floor(Math.random() * 6) };
+    this.headline('bigDie', { players: crushed.map(o => o.id) });
+    this.addLog(`🎲 Xúc xắc khổng lồ lăn qua bàn cờ! ${crushed.length ? `${crushed.map(o => o.name).join(', ')} bị đè bẹp, mất 1 lượt.` : 'May quá, không trúng ai.'}`);
   }
 
   // Đầu vòng: khoản vay bạn đến hạn -> hỏi chủ nợ muốn đòi tiền hay siết đất
@@ -1242,6 +1388,7 @@ class Game {
     s.houses = level;
     this.turn.buildTile = null;
     this.addLog(`🏗️ ${p.name} xây ${LEVELS[level]} ở ${t.name} (${cost}tr).`);
+    this.nag(p, 'build');
     return null;
   }
 
@@ -1385,7 +1532,7 @@ class Game {
     });
     p.jailCards = [];
     this.returnHeld(p);
-    p.money = 0; p.loan = 0; p.bankLoans = []; p.bankrupt = true; p.inJail = false;
+    p.money = 0; p.loan = 0; p.bankLoans = []; p.bankrupt = true; p.inJail = false; p.flat = 0;
     if (this.trade && (this.trade.from === p.id || this.trade.to === p.id)) this.trade = null;
     if (this.creditReq && (this.creditReq.borrower === p.id || this.creditReq.lender === p.id)) this.creditReq = null;
     this.credits = this.credits.filter(c => c.borrower !== p.id && c.lender !== p.id);
@@ -1438,7 +1585,7 @@ class Game {
         id: p.id, name: p.name, color: p.color, zodiac: p.zodiac, money: p.money, pos: p.pos,
         loan: p.loan, bankLoans: p.bankLoans, maxBorrow: this.maxBorrow(p),
         inJail: p.inJail, jailTurns: p.jailTurns, jailCards: p.jailCards.length, heldCards: p.heldCards.map(h => ({ deck: h.deck, turnsLeft: h.turnsLeft })), badges: p.badges,
-        bankrupt: p.bankrupt, worth: this.netWorth(p), stats: p.stats,
+        bankrupt: p.bankrupt, flat: p.flat, worth: this.netWorth(p), stats: p.stats,
       })),
       props: this.props,
       settings: this.settings,
@@ -1460,6 +1607,9 @@ class Game {
       festivalUntil: this.festivalUntil,
       pot: this.pot,
       potRoll: this.potRoll,
+      quake: this.quake,
+      bigDie: this.bigDie,
+      collectorFee: COLLECTOR_FEE,
       wheel: this.wheel ? { seq: this.wheel.seq, player: this.wheel.player, result: this.wheel.result,
         msLeft: this.wheel.until ? Math.max(0, this.wheel.until - now) : null } : null,
       betResult: this.betResult,

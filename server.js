@@ -5,7 +5,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const { Game, normalizeSettings, DEFAULT_SETTINGS } = require('./game');
-const { TILES, GROUPS, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES } = require('./board');
+const { TILES, GROUPS, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS } = require('./board');
 
 const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 5;
@@ -15,7 +15,7 @@ const EMOTES = ['😂', '😡', '😭', '💸', '👏', '🔥', '🙏', '😎'];
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
-app.get('/board.json', (_req, res) => res.json({ tiles: TILES, groups: GROUPS, zodiac: ZODIAC, levels: LEVELS, events: EVENTS, emotes: EMOTES, wheel: WHEEL, festPacks: FEST_PACKS, badges: BADGES }));
+app.get('/board.json', (_req, res) => res.json({ tiles: TILES, groups: GROUPS, zodiac: ZODIAC, levels: LEVELS, events: EVENTS, emotes: EMOTES, wheel: WHEEL, festPacks: FEST_PACKS, badges: BADGES, collectors: COLLECTORS }));
 const server = http.createServer(app);
 const io = new Server(server);
 

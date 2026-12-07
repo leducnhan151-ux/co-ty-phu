@@ -422,6 +422,9 @@ export class Board3D {
     this.makeJar();
     this.cardAnim = null;
     this.arrests = [];        // xe công an đang chạy
+    this.collectors = new Map(); // con nợ id -> { group, who } người đòi nợ đi theo
+    this.quakeSeq = null; this.quakeT = null; this.slideIds = new Set();
+    this.bigDieSeq = null; this.giant = null; this.squash = new Map(); // id -> thời điểm (0..1) xúc xắc lăn tới
     this.fx = null;           // hiệu ứng thời tiết theo sự kiện vòng
     this.fxKey = null;
 
@@ -750,7 +753,7 @@ export class Board3D {
     const alive = game.players.filter(p => !p.bankrupt);
     // bỏ quân của người phá sản
     for (const [id, tk] of this.tokens) {
-      if (!alive.some(p => p.id === id)) { this.scene.remove(tk.group); this.tokens.delete(id); }
+      if (!alive.some(p => p.id === id)) { this.scene.remove(tk.group); if (tk.dizzy) this.scene.remove(tk.dizzy); this.tokens.delete(id); }
     }
     const byTile = {};
     alive.forEach(p => { (byTile[p.pos] = byTile[p.pos] || []).push(p.id); });
@@ -771,7 +774,13 @@ export class Board3D {
       }
       tk.prevTile = tk.tile;
       const steps = (p.pos - tk.tile + 40) % 40;
-      if (steps <= 12) {
+      if (this.slideIds.has(p.id)) {
+        // động đất: trượt sát mặt bàn qua từng ô, tới hoặc lùi
+        this.slideIds.delete(p.id);
+        const back = steps > 20, n = back ? 40 - steps : steps;
+        for (let s = 1; s < n; s++) tk.queue.push({ to: this.slot((tk.tile + (back ? -s : s) + 40) % 40, 0, 1), h: 0.02, dur: 0.32, slide: true });
+        tk.queue.push({ to: final, h: 0.02, dur: 0.36, slide: true });
+      } else if (steps <= 12) {
         for (let s = 1; s < steps; s++) tk.queue.push({ to: this.slot((tk.tile + s) % 40, 0, 1), h: 0.45, dur: 0.17 });
         tk.queue.push({ to: final, h: 0.45, dur: 0.2 });
       } else {
@@ -830,7 +839,10 @@ export class Board3D {
     const sig = JSON.stringify([game.players.map(p => [p.id, p.color, p.zodiac]),
       Object.entries(game.props).map(([i, s]) => [i, s.owner, s.mortgaged])]);
     if (sig !== this.texSig) { this.texSig = sig; this.drawBoard(game); }
+    this.updateQuake(game);
+    this.updateBigDie(game);
     this.updateTokens(game, meId);
+    this.updateCollectors(game);
     this.updateBuildings(game);
     this.updateDice(game);
     this.moneyEffects(game);
@@ -843,6 +855,149 @@ export class Board3D {
       this.highlight.visible = true;
       this.highlight.position.set(g.cx, 0.01, g.cz);
       this.highlight.scale.set(g.x1 - g.x0, g.z1 - g.z0, 1);
+    }
+  }
+
+  // ---------- Động đất ----------
+  updateQuake(game) {
+    const q = game.quake, seq = q ? q.seq : 0;
+    if (this.quakeSeq === null) { this.quakeSeq = seq; return; }
+    if (seq === this.quakeSeq) return;
+    this.quakeSeq = seq;
+    this.quakeT = 0;
+    q.moves.forEach(m => this.slideIds.add(m.id));
+  }
+
+  // ---------- Xúc xắc khổng lồ: lăn dọc một cạnh bàn, đè bẹp quân đứng trên đó ----------
+  updateBigDie(game) {
+    const d = game.bigDie, seq = d ? d.seq : 0;
+    // hết bẹp (đã qua lượt bị mất): phồng lại, nhưng giữ ít nhất vài giây sau khi bị đè cho cả bàn kịp thấy
+    const now = performance.now();
+    for (const p of game.players) {
+      const q = this.squash.get(p.id);
+      if (q && !p.flat && !this.giant && now > q.keep) this.squash.delete(p.id);
+    }
+    clearTimeout(this.squashTimer);
+    if (this.squash.size) this.squashTimer = setTimeout(() => this.lastGame && this.updateBigDie(this.lastGame), 1000);
+    this.lastGame = game;
+    if (this.bigDieSeq === null) {
+      this.bigDieSeq = seq;
+      game.players.forEach(p => { if (p.flat) this.squash.set(p.id, { u: 0, keep: 0 }); });
+      return;
+    }
+    if (seq === this.bigDieSeq) return;
+    this.bigDieSeq = seq;
+    const side = d.side;
+    const a = tileGeom(side * 10), b = tileGeom((side * 10 + 10) % 40);
+    const from = new THREE.Vector3(a.cx, 0, a.cz), to = new THREE.Vector3(b.cx, 0, b.cz);
+    const dir = to.clone().sub(from);
+    const len = dir.length(); dir.normalize();
+    from.addScaledVector(dir, -2.5); to.addScaledVector(dir, 2.5);
+    if (!this.giantMats) this.giantMats = DIE_FACES.map(v => new THREE.MeshStandardMaterial({ map: diceFaceTexture(v), roughness: 0.4 }));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 1.3), this.giantMats);
+    m.castShadow = true;
+    m.position.copy(from).setY(4);
+    this.scene.add(m);
+    const total = len + 5;
+    const axis = new THREE.Vector3(dir.z, 0, -dir.x);   // trục lăn vuông góc hướng đi
+    this.giant = { m, from, to, axis, t: -0.3, dur: 2.6, total };
+    for (const id of d.crushed) {
+      const tk = this.tokens.get(id);
+      const pos = tk ? tk.group.position.clone().setY(0) : from;
+      const u = Math.min(1, Math.max(0, pos.clone().sub(from).dot(dir) / total));
+      this.squash.set(id, { u: u + 0.02, keep: now + 6000 });
+    }
+  }
+
+  updateGiant(dt) {
+    const g = this.giant;
+    if (!g) return;
+    g.t += dt;
+    if (g.t < 0) { g.m.position.y = 4 + g.t * 8; return; }
+    const k = Math.min(1, g.t / g.dur);
+    g.k = k;
+    g.m.position.lerpVectors(g.from, g.to, k);
+    g.m.position.y = 0.65 + Math.abs(Math.sin(k * Math.PI * 5)) * 0.5 * (1 - k * 0.6);
+    g.m.rotateOnWorldAxis(g.axis, -dt * (g.total / g.dur) / 0.65);
+    if (k >= 1) {
+      g.m.position.y -= dt * 3;
+      if (g.t > g.dur + 0.8) { this.scene.remove(g.m); this.giant = null; }
+    }
+  }
+
+  // Quân bị đè: dẹp lép, có biểu tượng chóng mặt
+  updateSquash(dt) {
+    for (const [id, tk] of this.tokens) {
+      const q = this.squash.get(id);
+      const hit = q != null && (!this.giant || (this.giant.k ?? 0) >= q.u);
+      const want = hit ? 0.22 : 1;
+      const s = tk.group.scale.y;
+      tk.group.scale.y = s + (want - s) * Math.min(1, dt * (hit ? 18 : 4));
+      tk.group.scale.x = tk.group.scale.z = 1 + (1 - tk.group.scale.y) * 0.5;
+      if (hit && !tk.dizzy) {
+        tk.dizzy = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('😵'), transparent: true, depthTest: false }));
+        tk.dizzy.scale.set(0.45, 0.45, 0.45); tk.dizzy.renderOrder = 12;
+        this.scene.add(tk.dizzy);
+      } else if (!hit && tk.dizzy) { this.scene.remove(tk.dizzy); tk.dizzy = null; }
+      if (tk.dizzy) tk.dizzy.position.copy(tk.group.position).add(new THREE.Vector3(0, 0.45, 0));
+    }
+  }
+
+  // ---------- Người đòi nợ thuê: đứng cạnh con nợ (ở tù thì đứng ngoài cổng tù) ----------
+  updateCollectors(game) {
+    const want = new Map();
+    for (const c of game.credits) if (c.collector) want.set(c.borrower, c.collector.who);
+    for (const [id, k] of this.collectors) {
+      if (want.get(id) !== k.who) { this.scene.remove(k.group); this.collectors.delete(id); }
+    }
+    for (const [id, who] of want) {
+      const p = game.players.find(x => x.id === id);
+      if (!p || p.bankrupt) continue;
+      let k = this.collectors.get(id);
+      if (!k) {
+        const w = this.board.collectors[who];
+        const group = new THREE.Group();
+        const body = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(w.icon) }));
+        body.scale.set(0.62, 0.62, 0.62); body.position.y = 0.42;
+        const bill = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🧾'), transparent: true }));
+        bill.scale.set(0.3, 0.3, 0.3); bill.position.set(0.2, 0.85, 0);
+        const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.18, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
+        shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
+        group.add(body, bill, shadow);
+        group.userData = { body, bill };
+        const tk = this.tokens.get(id);
+        if (tk) group.position.copy(tk.group.position);
+        this.scene.add(group);
+        k = { group, who };
+        this.collectors.set(id, k);
+      }
+      k.inJail = p.inJail;
+    }
+  }
+
+  updateCollectorsFrame(dt, time) {
+    for (const [id, k] of this.collectors) {
+      const tk = this.tokens.get(id);
+      if (!tk) continue;
+      let target;
+      if (k.inJail && !tk.arrested) {
+        // đứng ngoài ô tù, phía trong bàn cờ
+        const g = tileGeom(10);
+        target = new THREE.Vector3(g.cx + 0.95, 0, g.cz - 0.95);
+      } else {
+        // đứng sau lưng con nợ, lệch về phía trong bàn
+        const p = tk.group.position;
+        const toCenter = new THREE.Vector3(-p.x, 0, -p.z).normalize();
+        target = p.clone().setY(0).addScaledVector(toCenter, 0.55).add(new THREE.Vector3(toCenter.z * 0.3, 0, -toCenter.x * 0.3));
+      }
+      const g = k.group;
+      const before = g.position.clone();
+      g.position.lerp(target, 1 - Math.exp(-dt * 3.2));
+      const moving = before.distanceTo(g.position) > 0.002;
+      g.position.y = moving ? Math.abs(Math.sin(time * 14)) * 0.12 : 0;
+      // than vãn / réo: lắc người, tờ giấy nợ phe phẩy
+      g.userData.body.material.rotation = k.inJail ? Math.sin(time * 6) * 0.25 : Math.sin(time * 3) * 0.08;
+      g.userData.bill.position.y = 0.85 + Math.sin(time * 5) * 0.06;
     }
   }
 
@@ -1242,8 +1397,20 @@ export class Board3D {
         const k = Math.min(a.t / a.dur, 1);
         tk.group.position.lerpVectors(a.from, a.to, k);
         tk.group.position.y = Math.sin(k * Math.PI) * a.h;
-        if (k >= 1) tk.anim = null;
+        if (a.slide) tk.group.rotation.z = Math.sin(time * 30) * 0.25 * (1 - k);
+        if (k >= 1) { tk.anim = null; tk.group.rotation.z = 0; }
       }
+    }
+    this.updateSquash(dt);
+    this.updateCollectorsFrame(dt, time);
+    this.updateGiant(dt);
+    if (this.quakeT != null) {
+      // động đất: cả bàn nghiêng lắc, tắt dần
+      this.quakeT += dt;
+      const k = Math.max(0, 1 - this.quakeT / 2.4);
+      this.scene.rotation.x = Math.sin(this.quakeT * 23) * 0.035 * k;
+      this.scene.rotation.z = Math.sin(this.quakeT * 17 + 1) * 0.05 * k;
+      if (!k) { this.quakeT = null; this.scene.rotation.set(0, 0, 0); }
     }
 
     for (const b of this.buildings.values()) {

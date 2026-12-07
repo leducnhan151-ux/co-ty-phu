@@ -437,4 +437,112 @@ function setup(opts = {}) {
   assert.strictEqual(A.money, -150); assert.strictEqual(A.debtTo, null);
   console.log('✔ Vay ngân hàng có hạn, thu gốc, siết đất'); }
 
+
+// 20. Thuê người đòi nợ: trả 20tr/vòng, cuối mỗi vòng thu 10% tổng nợ, thiếu thì âm tiền; ở tù không tính vòng
+{ const { g, A, B, C } = setup();
+  const { COLLECTORS } = require('../board');
+  assert.strictEqual(COLLECTORS.length, 4);
+  assert(COLLECTORS.every(w => w.lines.length && w.jail.length && w.whine.length));
+  assert.strictEqual(g.handle(A.id, { type: 'creditPropose', to: B.id, amount: 300, rate: 10, rounds: 10 }), null);
+  assert.strictEqual(g.handle(B.id, { type: 'creditAccept' }), null);
+  const c = g.credits[0]; assert.strictEqual(c.owed, 330);
+  assert(g.handle(A.id, { type: 'collectorHire', id: c.id, who: 3, rounds: 3 }), 'chỉ người cho vay được thuê');
+  assert(g.handle(B.id, { type: 'collectorHire', id: c.id, who: 4, rounds: 3 }), 'chỉ có 4 nhân vật');
+  assert(g.handle(B.id, { type: 'collectorHire', id: c.id, who: 3, rounds: 6 }), 'tối đa 5 vòng');
+  const bm = B.money; B.money = 30;
+  assert(g.handle(B.id, { type: 'collectorHire', id: c.id, who: 3, rounds: 2 }), 'không đủ 40tr');
+  B.money = bm;
+  assert.strictEqual(g.handle(B.id, { type: 'collectorHire', id: c.id, who: 3, rounds: 3 }), null, 'thuê được cả khi không phải lượt mình');
+  assert.strictEqual(B.money, bm - 60, 'trả trọn gói 3 × 20tr');
+  assert.deepStrictEqual(c.collector, { who: 3, roundsLeft: 3, rounds: 3, per: 33 });
+  assert(g.handle(B.id, { type: 'collectorHire', id: c.id, who: 0, rounds: 1 }), 'đang có người đòi rồi');
+  // con nợ mua đất / nhận tiền: hiện câu đòi nợ, không ảnh hưởng tiền
+  A.pos = 1; g.turn = g.newTurn(); g.turn.pending = { kind: 'buy', tile: 1 }; g.turn.phase = 'buy';
+  const n0 = g.newsSeq, am = A.money;
+  assert.strictEqual(g.handle(A.id, { type: 'buy' }), null);
+  assert.strictEqual(A.money, am - 60);
+  const nag = g.news.filter(n => n.seq > n0 && n.kind === 'collector');
+  assert.strictEqual(nag.length, 1); assert.strictEqual(nag[0].why, 'buy'); assert.strictEqual(nag[0].who, 3);
+  const n1 = g.newsSeq;
+  assert.strictEqual(g.handle(C.id, { type: 'donate', to: A.id, amount: 5 }), null);
+  assert.strictEqual(g.news.filter(n => n.seq > n1 && n.kind === 'collector')[0].why, 'money');
+  const n2 = g.newsSeq;
+  assert.strictEqual(g.handle(A.id, { type: 'donate', to: C.id, amount: 5 }), null);
+  assert(!g.news.some(n => n.seq > n2 && n.kind === 'collector'), 'tiền giảm thì không réo');
+  // cuối vòng: thu 33tr
+  let a0 = A.money, b0 = B.money;
+  g.round++; g.startRound();
+  assert.strictEqual(A.money, a0 - 33); assert.strictEqual(B.money, b0 + 33); assert.strictEqual(c.owed, 297); assert.strictEqual(c.collector.roundsLeft, 2);
+  // ở tù: than vãn, không tính vòng, không thu tiền; lúc bị bắt thì chửi giọng Bắc
+  const n3 = g.newsSeq;
+  g.sendToJail(A, 'Thử');
+  assert(g.news.some(n => n.seq > n3 && n.kind === 'collectorJail' && n.who === 3));
+  a0 = A.money; g.round++; g.startRound();
+  assert.strictEqual(A.money, a0); assert.strictEqual(c.collector.roundsLeft, 2);
+  assert(g.news.some(n => n.kind === 'collectorWhine'));
+  A.inJail = false;
+  // thiếu tiền: bị âm, nợ chủ nợ, tự xoay xở hoặc phá sản
+  A.money = 10; b0 = B.money;
+  g.round++; g.startRound();
+  assert.strictEqual(A.money, -23); assert.strictEqual(A.debtTo, B.id); assert.strictEqual(B.money, b0 + 33);
+  assert.strictEqual(c.owed, 264); assert.strictEqual(c.collector.roundsLeft, 1);
+  A.money = 500; A.debtTo = null; A.debtLast = 0;
+  g.round++; g.startRound();
+  assert.strictEqual(c.owed, 231); assert.strictEqual(c.collector, null, 'hết hạn thuê thì về');
+  assert.strictEqual(g.handle(B.id, { type: 'collectorHire', id: c.id, who: 0, rounds: 1 }), null, 'thuê lại được');
+  // khoản nợ nhỏ hơn 10%: thu vừa đủ rồi xoá khoản nợ
+  c.owed = 5; g.round++; g.startRound();
+  assert.strictEqual(g.credits.length, 0);
+  // phá sản: xoá luôn người đòi nợ
+  assert.strictEqual(g.handle(C.id, { type: 'creditPropose', to: B.id, amount: 100, rate: 0, rounds: 5 }), null);
+  assert.strictEqual(g.handle(B.id, { type: 'creditAccept' }), null);
+  assert.strictEqual(g.handle(B.id, { type: 'collectorHire', id: g.credits[0].id, who: 1, rounds: 1 }), null);
+  C.money = -1; g.declareBankrupt(C);
+  assert.strictEqual(g.credits.length, 0);
+  JSON.stringify(g.toJSON());
+  console.log('✔ Thuê người đòi nợ: 4 nhân vật, phí theo vòng, thu 10% cuối vòng, ở tù không tính'); }
+
+// 21. Thẻ động đất: mọi người (trừ người ở tù) trượt 1–3 ô, ô mới không tính gì
+{ const { CHANCE, CHEST } = require('../board');
+  for (const list of [CHANCE, CHEST]) assert(list.some(c => c.kind === 'quake'), 'có thẻ động đất ở cả 2 bộ');
+  for (let k = 0; k < 200; k++) {
+    const { g, A, B, C } = setup();
+    A.pos = 7; B.pos = 39; C.pos = 10; C.inJail = true;
+    const money = g.players.map(p => p.money);
+    g.applyCard(A, 'chance', CHANCE.findIndex(c => c.kind === 'quake'), 7);
+    assert.strictEqual(C.pos, 10, 'người ở tù không trượt');
+    for (const m of g.quake.moves) {
+      const d = Math.abs(m.n); assert(d >= 1 && d <= 3);
+      assert.strictEqual(g.player(m.id).pos, (m.from + m.n + 40) % 40);
+    }
+    assert.strictEqual(g.quake.moves.length, 2);
+    assert.deepStrictEqual(g.players.map(p => p.money), money, 'không tính tiền, không nhận lương qua Bắt đầu');
+    assert.strictEqual(g.turn.pending, null, 'ô mới tới không hỏi mua');
+    assert(!B.inJail && !A.inJail);
+  }
+  console.log('✔ Thẻ động đất'); }
+
+// 22. Xúc xắc khổng lồ: lăn qua cạnh có người, đè bẹp mất 1 lượt; tắt sự kiện thì không có
+{ const { g, A, B, C } = setup();
+  A.pos = 3; B.pos = 5; C.pos = 15;
+  g.rollBigDie();
+  const d = g.bigDie;
+  assert([0, 1].includes(d.side), 'chọn cạnh có người');
+  if (d.side === 0) { assert.deepStrictEqual(d.crushed.sort(), ['a', 'b']); assert.strictEqual(C.flat, 0); }
+  else assert.deepStrictEqual(d.crushed, ['c']);
+  // A bị bẹp: tới lượt A thì bỏ qua
+  g.players.forEach(p => { p.flat = 0; }); A.flat = 1; g.cur = 2;
+  g.turn.phase = 'done'; assert.strictEqual(g.handle(C.id, { type: 'endTurn' }), null);
+  assert.strictEqual(g.current().id, B.id, 'A mất lượt'); assert.strictEqual(A.flat, 0);
+  // bị bẹp hết: không kẹt
+  g.players.forEach(p => { p.flat = 1; }); g.turn.phase = 'done';
+  assert.strictEqual(g.handle(B.id, { type: 'endTurn' }), null);
+  assert(g.players.every(p => p.flat === 0));
+  // xác suất ~10% mỗi vòng, chỉ khi bật sự kiện
+  const on = setup({ events: true }).g; let n = 0;
+  for (let k = 0; k < 3000; k++) { const s = on.bigDieSeq; on.startRound(); if (on.bigDieSeq > s) n++; }
+  assert(n > 200 && n < 400, 'khoảng 10%: ' + n);
+  const off = setup().g; for (let k = 0; k < 500; k++) off.startRound(); assert.strictEqual(off.bigDie, null);
+  console.log('✔ Xúc xắc khổng lồ'); }
+
 console.log('Tất cả luật OK');

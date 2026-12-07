@@ -69,6 +69,9 @@ const SFX = {
   hammer() { noise(0.12, { vol: 0.8, freq: 500 }); tone(110, 0.2, { vol: 0.3 }); },
   trade() { tone(523, 0.12, { vol: 0.2 }); tone(659, 0.12, { vol: 0.2, delay: 0.1 }); tone(784, 0.2, { vol: 0.2, delay: 0.2 }); },
   event() { tone(392, 0.2, { type: 'triangle', vol: 0.2 }); tone(523, 0.2, { type: 'triangle', vol: 0.2, delay: 0.18 }); tone(659, 0.35, { type: 'triangle', vol: 0.2, delay: 0.36 }); },
+  quake() { for (let k = 0; k < 14; k++) { noise(0.2, { delay: k * 0.12, vol: 0.7, freq: 80 + Math.random() * 60 }); } tone(55, 1.6, { type: 'sawtooth', vol: 0.15, slide: -20 }); },
+  bigDie() { [0, 0.45, 0.85, 1.2].forEach((d, i) => { noise(0.18, { delay: d, vol: 0.9 - i * 0.15, freq: 160 }); tone(70, 0.25, { delay: d, vol: 0.35 }); }); },
+  nag() { tone(620, 0.09, { type: 'square', vol: 0.12 }); tone(520, 0.09, { type: 'square', vol: 0.12, delay: 0.11 }); tone(620, 0.16, { type: 'square', vol: 0.12, delay: 0.22 }); },
   emote() { tone(1046, 0.08, { vol: 0.12, slide: 400 }); },
   tick() { tone(1200, 0.03, { type: 'square', vol: 0.06 }); },
   win() {

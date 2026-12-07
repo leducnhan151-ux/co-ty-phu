@@ -74,6 +74,7 @@ const CHANCE = [
   { icon: '👛', text: 'Bị móc túi, mất 15tr.', kind: 'money', amount: -15 },
   { icon: '👔', text: 'Được bầu làm giám đốc, trả mỗi người 50tr.', kind: 'payEach', amount: 50 },
   { icon: '🤝', text: 'Gặp lại cố nhân, được tặng 150tr.', kind: 'money', amount: 150 },
+  { icon: '🌋', text: 'ĐỘNG ĐẤT! Bàn cờ nghiêng, quân của mọi người trượt 1–3 ô (ô mới tới không tính gì).', kind: 'quake' },
 ];
 
 const CHEST = [
@@ -90,6 +91,7 @@ const CHEST = [
   { icon: '🚧', text: 'Sửa đường trước nhà: 40tr mỗi nhà, 115tr mỗi khách sạn.', kind: 'repairs', house: 40, hotel: 115 },
   { icon: '👑', text: 'Đoạt giải Á hậu phường, nhận 10tr.', kind: 'money', amount: 10 },
   { icon: '📜', text: 'Nhận tiền thừa kế 100tr.', kind: 'money', amount: 100 },
+  { icon: '🌋', text: 'ĐỘNG ĐẤT! Bàn cờ nghiêng, quân của mọi người trượt 1–3 ô (ô mới tới không tính gì).', kind: 'quake' },
 ];
 
 // 12 con giáp (quân cờ)
@@ -140,6 +142,28 @@ const FEST_PACKS = [
   { mult: 4, was: 3500, price: 420 },
 ];
 
+// Người đòi nợ thuê: đi theo con nợ, cuối mỗi vòng tự thu 10% tổng nợ.
+// lines: câu đòi nợ khi con nợ mua đất, xây nhà hoặc nhận tiền (chỉ để vui)
+// jail: câu chửi giọng Bắc khi con nợ bị bắt vào tù; whine: than vãn khi đứng chờ ngoài tù
+const COLLECTORS = [
+  { key: 'ba', icon: '👨‍🦲', name: 'Anh Ba Đầu Trọc',
+    lines: ['Mua nhà đẹp ghê ta, vậy chừng nào trả tui?', 'Có tiền xây nhà mà không có tiền trả nợ hả?', 'Tui đứng đây hoài nha, đừng có giả bộ không thấy!', 'Tiền vô túi rồi thì móc ra trả tui liền!'],
+    jail: ['Ối giời ơi, nợ chưa trả đã vào bóc lịch, thế tôi đòi ai bây giờ!', 'Đi tù cũng phải trả nợ nhé, đừng tưởng trốn được tôi!', 'Thôi xong, ông đứng đây canh cửa trại giam cho mà xem!'],
+    whine: ['Đứng ngoài cổng trại giam muỗi đốt khắp người, khổ thân tôi chưa!', 'Bao giờ mới ra hả giời, tôi còn đi đòi nhà khác nữa!'] },
+  { key: 'tu', icon: '🙎‍♀️', name: 'Cô Tư Bán Cá',
+    lines: ['Bà con ơi coi nè, nợ chưa trả mà xây khách sạn kìa!', 'Tiền đâu mà mua đất dữ vậy? Trả tui trước đi!', 'Cá tui ươn hết rồi nè, trả tiền lẹ lên!', 'Nhận tiền rồi đó nha, tui thấy hết rồi đó nha!'],
+    jail: ['Thôi xong, mất cả chì lẫn chài rồi các bác ơi!', 'Nợ ngập đầu còn vào tù ngồi, đúng là cái loại ăn quỵt!', 'Các bác xem này, vào tù để trốn nợ đấy!'],
+    whine: ['Đứng chờ cả buổi, cá ở nhà thối hết rồi đây này!', 'Ra nhanh lên mà trả tiền, bà không đứng mãi được đâu!'] },
+  { key: 'sau', icon: '👵', name: 'Bà Sáu Cho Vay',
+    lines: ['Lãi mẹ đẻ lãi con rồi đó nghen cưng.', 'Ăn sung mặc sướng vậy mà quên bà Sáu rồi hả?', 'Bà già rồi, đừng để bà đạp xe theo hoài nghen!', 'Có tiền thì nhớ phần bà Sáu nghen con.'],
+    jail: ['Vào đấy ăn cơm tù cho no, ra là trả bà ngay nhé!', 'Giời đất ơi, cho vay xong nó đi tù, bà đòi ai bây giờ!', 'Đã nghèo còn mắc cái eo, đi tù nữa thì chết!'],
+    whine: ['Bà ngồi ngoài cổng tù đan len chờ đấy, đừng hòng trốn!', 'Già cả rồi còn phải đứng canh trại giam, khổ thân bà!'] },
+  { key: 'bi', icon: '🧒', name: 'Bé Bi',
+    lines: ['Mẹ con biểu đòi tiền nè, trả lẹ đi không con khóc á!', 'Chú mua nhà rồi kìa, mẹ con nói chú còn nợ mà!', 'Con đứng đây tới chiều luôn á, trả tiền đi chú!', 'Chú có tiền rồi kìa, đưa con mang về cho mẹ đi!'],
+    jail: ['Huhu, mẹ ơi chú ấy đi tù rồi, con về kiểu gì đây!', 'Chú hư quá, mẹ cháu bảo chú phải trả tiền cơ!', 'Oa oa, chú vào tù thì ai trả tiền kẹo cho cháu!'],
+    whine: ['Cháu đói rồi, chú ra nhanh lên để cháu còn về ăn cơm!', 'Mẹ ơi, chú ấy chưa ra tù, cháu đứng mỏi chân quá!'] },
+];
+
 // Huy hiệu thành tích (chỉ để khoe)
 const BADGES = {
   firstBuy: { icon: '🏡', name: 'Tậu đất đầu tiên', desc: 'Mua ô đất đầu tiên' },
@@ -161,4 +185,4 @@ const BADGES = {
   raider: { icon: '🔁', name: 'Cướp đất', desc: 'Mua lại đất của người khác' },
 };
 
-module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES };
+module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS };

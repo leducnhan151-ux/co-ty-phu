@@ -220,11 +220,14 @@ function renderPlayers() {
       ${!p.bankrupt && p.money > 0 ? `<div class="notes" title="Tiền mặt: ${money(p.money)}">${breakdown(p.money).map(n =>
         `<span class="note"><img src="${noteURL(n.v)}" alt="${n.v}">${n.n > 1 ? `<b>×${n.n}</b>` : ''}</span>`).join('')}</div>` : ''}
       ${p.loan ? `<div class="row"><span class="loan">🏦 Nợ ngân hàng ${money(p.loan)}${p.bankLoans && p.bankLoans.length ? ` · hạn vòng ${Math.min(...p.bankLoans.map(l => l.due))}` : ''}</span></div>` : ''}
-      ${g.credits.filter(c => c.borrower === p.id).map(c => `<div class="row"><span class="loan">🤲 Nợ ${esc(playerById(c.lender).name)} ${money(c.owed)} · hạn vòng ${c.dueRound}</span></div>`).join('')}
+      ${g.credits.filter(c => c.borrower === p.id).map(c => `<div class="row"><span class="loan">🤲 Nợ ${esc(playerById(c.lender).name)} ${money(c.owed)} · hạn vòng ${c.dueRound}</span></div>${c.collector ? `<div class="row"><span class="collector">${collectorTag(c.collector)}</span></div>` : ''}`).join('')}
+      ${p.flat ? '<div class="row"><span class="loan">🫓 Bị xúc xắc khổng lồ đè bẹp, mất 1 lượt</span></div>' : ''}
       ${m && !m.connected ? '<div class="offline">⚠ mất kết nối</div>' : ''}
       <div class="props">${chips}</div></div>`;
   }).join('');
 }
+
+const collectorTag = k => { const w = BOARD.collectors[k.who]; return `${w.icon} ${esc(w.name)} đang theo đòi · thu ${money(k.per)}/vòng · còn ${k.roundsLeft} vòng`; };
 
 function renderHud() {
   const g = S.game;
@@ -646,6 +649,20 @@ function newsText(n) {
     case 'bet': return n.win ? { cls: 'good', big: `🎰 ${p} thắng đậm ${a} Tài Xỉu!`, small: 'Nhà cái khóc ròng' } : { cls: 'bad', big: `🎲 ${p} thua ${a} Tài Xỉu`, small: 'Hũ chung xin cảm ơn' };
     case 'buyout': return { cls: 'bad', big: pick([`🔁 ${p} cướp ${t} từ tay ${o}!`, `😤 ${o} mất ${t} vào tay ${p}`]), small: `Giá ${a}` };
     case 'bankrupt': return { cls: 'bad', big: pick([`💀 ${p} phá sản!`, `🪦 ${p} ra đi với hai bàn tay trắng`]), small: 'Một phút mặc niệm...' };
+    case 'collector': case 'collectorJail': case 'collectorWhine': {
+      const w = BOARD.collectors[n.who];
+      const pool = n.kind === 'collector' ? w.lines : n.kind === 'collectorJail' ? w.jail : w.whine;
+      const ctx = n.kind === 'collectorJail' ? `${p} vừa bị bắt vào tù` : n.kind === 'collectorWhine' ? `Đứng chờ ${p} ngoài cổng tù · vòng này không tính` :
+        `${p} vừa ${n.why === 'buy' ? 'mua đất' : n.why === 'build' ? 'xây nhà' : 'nhận tiền'} · nợ ${P(n.lender)}`;
+      return { cls: 'collector', big: `${w.icon} “${esc(pool[n.line] || pool[0])}”`, small: `${esc(w.name)} · ${ctx}` };
+    }
+    case 'collectorHire': { const w = BOARD.collectors[n.who]; return { cls: 'collector', big: `${w.icon} ${esc(w.name)} bắt đầu theo ${p}!`, small: `${P(n.lender)} thuê đi đòi nợ ${n.rounds} vòng · mỗi vòng thu ${a}` }; }
+    case 'collectorTake': { const w = BOARD.collectors[n.who]; return { cls: 'collector', big: `${w.icon} ${esc(w.name)} thu của ${p} ${a}`, small: `Trả cho ${P(n.lender)} · ${n.left ? `còn nợ ${money(n.left)}` : 'hết nợ, đi về!'}` }; }
+    case 'quake': return { cls: 'quake', big: '🌋 ĐỘNG ĐẤT! 🌋', small: `${p} rút trúng thẻ động đất · cả bàn trượt chân` };
+    case 'bigDie': {
+      const who = (n.players || []).map(P).join(', ');
+      return { cls: 'bad', big: '🎲 XÚC XẮC KHỔNG LỒ! 🎲', small: who ? `${who} bị đè bẹp dí · mất 1 lượt 🫓` : 'Lăn ngang bàn cờ… may quá, không trúng ai!' };
+    }
     case 'badge': { const b = BOARD.badges[n.key]; return { cls: 'badge', big: `🏅 ${p} đạt huy hiệu ${b.icon} ${esc(b.name)}`, small: esc(b.desc) }; }
   }
   return null;
@@ -653,7 +670,7 @@ function newsText(n) {
 function showNextNews() {
   const n = newsQueue.shift();
   const el = $('newsBanner');
-  if (!n || !S || !S.game) { processNews.busy = false; el.classList.add('hidden'); document.body.classList.remove('policeFlash'); return; }
+  if (!n || !S || !S.game) { processNews.busy = false; el.classList.add('hidden'); document.body.classList.remove('policeFlash', 'quakeShake'); return; }
   const x = newsText(n);
   if (!x) return showNextNews();
   processNews.busy = true;
@@ -661,8 +678,10 @@ function showNextNews() {
   el.innerHTML = `<div class="big">${x.big}</div><div class="small">${x.small}</div>`;
   void el.offsetWidth; el.classList.add('show');
   document.body.classList.toggle('policeFlash', n.kind === 'jail');
-  play(n.kind === 'jail' ? 'siren' : n.kind === 'badge' ? 'badge' : x.cls === 'good' ? 'coin' : 'pay');
-  setTimeout(showNextNews, n.kind === 'jail' ? 3200 : 2400);
+  document.body.classList.toggle('quakeShake', n.kind === 'quake');
+  const sfx = { jail: 'siren', badge: 'badge', quake: 'quake', bigDie: 'bigDie', collector: 'nag', collectorJail: 'nag', collectorWhine: 'nag', collectorHire: 'nag' }[n.kind];
+  play(sfx || (x.cls === 'good' ? 'coin' : 'pay'));
+  setTimeout(showNextNews, n.kind === 'jail' ? 3200 : n.kind.startsWith('collector') ? 3000 : 2400);
 }
 
 // Kết quả Tài Xỉu: cả bàn cùng xem
@@ -976,7 +995,8 @@ function donateModal() {
   });
 }
 
-// Vay tiền bạn bè: xem các khoản nợ, trả sớm, gửi đề nghị vay mới
+// Vay tiền bạn bè: xem các khoản nợ, trả sớm, gửi đề nghị vay mới, thuê người đòi nợ
+const hirePick = {};
 function creditModal() {
   const g = S.game;
   const mine = playerById(me.id);
@@ -987,7 +1007,13 @@ function creditModal() {
   $('modalBody').innerHTML = `<div class="mhead" style="background:#6d4c41">🤲 Vay tiền bạn bè</div><div class="mcontent">
     ${owe.length ? `<h5>Bạn đang nợ</h5>${owe.map(c => `<div class="creditRow"><span>${esc(playerById(c.lender).name)}: <b>${money(c.owed)}</b> · hạn vòng ${c.dueRound}</span>
       <input type="number" min="1" step="10" value="${c.owed}" data-rep="${c.id}"><button class="primary" data-a="repay" data-id="${c.id}" ${mine.money > 0 ? '' : 'disabled'}>Trả</button></div>`).join('')}` : ''}
-    ${lent.length ? `<h5>Bạn cho vay</h5>${lent.map(c => `<div class="creditRow"><span>${esc(playerById(c.borrower).name)} nợ bạn <b>${money(c.owed)}</b> · hạn vòng ${c.dueRound}</span></div>`).join('')}` : ''}
+    ${owe.filter(c => c.collector).map(c => `<div class="muted collector">${collectorTag(c.collector)}</div>`).join('')}
+    ${lent.length ? `<h5>Bạn cho vay</h5>${lent.map(c => `<div class="creditRow"><span>${esc(playerById(c.borrower).name)} nợ bạn <b>${money(c.owed)}</b> · hạn vòng ${c.dueRound}</span></div>
+      ${c.collector ? `<div class="muted collector">${collectorTag(c.collector)}</div>` : `<div class="hireBox">
+        <div class="muted">🧾 Thuê người đi đòi: theo sát con nợ, cuối mỗi vòng tự thu ${money(Math.max(1, Math.ceil(c.owed / 10)))} (10% tổng nợ). Phí ${money(g.collectorFee)}/vòng, trả trước.</div>
+        <div class="hirePick">${BOARD.collectors.map((w, k) => `<button data-a="pickW" data-id="${c.id}" data-w="${k}" class="${(hirePick[c.id] ?? 0) === k ? 'on' : ''}" title="${esc(w.lines[0])}"><span>${w.icon}</span>${esc(w.name)}</button>`).join('')}</div>
+        <div class="hireRow"><select data-hr="${c.id}">${[1, 2, 3, 4, 5].map(v => `<option value="${v}">${v} vòng · ${money(v * g.collectorFee)}</option>`).join('')}</select>
+        <button class="gold" data-a="hire" data-id="${c.id}">Thuê đi đòi</button></div></div>`}`).join('')}` : ''}
     <h5>Hỏi vay mới</h5>
     <label>Vay của
       <select id="crTo">${others.map(o => `<option value="${o.id}">${zEmoji(o.zodiac)} ${esc(o.name)} · có ${money(o.money)}</option>`).join('')}</select></label>
@@ -1006,6 +1032,12 @@ function creditModal() {
   ['crAmount', 'crRate', 'crRounds'].forEach(id => $(id).addEventListener('input', note));
   note();
   wireModal({
+    pickW: b => { hirePick[b.dataset.id] = Number(b.dataset.w); creditModal(); },
+    hire: b => {
+      const id = Number(b.dataset.id);
+      socket.emit('action', { type: 'collectorHire', id, who: hirePick[id] ?? 0, rounds: Number(document.querySelector(`[data-hr="${id}"]`).value) },
+        res => { if (res && res.error) toast(res.error); else setTimeout(() => modal && modal.kind === 'credit' && creditModal(), 300); });
+    },
     repay: b => {
       const id = Number(b.dataset.id);
       act('creditRepay', { id, amount: Math.floor(Number(document.querySelector(`[data-rep="${id}"]`).value)) });
