@@ -756,7 +756,7 @@ export class Board3D {
         ctx.fillRect(-w / 2, -h / 2, w, h * 0.2);
         ctx.fillStyle = INK; ctx.fillRect(-w / 2, -h / 2 + h * 0.2 - 2, w, 4);
         bodyTop += h * 0.2;
-      }
+      } else if (s && s.owner && players.get(s.owner)) bodyTop += h * 0.2;   // chừa chỗ dải tên chủ
       const bodyH = h / 2 - bodyTop;
       const name = (txt, y, size = 0.15) => {
         ctx.font = `800 ${size * PX}px ${FONT}`; ctx.fillStyle = INK;
@@ -798,8 +798,23 @@ export class Board3D {
         const o = players.get(s.owner);
         ctx.strokeStyle = o.color; ctx.lineWidth = 14;
         ctx.strokeRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14);
+        // tên chủ trên dải màu đầu ô (ô không có dải thì vẽ dải màu chủ)
+        const bh = h * 0.2, by = -h / 2 + bh / 2;
+        if (t.type !== 'property') {
+          ctx.fillStyle = o.color; ctx.fillRect(-w / 2, -h / 2, w, bh);
+          ctx.fillStyle = INK; ctx.fillRect(-w / 2, -h / 2 + bh - 2, w, 4);
+        }
         const z = this.board.zodiac[o.zodiac];
-        if (z) { ctx.font = `${0.2 * PX}px ${EMOJI_FONT}`; ctx.fillText(z.emoji, -w / 2 + 0.17 * PX, h / 2 - 0.17 * PX); }
+        let label = (z ? z.emoji + ' ' : '') + o.name;
+        let fs = 0.15 * PX;
+        ctx.font = `900 ${fs}px ${FONT}, ${EMOJI_FONT}`;
+        const given = n => n.trim().split(/\s+/).pop();
+        if (ctx.measureText(label).width > w - 14 && [...players.values()].filter(q => given(q.name) === given(o.name)).length === 1)
+          label = (z ? z.emoji + ' ' : '') + given(o.name);   // tên dài: lấy tên gọi (nếu không trùng ai)
+        while (ctx.measureText(label).width > w - 14 && fs > 0.11 * PX) { fs -= 2; ctx.font = `900 ${fs}px ${FONT}, ${EMOJI_FONT}`; }
+        while (ctx.measureText(label).width > w - 14 && label.length > 3) label = label.slice(0, -2) + '…';
+        ctx.lineJoin = 'round'; ctx.lineWidth = 0.035 * PX; ctx.strokeStyle = 'rgba(0,0,0,.75)';
+        ctx.strokeText(label, 0, by + 1); ctx.fillStyle = '#fff'; ctx.fillText(label, 0, by + 1);
       }
       if (s && s.mortgaged) {
         ctx.fillStyle = 'rgba(60,60,60,.5)'; ctx.fillRect(-w / 2, -h / 2, w, h);
@@ -966,7 +981,7 @@ export class Board3D {
   }
 
   update(game, meId) {
-    const sig = JSON.stringify([game.players.map(p => [p.id, p.color, p.zodiac]),
+    const sig = JSON.stringify([game.players.map(p => [p.id, p.color, p.zodiac, p.name]),
       Object.entries(game.props).map(([i, s]) => [i, s.owner, s.mortgaged])]);
     if (sig !== this.texSig) { this.texSig = sig; this.drawBoard(game); }
     this.updateQuake(game);

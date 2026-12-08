@@ -35,7 +35,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 ## Tính năng
 
-- **Bàn cờ 3D** (Three.js): kéo để xoay, cuộn/chụm để phóng to, nút 🎥 để về góc nhìn ban đầu. Quân cờ nhảy từng ô, xúc xắc 3D lăn thật, nhà mọc lên theo cấp.
+- **Bàn cờ 3D** (Three.js): kéo để xoay, cuộn/chụm để phóng to, nút 🎥 để về góc nhìn ban đầu. Quân cờ nhảy từng ô, xúc xắc 3D lăn thật, nhà mọc lên theo cấp. Ô đã mua có viền màu chủ và **tên chủ nhà** (kèm emoji con giáp) ghi trên dải màu đầu ô, nhìn toàn bàn là biết ai sở hữu gì.
 - **12 con giáp:** mỗi người chọn 1 con ở phòng chờ, không ai trùng nhau. Quân cờ là tượng 3D kiểu đồ chơi (chuột ôm xu, trâu sừng cong, hổ vằn, rồng vảy…), quay mặt theo hướng đi, đứng yên thì nhìn về phía người chơi và thở nhẹ.
 - **Xây theo cấp:** Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn.
 - **Tung xúc xắc kiểu bấm dừng:** bấm Tung thì xúc xắc quay (cả bàn đều thấy), bấm **⏹ Dừng** hoặc chờ 5 giây để ra kết quả. Kết quả do server bốc lúc dừng.
