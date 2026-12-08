@@ -223,7 +223,10 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+const emojiCache = new Map();
 export function emojiTexture(emoji, size = 128) {
+  const key = emoji + '|' + size;
+  if (emojiCache.has(key)) return emojiCache.get(key);
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
@@ -233,6 +236,7 @@ export function emojiTexture(emoji, size = 128) {
   ctx.fillText(emoji, size / 2, size / 2 + size * 0.05);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.keep = true; emojiCache.set(key, tex);
   return tex;
 }
 
@@ -437,7 +441,6 @@ export class Board3D {
     this.onTileClick = onTileClick;
     this.tokens = new Map();     // id -> { group, queue, anim, tile }
     this.buildings = new Map();  // tile -> { key, obj }
-    this.texSig = '';
     this.lastSeq = null;
     this.clock = new THREE.Clock();
 
@@ -448,6 +451,10 @@ export class Board3D {
     container.appendChild(r.domElement);
 
     const scene = this.scene = new THREE.Scene();
+    // Gom vật thể bị gỡ khỏi scene để giải phóng bộ nhớ GPU (xem gcScene)
+    this.trash = []; this.gcAt = 0;
+    const rm = scene.remove.bind(scene);
+    scene.remove = (...objs) => { this.trash.push(...objs); return rm(...objs); };
     scene.background = new THREE.Color('#0f3d2e');
     scene.fog = new THREE.Fog('#0f3d2e', 30, 60);
 
@@ -737,93 +744,11 @@ export class Board3D {
     ctx.fillStyle = '#1f4fb5'; ctx.fillText('SÀI GÒN', 0, 0.85 * PX);
     ctx.restore();
 
-    // ---- Các ô ----
-    const upper = s => s.toLocaleUpperCase('vi-VN');
+    // ---- Các ô (nền, không có chủ; chủ sở hữu/thế chấp vẽ ở tấm phủ riêng, xem updateTileOverlays) ----
     tiles.forEach((t, i) => {
       const g = tileGeom(i);
-      const s = game && game.props[i];
-      const sideways = g.side === 'left' || g.side === 'right';
-      const w = (sideways ? g.z1 - g.z0 : g.x1 - g.x0) * PX;
-      const h = (sideways ? g.x1 - g.x0 : g.z1 - g.z0) * PX;
-      ctx.save();
-      ctx.translate((g.cx + HALF) * PX, (g.cz + HALF) * PX);
-      ctx.rotate(g.corner ? 0 : g.angle);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;
-
-      let bodyTop = -h / 2;
-      if (t.type === 'property') {
-        ctx.fillStyle = groups[t.group].color;
-        ctx.fillRect(-w / 2, -h / 2, w, h * 0.2);
-        ctx.fillStyle = INK; ctx.fillRect(-w / 2, -h / 2 + h * 0.2 - 2, w, 4);
-        bodyTop += h * 0.2;
-      } else if (s && s.owner && players.get(s.owner)) bodyTop += h * 0.2;   // chừa chỗ dải tên chủ
-      const bodyH = h / 2 - bodyTop;
-      const name = (txt, y, size = 0.15) => {
-        ctx.font = `800 ${size * PX}px ${FONT}`; ctx.fillStyle = INK;
-        wrapText(ctx, upper(txt), w - 16).forEach((l, k) => ctx.fillText(l, 0, y + k * (size + 0.02) * PX));
-      };
-      const price = (txt) => { ctx.font = `700 ${0.15 * PX}px ${FONT}`; ctx.fillStyle = INK; ctx.fillText(txt, 0, h / 2 - 0.16 * PX); };
-      const emoji = (e, y, size = 0.36) => { ctx.font = `${size * PX}px ${EMOJI_FONT}`; ctx.fillText(e, 0, y); };
-
-      if (g.corner) cornerArt(ctx, t, w, h, i);
-      else if (t.type === 'property') { name(t.name, bodyTop + bodyH * 0.22); price(`${t.price}tr`); }
-      else if (t.type === 'chance') {
-        name('Cơ hội', bodyTop + 0.16 * PX);
-        ctx.font = `900 ${0.7 * PX}px ${FONT}`; ctx.fillStyle = RED; ctx.fillText('?', 0, 0.2 * PX);
-      } else if (t.type === 'chest') {
-        ctx.fillStyle = '#f7d417'; ctx.fillRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
-        name('Khí vận', bodyTop + 0.2 * PX);
-        emoji('🎁', 0.22 * PX, 0.5);
-      } else if (t.type === 'tax') {
-        ctx.font = `900 ${0.26 * PX}px ${FONT}`; ctx.fillText('THUẾ', 0, bodyTop + 0.25 * PX);
-        name('Thu nhập', bodyTop + 0.52 * PX, 0.13);
-        emoji('💰', 0.3 * PX, 0.32);
-        price(`Nộp ${t.amount}tr`);
-      } else if (t.type === 'airport') {
-        name(t.name, bodyTop + 0.17 * PX, 0.13);
-        emoji('🚌', 0.22 * PX, 0.42);
-        price(`${t.price}tr`);
-      } else if (t.type === 'utility') {
-        name(t.name, bodyTop + 0.17 * PX, 0.13);
-        emoji(i === 12 ? '💡' : '🚰', 0.22 * PX, 0.42);
-        price(`${t.price}tr`);
-      } else if (t.type === 'travel') {
-        name('Du lịch', bodyTop + 0.17 * PX);
-        emoji('🧳', 0.15 * PX, 0.48);
-        ctx.font = `600 ${0.11 * PX}px ${FONT}`; ctx.fillText('Bay tới ô bất kỳ', 0, h / 2 - 0.16 * PX);
-      }
-
-      // Chủ sở hữu
-      if (s && s.owner && players.get(s.owner)) {
-        const o = players.get(s.owner);
-        ctx.strokeStyle = o.color; ctx.lineWidth = 14;
-        ctx.strokeRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14);
-        // tên chủ trên dải màu đầu ô (ô không có dải thì vẽ dải màu chủ)
-        const bh = h * 0.2, by = -h / 2 + bh / 2;
-        if (t.type !== 'property') {
-          ctx.fillStyle = o.color; ctx.fillRect(-w / 2, -h / 2, w, bh);
-          ctx.fillStyle = INK; ctx.fillRect(-w / 2, -h / 2 + bh - 2, w, 4);
-        }
-        const z = this.board.zodiac[o.zodiac];
-        let label = (z ? z.emoji + ' ' : '') + o.name;
-        let fs = 0.15 * PX;
-        ctx.font = `900 ${fs}px ${FONT}, ${EMOJI_FONT}`;
-        const given = n => n.trim().split(/\s+/).pop();
-        if (ctx.measureText(label).width > w - 14 && [...players.values()].filter(q => given(q.name) === given(o.name)).length === 1)
-          label = (z ? z.emoji + ' ' : '') + given(o.name);   // tên dài: lấy tên gọi (nếu không trùng ai)
-        while (ctx.measureText(label).width > w - 14 && fs > 0.11 * PX) { fs -= 2; ctx.font = `900 ${fs}px ${FONT}, ${EMOJI_FONT}`; }
-        while (ctx.measureText(label).width > w - 14 && label.length > 3) label = label.slice(0, -2) + '…';
-        ctx.lineJoin = 'round'; ctx.lineWidth = 0.035 * PX; ctx.strokeStyle = 'rgba(0,0,0,.75)';
-        ctx.strokeText(label, 0, by + 1); ctx.fillStyle = '#fff'; ctx.fillText(label, 0, by + 1);
-      }
-      if (s && s.mortgaged) {
-        ctx.fillStyle = 'rgba(60,60,60,.5)'; ctx.fillRect(-w / 2, -h / 2, w, h);
-        ctx.save(); ctx.rotate(-0.6);
-        ctx.font = `900 ${0.16 * PX}px ${FONT}`; ctx.fillStyle = '#ffdddd'; ctx.fillText('THẾ CHẤP', 0, 0);
-        ctx.restore();
-      }
-      ctx.strokeStyle = INK; ctx.lineWidth = 4;
-      ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.save(); ctx.translate((g.cx + HALF) * PX, (g.cz + HALF) * PX);
+      this.drawTile(ctx, i, null, players);
       ctx.restore();
     });
     ctx.strokeStyle = INK; ctx.lineWidth = 8;
@@ -831,6 +756,130 @@ export class Board3D {
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, TEX - 10, TEX - 10);
     this.boardTex.needsUpdate = true;
+  }
+
+  // Vẽ 1 ô; ctx đã dời tới tâm ô. s = trạng thái sở hữu (null = ô trống)
+  drawTile(ctx, i, s, players) {
+    const { tiles, groups } = this.board;
+    const t = tiles[i];
+    const INK = '#1b1b1b', RED = '#d62828';
+    const upper = s => s.toLocaleUpperCase('vi-VN');
+    const g = tileGeom(i);
+    const sideways = g.side === 'left' || g.side === 'right';
+    const w = (sideways ? g.z1 - g.z0 : g.x1 - g.x0) * PX;
+    const h = (sideways ? g.x1 - g.x0 : g.z1 - g.z0) * PX;
+    ctx.save();
+    ctx.rotate(g.corner ? 0 : g.angle);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;
+
+    let bodyTop = -h / 2;
+    if (t.type === 'property') {
+      ctx.fillStyle = groups[t.group].color;
+      ctx.fillRect(-w / 2, -h / 2, w, h * 0.2);
+      ctx.fillStyle = INK; ctx.fillRect(-w / 2, -h / 2 + h * 0.2 - 2, w, 4);
+      bodyTop += h * 0.2;
+    } else if (s && s.owner && players.get(s.owner)) bodyTop += h * 0.2;   // chừa chỗ dải tên chủ
+    const bodyH = h / 2 - bodyTop;
+    const name = (txt, y, size = 0.15) => {
+      ctx.font = `800 ${size * PX}px ${FONT}`; ctx.fillStyle = INK;
+      wrapText(ctx, upper(txt), w - 16).forEach((l, k) => ctx.fillText(l, 0, y + k * (size + 0.02) * PX));
+    };
+    const price = (txt) => { ctx.font = `700 ${0.15 * PX}px ${FONT}`; ctx.fillStyle = INK; ctx.fillText(txt, 0, h / 2 - 0.16 * PX); };
+    const emoji = (e, y, size = 0.36) => { ctx.font = `${size * PX}px ${EMOJI_FONT}`; ctx.fillText(e, 0, y); };
+
+    if (g.corner) cornerArt(ctx, t, w, h, i);
+    else if (t.type === 'property') { name(t.name, bodyTop + bodyH * 0.22); price(`${t.price}tr`); }
+    else if (t.type === 'chance') {
+      name('Cơ hội', bodyTop + 0.16 * PX);
+      ctx.font = `900 ${0.7 * PX}px ${FONT}`; ctx.fillStyle = RED; ctx.fillText('?', 0, 0.2 * PX);
+    } else if (t.type === 'chest') {
+      ctx.fillStyle = '#f7d417'; ctx.fillRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
+      name('Khí vận', bodyTop + 0.2 * PX);
+      emoji('🎁', 0.22 * PX, 0.5);
+    } else if (t.type === 'tax') {
+      ctx.font = `900 ${0.26 * PX}px ${FONT}`; ctx.fillText('THUẾ', 0, bodyTop + 0.25 * PX);
+      name('Thu nhập', bodyTop + 0.52 * PX, 0.13);
+      emoji('💰', 0.3 * PX, 0.32);
+      price(`Nộp ${t.amount}tr`);
+    } else if (t.type === 'airport') {
+      name(t.name, bodyTop + 0.17 * PX, 0.13);
+      emoji('🚌', 0.22 * PX, 0.42);
+      price(`${t.price}tr`);
+    } else if (t.type === 'utility') {
+      name(t.name, bodyTop + 0.17 * PX, 0.13);
+      emoji(i === 12 ? '💡' : '🚰', 0.22 * PX, 0.42);
+      price(`${t.price}tr`);
+    } else if (t.type === 'travel') {
+      name('Du lịch', bodyTop + 0.17 * PX);
+      emoji('🧳', 0.15 * PX, 0.48);
+      ctx.font = `600 ${0.11 * PX}px ${FONT}`; ctx.fillText('Bay tới ô bất kỳ', 0, h / 2 - 0.16 * PX);
+    }
+
+    // Chủ sở hữu
+    if (s && s.owner && players.get(s.owner)) {
+      const o = players.get(s.owner);
+      ctx.strokeStyle = o.color; ctx.lineWidth = 14;
+      ctx.strokeRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14);
+      // tên chủ trên dải màu đầu ô (ô không có dải thì vẽ dải màu chủ)
+      const bh = h * 0.2, by = -h / 2 + bh / 2;
+      if (t.type !== 'property') {
+        ctx.fillStyle = o.color; ctx.fillRect(-w / 2, -h / 2, w, bh);
+        ctx.fillStyle = INK; ctx.fillRect(-w / 2, -h / 2 + bh - 2, w, 4);
+      }
+      const z = this.board.zodiac[o.zodiac];
+      let label = (z ? z.emoji + ' ' : '') + o.name;
+      let fs = 0.15 * PX;
+      ctx.font = `900 ${fs}px ${FONT}, ${EMOJI_FONT}`;
+      const given = n => n.trim().split(/\s+/).pop();
+      if (ctx.measureText(label).width > w - 14 && [...players.values()].filter(q => given(q.name) === given(o.name)).length === 1)
+        label = (z ? z.emoji + ' ' : '') + given(o.name);   // tên dài: lấy tên gọi (nếu không trùng ai)
+      while (ctx.measureText(label).width > w - 14 && fs > 0.11 * PX) { fs -= 2; ctx.font = `900 ${fs}px ${FONT}, ${EMOJI_FONT}`; }
+      while (ctx.measureText(label).width > w - 14 && label.length > 3) label = label.slice(0, -2) + '…';
+      ctx.lineJoin = 'round'; ctx.lineWidth = 0.035 * PX; ctx.strokeStyle = 'rgba(0,0,0,.75)';
+      ctx.strokeText(label, 0, by + 1); ctx.fillStyle = '#fff'; ctx.fillText(label, 0, by + 1);
+    }
+    if (s && s.mortgaged) {
+      ctx.fillStyle = 'rgba(60,60,60,.5)'; ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.save(); ctx.rotate(-0.6);
+      ctx.font = `900 ${0.16 * PX}px ${FONT}`; ctx.fillStyle = '#ffdddd'; ctx.fillText('THẾ CHẤP', 0, 0);
+      ctx.restore();
+    }
+    ctx.strokeStyle = INK; ctx.lineWidth = 4;
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  // Tấm phủ cho ô có chủ / thế chấp: canvas nhỏ thay vì vẽ lại cả mặt bàn 2048px (tránh khựng)
+  updateTileOverlays(game) {
+    if (!this.tileOv) this.tileOv = new Map();
+    const players = new Map(game.players.map(p => [p.id, p]));
+    const names = game.players.map(p => p.name).join('|');
+    for (const [k, st] of Object.entries(game.props)) {
+      const i = +k, o = st.owner && players.get(st.owner);
+      const sig = o || st.mortgaged ? [o && o.id, o && o.color, o && o.zodiac, o && o.name, st.mortgaged, o && names].join(',') : '';
+      const cur = this.tileOv.get(i);
+      if ((cur ? cur.sig : '') === sig) continue;
+      if (cur) { this.scene.remove(cur.mesh); cur.mesh.material.map.dispose(); cur.mesh.material.dispose(); cur.mesh.geometry.dispose(); this.tileOv.delete(i); }
+      if (!sig) continue;
+      const g = tileGeom(i);
+      const sx = Math.round((g.x0 + HALF) * PX), sy = Math.round((g.z0 + HALF) * PX);
+      const sw = Math.round((g.x1 + HALF) * PX) - sx, sh = Math.round((g.z1 + HALF) * PX) - sy;
+      const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(this.paper, sx, sy, sw, sh, 0, 0, sw, sh);
+      ctx.translate((g.cx + HALF) * PX - sx, (g.cz + HALF) * PX - sy);
+      this.drawTile(ctx, i, st, players);
+      ctx.setTransform(1, 0, 0, 1, -sx, -sy);   // kẻ lại viền trong/ngoài của bàn như mặt bàn gốc
+      ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 8; ctx.strokeRect(C * PX, C * PX, 9 * W * PX, 9 * W * PX);
+      ctx.lineWidth = 10; ctx.strokeRect(5, 5, TEX - 10, TEX - 10);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sw / PX, sh / PX),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set((sx + sw / 2) / PX - HALF, 0.001, (sy + sh / 2) / PX - HALF);
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+      this.tileOv.set(i, { sig, mesh });
+    }
   }
 
   // ---------- Quân cờ ----------
@@ -981,9 +1030,7 @@ export class Board3D {
   }
 
   update(game, meId) {
-    const sig = JSON.stringify([game.players.map(p => [p.id, p.color, p.zodiac, p.name]),
-      Object.entries(game.props).map(([i, s]) => [i, s.owner, s.mortgaged])]);
-    if (sig !== this.texSig) { this.texSig = sig; this.drawBoard(game); }
+    this.updateTileOverlays(game);
     this.updateQuake(game);
     this.updateBigDie(game);
     this.updateTokens(game, meId);
@@ -1496,9 +1543,49 @@ export class Board3D {
   }
 
   // ---------- Vòng lặp vẽ ----------
+  // Biên dịch sẵn mọi biến thể shader mà các hiệu ứng dùng, để lần đầu hiệu ứng xuất hiện giữa ván không bị khựng
+  warmShaders() {
+    const g = new THREE.Group(), geo = new THREE.PlaneGeometry(0.01, 0.01), tex = emojiTexture('⭐');
+    for (const M of [THREE.MeshBasicMaterial, THREE.MeshStandardMaterial, THREE.MeshPhysicalMaterial])
+      for (const map of [null, tex]) for (const transparent of [false, true]) for (const side of [THREE.FrontSide, THREE.DoubleSide]) {
+        const m = new THREE.Mesh(geo, new M({ map, transparent, side })); m.castShadow = true; m.receiveShadow = true; g.add(m);
+      }
+    const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0.01, 0)]);
+    for (const transparent of [false, true]) g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ transparent })));
+    g.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex })));
+    try {   // biên dịch song song nếu trình duyệt hỗ trợ (không chặn khung hình)
+      if (this.renderer.compileAsync) this.renderer.compileAsync(g, this.camera, this.scene).catch(() => {});
+      else this.renderer.compile(g, this.camera, this.scene);
+    } catch (e) { /* không quan trọng */ }
+  }
+
+  // Giải phóng geometry/texture của vật thể đã gỡ mà không còn vật nào trong scene dùng chung
+  // (trước đây không giải phóng gì: chơi lâu bộ nhớ GPU phình dần, điện thoại bị giật/đứng)
+  gcScene() {
+    const trash = this.trash; this.trash = [];
+    const used = new Set();
+    const texOf = m => { for (const k in m) { const v = m[k]; if (v && v.isTexture) used.add(v); } };
+    const markUsed = o => {
+      if (o.geometry) used.add(o.geometry);
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      ms.forEach(m => { used.add(m); texOf(m); });
+    };
+    this.scene.traverse(markUsed);
+    const free = new Set();
+    trash.forEach(r => { if (r.parent) return; r.traverse(o => {   // đã được thêm lại vào scene thì bỏ qua
+      if (o.geometry && !used.has(o.geometry)) free.add(o.geometry);
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      // material không dispose: giữ shader đã biên dịch để lần sau hiện hiệu ứng không phải biên dịch lại (gây khựng)
+      ms.forEach(m => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !used.has(v) && !v.userData.keep) free.add(v); } });
+    }); });
+    free.forEach(x => x.dispose());
+  }
+
   frame() {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const time = this.clock.elapsedTime;
+    if (this.trash.length && time > this.gcAt) { this.gcAt = time + 3; this.gcScene(); }
+    if (!this.warmed && time > 0.5) { this.warmed = true; this.warmShaders(); }   // sau vài khung hình: đèn/bóng đã đúng trạng thái thật
     this.highlight.material.opacity = 0.25 + 0.2 * Math.sin(time * 4);
 
     this.updateArrests(dt);
