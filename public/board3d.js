@@ -4,6 +4,8 @@ import { startPerf, runPerf, endPerf, updatePerfParts } from './perform.js';
 import { LivingJar } from './jar.js';
 import { BankFx } from './bank3d.js';
 import { JailFx } from './jail3d.js';
+import { makeFigure } from './figures.js';
+const FIG_S = 1.2;   // cỡ tượng quân cờ
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
 
@@ -827,13 +829,38 @@ export class Board3D {
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
       group.add(ring);
     }
-    const z = this.board.zodiac[p.zodiac] || this.board.zodiac[0];
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(z.emoji) }));
-    sprite.scale.set(0.7, 0.7, 0.7);
-    sprite.position.y = 0.48;
-    group.add(sprite);
+    // tượng con giáp 3D kiểu đồ chơi; pivot xoay theo hướng đi / nhìn camera
+    const pivot = new THREE.Group(); pivot.position.y = 0.1;
+    const fig = makeFigure(p.zodiac);
+    pivot.add(fig); group.add(pivot);
+    group.userData.pivot = pivot; group.userData.fig = fig;
+    pivot.scale.setScalar(FIG_S);
+    group.userData.top = 0.1 + fig.userData.top * FIG_S;
+    group.userData.phase = Math.random() * 6;
     this.scene.add(group);
     return group;
+  }
+
+  // Tượng quay mặt theo hướng di chuyển, đứng yên thì quay về phía camera + thở nhẹ
+  faceTokens(dt, time) {
+    for (const tk of this.tokens.values()) {
+      const pv = tk.group.userData.pivot; if (!pv) continue;
+      const pos = tk.group.position;
+      if (!tk.lastPos) tk.lastPos = pos.clone();
+      const dx = pos.x - tk.lastPos.x, dz = pos.z - tk.lastPos.z;
+      tk.lastPos.copy(pos);
+      let target;
+      if (dx * dx + dz * dz > 1e-6) { target = Math.atan2(dx, dz); tk.moveT = 0.4; }
+      else if ((tk.moveT = (tk.moveT || 0) - dt) > 0) target = pv.rotation.y;
+      else target = Math.atan2(this.camera.position.x - pos.x, this.camera.position.z - pos.z);
+      let d = target - pv.rotation.y;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      pv.rotation.y += d * Math.min(1, dt * 8);
+      const ph = time * 2.2 + tk.group.userData.phase;
+      const moving = tk.moveT > 0;
+      pv.scale.set(FIG_S, FIG_S * (1 + (moving ? 0 : Math.sin(ph) * 0.025)), FIG_S);
+      pv.rotation.x = moving ? 0.12 : 0;
+    }
   }
 
   // Vị trí của quân thứ k trong m quân trên cùng một ô
@@ -1045,7 +1072,7 @@ export class Board3D {
         tk.dizzy.scale.set(0.45, 0.45, 0.45); tk.dizzy.renderOrder = 12;
         this.scene.add(tk.dizzy);
       } else if (!hit && tk.dizzy) { this.scene.remove(tk.dizzy); tk.dizzy = null; }
-      if (tk.dizzy) tk.dizzy.position.copy(tk.group.position).add(new THREE.Vector3(0, 0.45, 0));
+      if (tk.dizzy) tk.dizzy.position.copy(tk.group.position).add(new THREE.Vector3(0, (tk.group.userData.top || 0.6) + 0.12, 0));
     }
   }
 
@@ -1482,6 +1509,7 @@ export class Board3D {
         if (k >= 1) { tk.anim = null; tk.group.rotation.z = 0; }
       }
     }
+    this.faceTokens(dt, time);
     this.updateSquash(dt);
     this.updateCollectorsFrame(dt, time);
     updatePerfParts(this, dt);

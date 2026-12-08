@@ -36,7 +36,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 ## Tính năng
 
 - **Bàn cờ 3D** (Three.js): kéo để xoay, cuộn/chụm để phóng to, nút 🎥 để về góc nhìn ban đầu. Quân cờ nhảy từng ô, xúc xắc 3D lăn thật, nhà mọc lên theo cấp.
-- **12 con giáp:** mỗi người chọn 1 con ở phòng chờ, không ai trùng nhau.
+- **12 con giáp:** mỗi người chọn 1 con ở phòng chờ, không ai trùng nhau. Quân cờ là tượng 3D kiểu đồ chơi (chuột ôm xu, trâu sừng cong, hổ vằn, rồng vảy…), quay mặt theo hướng đi, đứng yên thì nhìn về phía người chơi và thở nhẹ.
 - **Xây theo cấp:** Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn.
 - **Tung xúc xắc kiểu bấm dừng:** bấm Tung thì xúc xắc quay (cả bàn đều thấy), bấm **⏹ Dừng** hoặc chờ 5 giây để ra kết quả. Kết quả do server bốc lúc dừng.
 - **Thẻ lật 3D:** thẻ Cơ hội/Khí vận bay ra từ chồng thẻ giữa bàn, lật ngửa trước mặt, rồi hiện khung chữ để đọc.
@@ -120,6 +120,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |
 | `public/board3d.js` | Bàn cờ 3D: mặt bàn, quân cờ, nhà theo cấp, xúc xắc, camera |
+| `public/figures.js` | Tượng 3D 12 con giáp dùng làm quân cờ |
 | `public/sound.js` | Âm thanh và nhạc nền tạo bằng Web Audio (không cần file nhạc) |
 | `public/fx.js` | Pháo hoa khi thắng |
 | `public/money.js` | Tiền giấy: mệnh giá 1 → 2000, màu và hình tờ tiền |

@@ -198,7 +198,7 @@ export class JailFx {
     const g = new THREE.Group();
     const stripe = canvasTex(64, 64, (x) => { for (let k = 0; k < 8; k++) { x.fillStyle = k % 2 ? '#111' : '#f5f5f5'; x.fillRect(0, k * 8, 64, 8); } });
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.13, 18), new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.7 }));
-    cap.position.y = 0.86; g.add(cap);
+    cap.castShadow = true; g.userData.cap = cap;   // mũ gắn lên đầu tượng (xem frame)
     const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.08), new THREE.MeshBasicMaterial({ map: canvasTex(128, 48, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 48); x.fillStyle = '#111'; x.font = `900 34px ${FONT}`; x.textAlign = 'center'; x.fillText(String(Math.floor(100 + Math.random() * 900)), 64, 37); }) }));
     tag.position.set(0, 0.16, 0.24); tag.rotation.x = -0.3; g.add(tag);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), mat('#212121', { metalness: 0.6, roughness: 0.35 })); ball.position.set(0.27, 0.075, 0.12); g.add(ball);
@@ -212,7 +212,7 @@ export class JailFx {
   onGame(game) {
     const B = this.B, zod = B.board.zodiac;
     const jailed = game.players.filter(p => p.inJail && !p.bankrupt);
-    for (const [id, pr] of this.prisoners) if (!jailed.some(p => p.id === id)) { B.scene.remove(pr.acc); this.prisoners.delete(id); }
+    for (const [id, pr] of this.prisoners) if (!jailed.some(p => p.id === id)) { B.scene.remove(pr.acc); pr.acc.userData.cap.removeFromParent(); this.prisoners.delete(id); }
     jailed.forEach(p => { if (!this.prisoners.has(p.id)) this.prisoners.set(p.id, { acc: this.makeAcc(), next: 3 + Math.random() * 4, act: null }); });
     if (!jailed.length) this.digs = 0;
     this.drawBoard(jailed.map(p => ({ id: p.id, name: p.name, jailTurns: p.jailTurns, emoji: (zod[p.zodiac] || zod[0]).emoji })));
@@ -459,6 +459,9 @@ export class JailFx {
       pr.acc.visible = tk.group.visible && !tk.arrested && tk.group.position.y > -0.3;
       pr.acc.position.copy(tk.group.position);
       pr.acc.scale.x = tk.group.position.x > this.cx ? -1 : 1;   // quả tạ luôn nằm phía trong buồng
+      const cap = pr.acc.userData.cap, fig = tk.group.userData.fig;
+      if (fig && cap.parent !== fig) { fig.add(cap); cap.position.copy(fig.userData.head); cap.position.y += 0.035; cap.scale.setScalar(0.75); }
+      cap.visible = pr.acc.visible;
       const free = !tk.anim && !tk.queue.length && !(tk.hold > performance.now()) && !tk.arrested;
       if (pr.act) {
         if (!free) { pr.act = null; tk.group.scale.set(1, 1, 1); continue; }
