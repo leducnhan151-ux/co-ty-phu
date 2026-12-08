@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { startPerf, runPerf, endPerf, updatePerfParts } from './perform.js';
 import { LivingJar } from './jar.js';
+import { BankFx } from './bank3d.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
 
@@ -296,7 +297,7 @@ function roof(r, h, material, y, sx = 1, sz = 0.75) {
   return m;
 }
 
-function makeBuilding(level, groupColor) {
+export function makeBuilding(level, groupColor) {
   const g = new THREE.Group();
   const accent = mat(groupColor);
   const wall = mat('#f6ead0');
@@ -516,6 +517,7 @@ export class Board3D {
       scene.add(pile);
     }
     this.makeJar();
+    this.bankFx = new BankFx(this);
     this.cardAnim = null;
     this.arrests = [];        // xe công an đang chạy
     this.collectors = new Map(); // con nợ id -> { group, who } người đòi nợ đi theo
@@ -547,10 +549,11 @@ export class Board3D {
     const portrait = aspect < 1;
     // Màn hình dọc: đặt camera đủ xa để vừa chiều ngang bàn cờ
     const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    const dist = portrait ? 6.9 / (Math.tan(halfFov) * aspect) : 17.5 * Math.max(1, 1.15 / aspect);
+    const dist = portrait ? 6.9 / (Math.tan(halfFov) * aspect) : 18.6 * Math.max(1, 1.15 / aspect);
     const elev = portrait ? 1.2 : 0.95; // màn hình dọc nhìn từ trên xuống nhiều hơn
-    this.camera.position.set(0, Math.sin(elev) * dist, Math.cos(elev) * dist + 0.6);
-    this.controls.target.set(0, 0, 0.6);
+    const tz = portrait ? -1.6 : -0.5;  // lùi tâm nhìn về phía sau để thấy tòa ngân hàng
+    this.camera.position.set(0, Math.sin(elev) * dist, Math.cos(elev) * dist + tz);
+    this.controls.target.set(0, 0, tz);
     this.controls.update();
     this.home = { pos: this.camera.position.clone(), target: this.controls.target.clone() };
     this.userMovedCamera = false;
@@ -945,6 +948,7 @@ export class Board3D {
     this.moneyEffects(game);
     this.updateFestival(game);
     this.updatePot(game);
+    this.bankFx.onGame(game);
     const cur = game.players[game.cur];
     if (game.winner || !cur) this.highlight.visible = false;
     else {
@@ -1453,6 +1457,7 @@ export class Board3D {
     this.updateArrests(dt);
     this.updateFx(dt);
     this.updateJar(dt, time);
+    this.bankFx.frame(dt, time);
     for (const tk of this.tokens.values()) {
       if (!tk.anim && tk.queue.length) {
         const step = tk.queue.shift();

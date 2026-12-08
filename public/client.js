@@ -650,6 +650,9 @@ function newsText(n) {
     case 'rent': return { cls: 'bad', big: pick([`💀 ${p} vừa nộp ${a} cho ${o}!`, `🧛 ${o} hút máu ${p}: ${a}!`, `😭 ${p} khóc thét ở ${t}`, `💸 Tạm biệt ${a}... ${p} ơi!`]), small: n.amount >= 600 ? 'Đau ví quá trời!' : `Tiền thuê ${t}` };
     case 'seize': return { cls: 'bad', big: pick([`😱 ${o} bị siết mất ${t}!`, `🏚️ ${p} xiết nợ: lấy ${t} của ${o}`]), small: 'Vay thì phải trả nha!' };
     case 'pot': return null;   // đã có màn nổ hũ giữa màn hình
+    case 'bankRemind': return { cls: 'bank', big: pick([`🏦 Ngân hàng tới gõ cửa ${p}`, `💼 ${p} ơi, ngân hàng nhắc nợ nè!`]), small: `Còn 1 vòng nữa đến hạn trả ${a} · lo chuẩn bị tiền nha` };
+    case 'bankCollect': return { cls: n.short ? 'bad' : 'bank', big: `🚐 Xe ngân hàng tới thu nợ ${p}: ${a}`, small: n.short ? `Tiền mặt chỉ có ${money(n.cash)} · thiếu ${money(n.short)} → SIẾT ĐẤT!` : 'Trả đủ sòng phẳng · cảm ơn quý khách!' };
+    case 'bankSeize': return { cls: 'bad', big: `🏦 Ngân hàng siết ${t} của ${p}`, small: '' };
     case 'bet': return n.win ? { cls: 'good', big: `🎰 ${p} thắng đậm ${a} Tài Xỉu!`, small: 'Nhà cái khóc ròng' } : { cls: 'bad', big: `🎲 ${p} thua ${a} Tài Xỉu`, small: 'Hũ chung xin cảm ơn' };
     case 'buyout': return { cls: 'bad', big: pick([`🔁 ${p} cướp ${t} từ tay ${o}!`, `😤 ${o} mất ${t} vào tay ${p}`]), small: `Giá ${a}` };
     case 'bankrupt': return { cls: 'bad', big: pick([`💀 ${p} phá sản!`, `🪦 ${p} ra đi với hai bàn tay trắng`]), small: 'Một phút mặc niệm...' };
@@ -700,6 +703,7 @@ function showNextNews() {
   const n = newsQueue.shift();
   const el = $('newsBanner');
   if (!n || !S || !S.game) { processNews.busy = false; el.classList.add('hidden'); document.body.classList.remove('policeFlash', 'quakeShake'); return; }
+  if (n.kind === 'seize' || n.kind === 'bankSeize') { processNews.busy = true; el.classList.add('hidden'); seizeCard(n); play('seize'); setTimeout(showNextNews, 5200); return; }
   const x = newsText(n);
   if (!x) return showNextNews();
   processNews.busy = true;
@@ -712,6 +716,29 @@ function showNextNews() {
   const sfx = { collectorShow: 'show', jail: 'siren', badge: 'badge', quake: 'quake', bigDie: 'bigDie', collector: 'nag', collectorJail: 'nag', collectorWhine: 'nag', collectorHire: 'nag' }[n.kind];
   play(sfx || (x.cls === 'good' ? 'coin' : 'pay'));
   setTimeout(showNextNews, n.kind === 'jail' ? 3200 : n.kind === 'collectorShow' ? 4200 : n.kind.startsWith('collector') ? 3000 : 2400);
+}
+
+// Giấy niêm phong siết nợ: ai bị siết ô nào, giá trị, trừ nợ, thối lại
+function seizeCard(n) {
+  const box = $('seizeBox'), t = BOARD.tiles[n.tile];
+  const P = id => { const p = playerById(id); return p ? `<b style="color:${p.color}">${esc(p.name)}</b>` : '?'; };
+  const bank = n.kind === 'bankSeize', victim = bank ? n.player : n.owner;
+  const col = t.group != null && BOARD.groups[t.group] ? BOARD.groups[t.group].color : '#9e9e9e';
+  const lvl = n.houses ? BOARD.levels[n.houses] : 'Đất trống';
+  const left = Math.max(0, (n.debt || 0) - (n.value || 0));
+  box.innerHTML = `<div class="sz-stamp">SIẾT NỢ</div>
+    <div class="sz-head">${bank ? '🏦 NGÂN HÀNG SÀI GÒN' : '🧾 GIẤY ĐÒI NỢ CỦA CHỦ NỢ'}<br>THÔNG BÁO SIẾT TÀI SẢN</div>
+    <div class="sz-who">${P(victim)} bị ${bank ? 'ngân hàng' : P(n.player)} siết</div>
+    <div class="sz-tile"><div class="sz-band" style="background:${col}"></div><div class="sz-name">${esc(t.name)}</div><div class="sz-lvl">🏠 ${esc(lvl)}${bank && n.houses ? ' · nhà bị cẩu đi' : !bank && n.houses ? ' · lấy luôn cả nhà' : ''}</div></div>
+    <table class="sz-tab">
+      <tr><td>Giá trị tài sản</td><td>${money(n.value || 0)}</td></tr>
+      <tr><td>Nợ cần trả</td><td>${money(n.debt || 0)}</td></tr>
+      ${n.change ? `<tr class="g"><td>Thối lại cho ${P(victim)}</td><td>+${money(n.change)}</td></tr>` : left ? `<tr class="r"><td>Vẫn còn thiếu</td><td>${money(left)}</td></tr>` : `<tr class="g"><td>Còn nợ</td><td>Hết nợ</td></tr>`}
+    </table>
+    <div class="sz-to">${bank ? 'Tài sản về tay ngân hàng, ô trở lại để mua' : `Sổ đỏ chuyển sang tên ${P(n.player)}`}</div>`;
+  box.className = 'show';
+  clearTimeout(seizeCard.h);
+  seizeCard.h = setTimeout(() => { box.className = 'hidden'; }, 5000);
 }
 
 // Kết quả Tài Xỉu: cả bàn cùng xem
@@ -756,7 +783,7 @@ function renderPot(g) {
   const total = r.amount + r.left;
   box.className = 'pshake';
   box.innerHTML = `<div class="ptitle">💥 NỔ HŨ! 💥</div>
-    <div class="pjar">🏺<span>${money(total)}</span></div>
+    <div class="pjar">🐸<span>${money(total)}</span></div>
     <div class="pwho">${pName(p)} đổ xúc xắc</div>
     <div class="pdice"><span>⚀</span><span>⚀</span></div>
     <div class="pres">&nbsp;</div>`;

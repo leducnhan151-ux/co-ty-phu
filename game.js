@@ -309,7 +309,7 @@ class Game {
   // ---------- Tin nóng & huy hiệu ----------
   headline(kind, data = {}) {
     this.news.push({ kind, ...data, seq: ++this.newsSeq });
-    if (this.news.length > 8) this.news.shift();
+    if (this.news.length > 16) this.news.shift();
   }
 
   award(p, key) {
@@ -1199,11 +1199,12 @@ class Game {
     const b = this.player(z.borrower), v = this.tileValue(tile);
     const change = Math.max(0, v - z.remaining);
     if (change > p.money) return `Ô này đáng ${v}tr, bạn phải thối lại ${change}tr nhưng không đủ tiền mặt`;
+    const debt = z.remaining, houses = this.props[tile].houses;
     this.props[tile].owner = p.id;
     if (this.turn.buildTile === tile) this.turn.buildTile = null;
     this.dropStalePending();
     p.stats.seized++;
-    this.headline('seize', { player: p.id, owner: z.borrower, tile });
+    this.headline('seize', { player: p.id, owner: z.borrower, tile, value: v, debt, change, houses });
     this.award(p, 'ruthless');
     if (change) {
       p.money -= change; b.money += change; this.clearDebt(b);
@@ -1491,6 +1492,9 @@ class Game {
   // Đầu vòng: khoản vay ngân hàng đến hạn -> ngân hàng đòi gốc. Thiếu tiền mặt thì siết đất theo giá trị tương xứng (thừa thì thối lại)
   collectBankLoans() {
     for (const p of this.active()) {
+      // còn 1 vòng nữa đến hạn: nhân viên ngân hàng tới nhắc (chỉ để vui)
+      const soon = p.bankLoans.filter(l => l.due === this.round + 1).reduce((a, l) => a + l.amount, 0);
+      if (soon) this.headline('bankRemind', { player: p.id, amount: soon });
       const due = p.bankLoans.filter(l => l.due <= this.round);
       if (!due.length) continue;
       let owed = due.reduce((a, l) => a + l.amount, 0);
@@ -1499,16 +1503,17 @@ class Game {
       const cash = Math.min(Math.max(0, p.money), owed);
       p.money -= cash; owed -= cash;
       this.addLog(`🏦 Đến hạn: ngân hàng thu ${cash + owed}tr tiền gốc của ${p.name}${owed ? `, thiếu ${owed}tr` : ''}.`);
+      this.headline('bankCollect', { player: p.id, amount: cash + owed, cash, short: owed });
       while (owed > 0) {
         const z = { borrower: p.id, remaining: owed };
         const tile = this.seizePick(z, { money: Infinity });
         if (tile == null) break;
-        const v = this.tileValue(tile), s = this.props[tile];
+        const v = this.tileValue(tile), s = this.props[tile], debt = owed, houses = s.houses;
         s.owner = null; s.houses = 0; s.mortgaged = false;
         if (this.turn.buildTile === tile) this.turn.buildTile = null;
         const change = Math.max(0, v - owed);
         p.money += change; owed = Math.max(0, owed - v);
-        this.headline('bankSeize', { player: p.id, tile });
+        this.headline('bankSeize', { player: p.id, tile, value: v, debt, change, houses });
         this.addLog(`🏦 Ngân hàng siết ${TILES[tile].name} (đáng ${v}tr) của ${p.name}${change ? `, thối lại ${change}tr` : owed ? `, còn thiếu ${owed}tr` : ''}.`);
       }
       if (owed > 0) this.pay(p, owed, null);

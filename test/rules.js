@@ -283,6 +283,8 @@ function setup(opts = {}) {
   assert(g.handle(B.id, { type: 'creditSeize', id: zid, tile: 5 }), 'phải chọn đất của con nợ');
   assert.strictEqual(g.handle(B.id, { type: 'creditSeize', id: zid, tile: 1 }), null);
   assert.strictEqual(g.props[1].owner, B.id); assert.strictEqual(g.props[1].houses, 2, 'lấy cả nhà');
+  { const n = g.news.filter(x => x.kind === 'seize').pop();
+    assert.deepStrictEqual([n.kind, n.player, n.owner, n.tile, n.value, n.debt, n.change, n.houses], ['seize', B.id, C.id, 1, 160, 450, 0, 2]); }
   assert.strictEqual(g.seizures[0].remaining, 450 - 160, 'Nguyễn Huệ + 2 nhà = 160tr');
   const b0 = B.money;
   assert.strictEqual(g.handle(B.id, { type: 'creditSeize', id: zid, tile: 3 }), null);
@@ -425,13 +427,21 @@ function setup(opts = {}) {
   assert.deepStrictEqual(A.bankLoans, [{ amount: 300, due: 6 }]);
   assert.strictEqual(g.repay(A, 100), null);
   assert.deepStrictEqual(A.bankLoans, [{ amount: 200, due: 6 }]);
+  g.news = [];
   g.round = 5; g.collectBankLoans(); assert.strictEqual(A.loan, 200, 'chưa đến hạn');
+  assert.deepStrictEqual(g.news.map(n => [n.kind, n.player, n.amount]), [['bankRemind', A.id, 200]], 'trước hạn 1 vòng: tới nhắc');
+  g.news = [];
   A.money = 50; g.props[1].owner = A.id; g.props[1].houses = 1; g.props[9].owner = A.id;   // 110tr và 120tr
   g.round = 6; g.collectBankLoans();
   assert.strictEqual(A.loan, 0); assert.deepStrictEqual(A.bankLoans, []);
   assert.strictEqual(g.props[9].owner, null, 'thiếu 150tr: siết ô 120tr trước');
   assert.strictEqual(g.props[1].owner, null); assert.strictEqual(g.props[1].houses, 0);
   assert.strictEqual(A.money, 80, 'còn thiếu 30tr, ô 110tr thối lại 80tr');
+  const nk = g.news.map(n => n.kind);
+  assert.deepStrictEqual(nk, ['bankCollect', 'bankSeize', 'bankSeize']);
+  assert.deepStrictEqual((({ cash, short, amount }) => ({ cash, short, amount }))(g.news[0]), { cash: 50, short: 150, amount: 200 });
+  assert.deepStrictEqual((({ tile, value, debt, change }) => ({ tile, value, debt, change }))(g.news[1]), { tile: 9, value: 120, debt: 150, change: 0 });
+  assert.deepStrictEqual((({ tile, value, debt, change, houses }) => ({ tile, value, debt, change, houses }))(g.news[2]), { tile: 1, value: 110, debt: 30, change: 80, houses: 1 });
   // không còn đất: thành nợ ngân hàng
   A.bankLoans = [{ amount: 200, due: 8 }]; A.loan = 200; A.money = 50; g.round = 8; g.collectBankLoans();
   assert.strictEqual(A.money, -150); assert.strictEqual(A.debtTo, null);
