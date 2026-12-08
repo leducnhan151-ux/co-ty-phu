@@ -1180,76 +1180,154 @@ export class Board3D {
   // ---------- Bị bắt: xe công an chạy tới, chở quân cờ vào tù, song sắt sập xuống ----------
   // ---------- Hũ chung giữa bàn ----------
   makeJar() {
-    const g = this.jar = new THREE.Group();
+    const g = this.jar = new THREE.Group();          // cả cụm (bệ + hũ), đứng yên
     g.position.set(0, 0, -0.1);
-    // thân hũ gốm men đỏ, miệng loe, có cửa sổ kính nhìn thấy tiền bên trong
-    const prof = [[0, 0], [0.42, 0], [0.5, 0.08], [0.6, 0.35], [0.62, 0.6], [0.55, 0.85], [0.38, 1.0], [0.34, 1.08], [0.4, 1.14], [0.4, 1.18]]
+    const goldM = this.goldMat = mat('#f7c325', { metalness: 0.85, roughness: 0.22, emissive: '#6b4500', emissiveIntensity: 0.35 });
+    const redM = new THREE.MeshPhysicalMaterial({ color: '#c3161c', roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.08, emissive: '#3a0000', emissiveIntensity: 0.25 });
+    // bệ sơn mài 2 tầng, bát giác, viền vàng
+    const ped = new THREE.Group();
+    const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.95, 0.14, 8), mat('#7a0d0d', { roughness: 0.35 })); t1.position.y = 0.07;
+    const t1r = new THREE.Mesh(new THREE.CylinderGeometry(0.87, 0.87, 0.03, 8), goldM); t1r.position.y = 0.15;
+    const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.76, 0.1, 8), redM); t2.position.y = 0.21;
+    const t2r = new THREE.Mesh(new THREE.CylinderGeometry(0.71, 0.71, 0.025, 8), goldM); t2r.position.y = 0.27;
+    ped.add(t1, t1r, t2, t2r);
+    ped.rotation.y = Math.PI / 8;
+    g.add(ped);
+    // hũ sành đỏ bóng, miệng mở, xoay nhẹ
+    const jar = this.jarBody = new THREE.Group();
+    jar.position.y = 0.28;
+    const prof = [[0, 0], [0.34, 0], [0.4, 0.05], [0.56, 0.28], [0.64, 0.55], [0.58, 0.82], [0.42, 0.99], [0.35, 1.05], [0.4, 1.11], [0.45, 1.16], [0.41, 1.18]]
       .map(([x, y]) => new THREE.Vector2(x, y));
-    const glass = new THREE.MeshStandardMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.45, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
-    const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), glass);
-    body.renderOrder = 2;
-    g.add(body);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 10, 40), mat('#f2b705', { metalness: 0.6, roughness: 0.3 }));
-    rim.rotation.x = Math.PI / 2; rim.position.y = 1.17; g.add(rim);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.03, 10, 48), mat('#c62828'));
-    band.rotation.x = Math.PI / 2; band.position.y = 0.45; g.add(band);
-    // tiền vàng bên trong: cao dần theo số tiền trong hũ
-    const gold = mat('#f5c518', { metalness: 0.75, roughness: 0.28, emissive: '#5a3d00', emissiveIntensity: 0.25 });
-    this.jarFill = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.44, 1, 32), gold);
-    this.jarFill.position.y = 0.05; g.add(this.jarFill);
-    this.jarCoins = new THREE.Group();
-    const coinGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.025, 16);
-    for (let k = 0; k < 9; k++) {
-      const c = new THREE.Mesh(coinGeo, gold);
-      const a = k * 2.4, r = 0.12 + (k % 3) * 0.13;
-      c.position.set(Math.cos(a) * r, 0.02 + (k % 2) * 0.03, Math.sin(a) * r);
-      c.rotation.set((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8);
-      this.jarCoins.add(c);
+    redM.side = THREE.DoubleSide;
+    jar.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 48), redM));
+    const ring = (r, y, t = 0.03) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 10, 48), goldM); m.rotation.x = Math.PI / 2; m.position.y = y; jar.add(m); };
+    ring(0.57, 0.3); ring(0.585, 0.8); ring(0.44, 1.16, 0.04); ring(0.4, 0.04, 0.025);
+    // 4 mặt chữ vàng: LỘC · PHÁT · TÀI · PHÚC
+    ['LỘC', 'PHÁT', 'TÀI', 'PHÚC'].forEach((w, i) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      const x = cv.getContext('2d');
+      x.fillStyle = '#f7c325'; x.beginPath(); x.arc(128, 128, 124, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = '#8a1010'; x.lineWidth = 10; x.beginPath(); x.arc(128, 128, 104, 0, Math.PI * 2); x.stroke();
+      x.fillStyle = '#b3121a'; x.font = `900 ${w.length > 3 ? 74 : 88}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(w, 128, 136);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.CircleGeometry(0.2, 32), new THREE.MeshStandardMaterial({ map: tex, metalness: 0.5, roughness: 0.3, emissive: '#3a2600', emissiveIntensity: 0.4, transparent: true }));
+      const a = i * Math.PI / 2;
+      m.position.set(Math.sin(a) * 0.655, 0.55, Math.cos(a) * 0.655); m.rotation.y = a;
+      jar.add(m);
+    });
+    // núi tiền vàng ở miệng hũ: cao dần theo số tiền (nhóm này bật lên khi nổ hũ)
+    const pile = this.jarLid = new THREE.Group();
+    pile.position.y = 1.0; pile.userData.y = 1.0;
+    const mound = this.jarMound = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), goldM);
+    pile.add(mound);
+    this.jarPileBits = new THREE.Group();
+    const coinGeo = new THREE.CylinderGeometry(0.095, 0.095, 0.026, 16);
+    for (let k = 0; k < 16; k++) {
+      const c = new THREE.Mesh(coinGeo, goldM);
+      const a = k * 2.39, r = 0.08 + (k % 4) * 0.08;
+      c.userData.r = r; c.userData.a = a;
+      c.rotation.set((Math.random() - 0.5) * 1.2, 0, (Math.random() - 0.5) * 1.2);
+      this.jarPileBits.add(c);
     }
-    g.add(this.jarCoins);
-    // nắp đỏ + núm vàng
-    const lid = this.jarLid = new THREE.Group();
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.46, 0.12, 32), mat('#c62828', { roughness: 0.4 }));
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), mat('#f2b705', { metalness: 0.6, roughness: 0.3 }));
-    knob.position.y = 0.12; lid.add(cap, knob);
-    lid.position.y = 1.24; lid.userData.y = 1.24;
-    g.add(lid);
-    g.traverse(o => { if (o.isMesh && o !== body) o.castShadow = true; });
-    // nhãn số tiền
+    // 3 thỏi vàng
+    const ingot = new THREE.CylinderGeometry(0.06, 0.1, 0.07, 6); ingot.scale(1.7, 1, 1);
+    for (let k = 0; k < 3; k++) {
+      const m = new THREE.Mesh(ingot, goldM);
+      m.userData.r = 0.14 + k * 0.05; m.userData.a = k * 2.1 + 0.5; m.userData.ingot = true;
+      m.rotation.set(0.25, k * 1.3, 0.1);
+      this.jarPileBits.add(m);
+    }
+    pile.add(this.jarPileBits);
+    jar.add(pile);
+    g.add(jar);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    // tia sáng vàng xoay dưới đáy
+    const rays = document.createElement('canvas'); rays.width = rays.height = 512;
+    { const x = rays.getContext('2d'); const gr = x.createRadialGradient(256, 256, 40, 256, 256, 256);
+      gr.addColorStop(0, 'rgba(255,193,7,1)'); gr.addColorStop(0.55, 'rgba(255,143,0,.6)'); gr.addColorStop(1, 'rgba(230,81,0,0)');
+      x.fillStyle = gr; x.translate(256, 256);
+      for (let k = 0; k < 16; k++) { x.rotate(Math.PI / 8); x.beginPath(); x.moveTo(0, 0); x.lineTo(-52, 256); x.lineTo(52, 256); x.closePath(); x.fill(); }
+      x.beginPath(); x.arc(0, 0, 120, 0, Math.PI * 2); x.fill(); }
+    const rayTex = new THREE.CanvasTexture(rays); rayTex.colorSpace = THREE.SRGBColorSpace;
+    this.jarRays = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, depthWrite: false, opacity: 0 }));
+    this.jarRays.rotation.x = -Math.PI / 2; this.jarRays.position.y = 0.015; this.jarRays.renderOrder = 1;
+    g.add(this.jarRays);
+    // hào quang sau lưng hũ (luôn đặt phía sau theo hướng camera)
+    const halo = document.createElement('canvas'); halo.width = halo.height = 256;
+    { const x = halo.getContext('2d'); const gr = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+      gr.addColorStop(0, 'rgba(255,214,64,.9)'); gr.addColorStop(0.45, 'rgba(255,160,0,.4)'); gr.addColorStop(1, 'rgba(255,120,0,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 256, 256); }
+    const haloTex = new THREE.CanvasTexture(halo); haloTex.colorSpace = THREE.SRGBColorSpace;
+    this.jarHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, opacity: 0 }));
+    this.jarHalo.scale.set(3, 3, 1); this.scene.add(this.jarHalo);
+    // đèn vàng hắt lên bàn
+    this.jarLight = new THREE.PointLight('#ffc14d', 0, 5, 1.6); this.jarLight.position.set(0, 1.9, 0); g.add(this.jarLight);
+    // đồng xu bay vòng quanh
+    this.jarOrbit = [];
+    const oGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.025, 20);
+    for (let k = 0; k < 10; k++) {
+      const c = new THREE.Mesh(oGeo, goldM); c.rotation.x = Math.PI / 2; c.visible = false;
+      c.userData = { a: k / 10 * Math.PI * 2, h: 0.7 + (k % 3) * 0.35, r: 0.95 + (k % 2) * 0.18, sp: 0.7 + (k % 4) * 0.12 };
+      g.add(c); this.jarOrbit.push(c);
+    }
+    // lấp lánh bốc lên
+    const sp = document.createElement('canvas'); sp.width = sp.height = 64;
+    { const x = sp.getContext('2d'); x.fillStyle = '#fff6c8'; x.translate(32, 32);
+      x.beginPath(); for (let k = 0; k < 8; k++) { const r = k % 2 ? 7 : 30, a = k * Math.PI / 4; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); }
+    const spTex = new THREE.CanvasTexture(sp);
+    this.jarSparks = [];
+    for (let k = 0; k < 22; k++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: '#ffd54a' }));
+      s.visible = false; s.userData.life = -Math.random() * 2; g.add(s); this.jarSparks.push(s);
+    }
+    // bảng số tiền
     this.jarLabelCanvas = document.createElement('canvas');
-    this.jarLabelCanvas.width = 512; this.jarLabelCanvas.height = 128;
+    this.jarLabelCanvas.width = 512; this.jarLabelCanvas.height = 176;
     this.jarLabelTex = new THREE.CanvasTexture(this.jarLabelCanvas);
     this.jarLabelTex.colorSpace = THREE.SRGBColorSpace;
     this.jarLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.jarLabelTex, depthTest: false, transparent: true }));
-    this.jarLabel.scale.set(1.8, 0.45, 1);
-    this.jarLabel.position.y = 1.75;
+    this.jarLabel.scale.set(1.75, 0.6, 1);
+    this.jarLabel.position.y = 2.45;
     this.jarLabel.renderOrder = 9;
     g.add(this.jarLabel);
-    g.scale.setScalar(1.2);
+    g.scale.setScalar(1.1);
     this.scene.add(g);
-    this.jarPot = null; this.jarShake = 0; this.jarBursts = []; this.potSeq = null;
+    this.jarPot = null; this.jarShake = 0; this.jarBursts = []; this.potSeq = null; this.jarTier = 0; this.jarBump = 0;
     this.setJarAmount(0);
   }
 
   setJarAmount(pot) {
-    const c = this.jarLabelCanvas, ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = 'rgba(20,20,20,.72)';
-    ctx.beginPath(); ctx.roundRect(40, 14, 432, 100, 50); ctx.fill();
-    ctx.strokeStyle = '#f5c518'; ctx.lineWidth = 6; ctx.stroke();
-    ctx.font = `900 58px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffe082'; ctx.fillText(`💰 Hũ ${pot.toLocaleString('vi-VN')}tr`, 256, 66);
+    const c = this.jarLabelCanvas, x = c.getContext('2d');
+    const tier = this.jarTier = pot <= 0 ? 0 : pot < 200 ? 1 : pot < 500 ? 2 : 3;
+    x.clearRect(0, 0, c.width, c.height);
+    // dải tên phía trên
+    x.fillStyle = '#7a0d0d'; x.beginPath(); x.roundRect(150, 4, 212, 50, 25); x.fill();
+    x.strokeStyle = '#f7c325'; x.lineWidth = 4; x.stroke();
+    x.font = `900 32px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#ffe082'; x.fillText(tier === 3 ? '🔥 HŨ LỘC 🔥' : 'HŨ LỘC', 256, 31);
+    // bảng số tiền
+    const bg = x.createLinearGradient(0, 56, 0, 170); bg.addColorStop(0, '#d32f2f'); bg.addColorStop(1, '#8a0f0f');
+    x.fillStyle = bg; x.beginPath(); x.roundRect(30, 58, 452, 112, 56); x.fill();
+    x.strokeStyle = '#f7c325'; x.lineWidth = 8; x.stroke();
+    const tg = x.createLinearGradient(0, 80, 0, 150); tg.addColorStop(0, '#fff8d0'); tg.addColorStop(0.5, '#ffd54a'); tg.addColorStop(1, '#f39c12');
+    x.font = `900 70px ${FONT}`; x.fillStyle = tg; x.strokeStyle = '#5a0000'; x.lineWidth = 6;
+    const txt = `${pot.toLocaleString('vi-VN')}tr`;
+    x.strokeText(txt, 256, 117); x.fillText(txt, 256, 117);
     this.jarLabelTex.needsUpdate = true;
-    const h = Math.min(0.95, 0.04 + pot / 1200);   // đầy hũ khoảng 1.100tr
-    this.jarFill.scale.y = h; this.jarFill.position.y = 0.02 + h / 2;
-    this.jarFill.visible = pot > 0;
-    this.jarCoins.position.y = pot > 0 ? 0.02 + h : 0.02;
-    this.jarCoins.visible = pot > 0;
+    // núi tiền: rỗng thì ẩn, càng nhiều càng cao
+    const h = pot <= 0 ? 0 : Math.min(1.25, 0.25 + pot / 700);
+    this.jarLid.visible = pot > 0;
+    this.jarMound.scale.set(1, h, 1);
+    this.jarPileBits.children.forEach(b => {
+      const { r, a, ingot } = b.userData;
+      const yy = h * 0.4 * Math.sqrt(Math.max(0, 1 - (r / 0.4) ** 2));
+      b.position.set(Math.cos(a) * r, yy + (ingot ? 0.03 : 0.012), Math.sin(a) * r);
+    });
   }
 
   updatePot(game) {
     if (game.pot !== this.jarPot) {
-      if (this.jarPot != null && game.pot > this.jarPot) this.jarShake = Math.max(this.jarShake, 0.4);
+      if (this.jarPot != null && game.pot > this.jarPot) { this.jarShake = Math.max(this.jarShake, 0.4); this.jarBump = 1; }
       this.jarPot = game.pot; this.setJarAmount(game.pot);
     }
     const r = game.potRoll;
@@ -1262,7 +1340,7 @@ export class Board3D {
   potBurst(r) {
     this.jarShake = 2.2;
     this.jarPop = 0;
-    const gold = this.jarFill.material;
+    const gold = this.goldMat;
     const geo = new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16);
     const n = Math.min(18, 6 + Math.round(r.pct / 2.5));
     for (let k = 0; k < n; k++) {
@@ -1274,13 +1352,54 @@ export class Board3D {
   }
 
   updateJar(dt, time) {
-    const g = this.jar;
-    g.rotation.y = Math.sin(time * 0.6) * 0.25;
+    const g = this.jar, J = this.jarBody, tier = this.jarTier;
+    J.rotation.y = time * 0.35;
     if (this.jarShake > 0) {
       this.jarShake = Math.max(0, this.jarShake - dt);
       const a = Math.min(1, this.jarShake) * 0.12;
-      g.rotation.z = Math.sin(time * 40) * a; g.rotation.x = Math.cos(time * 33) * a;
-    } else { g.rotation.z = 0; g.rotation.x = 0; }
+      J.rotation.z = Math.sin(time * 40) * a; J.rotation.x = Math.cos(time * 33) * a;
+    } else { J.rotation.z = 0; J.rotation.x = 0; }
+    // hũ nảy lên khi có tiền bỏ vào
+    if (this.jarBump > 0) this.jarBump = Math.max(0, this.jarBump - dt * 2.2);
+    const bump = Math.sin((1 - this.jarBump) * Math.PI) * this.jarBump;
+    J.scale.set(1 + bump * 0.08, 1 - bump * 0.06 + Math.sin(time * 2.4) * 0.012 * tier, 1 + bump * 0.08);
+    // độ rực rỡ theo số tiền: trống · <200 · <500 · từ 500tr
+    const pulse = 0.5 + 0.5 * Math.sin(time * (tier === 3 ? 5 : 2.5));
+    const glow = [0, 0.35, 0.6, 0.9][tier] + pulse * [0, 0.08, 0.12, 0.25][tier];
+    this.jarRays.material.opacity = Math.min(1, glow * 1.1);
+    this.jarRays.rotation.z = time * (0.15 + tier * 0.12);
+    this.jarRays.scale.setScalar(0.8 + tier * 0.18 + pulse * 0.05 * tier);
+    this.jarHalo.material.opacity = glow * 0.75;
+    this.jarHalo.scale.setScalar(2.2 + tier * 0.45 + pulse * 0.3);
+    const ctr = g.localToWorld(new THREE.Vector3(0, 0.95, 0));
+    const away = ctr.clone().sub(this.camera.position).setY(0).normalize();
+    this.jarHalo.position.copy(ctr).addScaledVector(away, 0.9).setY(ctr.y + 0.2);
+    this.jarLight.intensity = [0, 1.2, 2.2, 3.5][tier] * (0.8 + pulse * 0.3);
+    const nOrbit = [0, 3, 6, 10][tier];
+    this.jarOrbit.forEach((c, i) => {
+      c.visible = i < nOrbit;
+      if (!c.visible) return;
+      const u = c.userData, a = u.a + time * u.sp;
+      c.position.set(Math.cos(a) * u.r, u.h + Math.sin(time * 2 + i) * 0.12, Math.sin(a) * u.r);
+      c.rotation.set(Math.PI / 2, 0, -a + time * 3);
+    });
+    const nSpark = [0, 6, 12, 22][tier];
+    this.jarSparks.forEach((s, i) => {
+      const u = s.userData;
+      if (i >= nSpark) { s.visible = false; return; }
+      u.life += dt;
+      if (u.life < 0) { s.visible = false; return; }
+      if (u.life > 1.6 || !u.v) {
+        const a = Math.random() * Math.PI * 2, r = 0.15 + Math.random() * 0.75;
+        u.v = new THREE.Vector3(Math.cos(a) * r, 0.9 + Math.random() * 0.6, Math.sin(a) * r); u.life = 0; u.sz = 0.1 + Math.random() * 0.12;
+      }
+      const k = u.life / 1.6;
+      s.visible = true;
+      s.position.set(u.v.x, u.v.y + k * 1.1, u.v.z);
+      s.scale.setScalar(u.sz * Math.sin(k * Math.PI) * 1.6);
+      s.material.opacity = Math.sin(k * Math.PI);
+      s.material.rotation = time * 3 + i;
+    });
     if (this.jarPop != null) {
       this.jarPop += dt;
       const k = this.jarPop;
@@ -1290,14 +1409,14 @@ export class Board3D {
       this.jarLid.rotation.z = up * 0.5;
       if (k > 2.3) this.jarPop = null;
     }
-    this.jarLabel.position.y = 1.75 + Math.sin(time * 2) * 0.05;
+    this.jarLabel.position.y = 2.45 + Math.sin(time * 2) * 0.05;
     const top = new THREE.Vector3();
     this.jarBursts = this.jarBursts.filter(b => {
       b.t += dt;
       if (b.t < 0) return true;
       const k = Math.min(b.t / b.dur, 1);
       b.obj.visible = true;
-      g.localToWorld(top.set(0, 1.2, 0));
+      g.localToWorld(top.set(0, 1.45, 0));
       const to = this.tokenPos(b.pid) || top.clone();
       to.y += 0.4;
       // vọt lên rồi rơi về quân cờ
