@@ -783,7 +783,7 @@ function renderPot(g) {
   const total = r.amount + r.left;
   box.className = 'pshake';
   box.innerHTML = `<div class="ptitle">💥 NỔ HŨ! 💥</div>
-    <div class="pjar">🐸<span>${money(total)}</span></div>
+    <div class="pjar">🐼<span>${money(total)}</span></div>
     <div class="pwho">${pName(p)} đổ xúc xắc</div>
     <div class="pdice"><span>⚀</span><span>⚀</span></div>
     <div class="pres">&nbsp;</div>`;

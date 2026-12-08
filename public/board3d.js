@@ -1227,8 +1227,8 @@ export class Board3D {
       b.t += dt;
       if (b.t < 0) return true;
       const k = Math.min(b.t / b.dur, 1);
-      if (!b.from) {      // phun ra từ miệng, hướng về phía trước mặt
-        b.from = this.jarObj.mouthWorld();
+      if (!b.from) {      // phun ra từ cửa bụng, hướng về phía trước mặt
+        b.from = this.jarObj.spewWorld();
         const fwd = b.from.clone().sub(this.jar.getWorldPosition(new THREE.Vector3())).setY(0).normalize();
         b.spread.addScaledVector(fwd, 0.9);
       }
