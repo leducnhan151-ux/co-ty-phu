@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { startPerf, runPerf, endPerf, updatePerfParts } from './perform.js';
 import { LivingJar } from './jar.js';
 import { BankFx } from './bank3d.js';
+import { JailFx } from './jail3d.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
 
@@ -518,6 +519,7 @@ export class Board3D {
     }
     this.makeJar();
     this.bankFx = new BankFx(this);
+    this.jailFx = new JailFx(this);
     this.cardAnim = null;
     this.arrests = [];        // xe công an đang chạy
     this.collectors = new Map(); // con nợ id -> { group, who } người đòi nợ đi theo
@@ -835,7 +837,8 @@ export class Board3D {
   }
 
   // Vị trí của quân thứ k trong m quân trên cùng một ô
-  slot(tile, k, m) {
+  slot(tile, k, m, jailed = false) {
+    if (tile === 10 && this.jailFx) return this.jailFx.slot(k, m, jailed);
     const g = tileGeom(tile);
     if (g.corner) {
       const off = [[-0.35, 0.3], [0.35, 0.3], [-0.35, -0.3], [0.35, -0.3], [0, 0]][k % 5];
@@ -855,11 +858,12 @@ export class Board3D {
       if (!alive.some(p => p.id === id)) { this.scene.remove(tk.group); if (tk.dizzy) this.scene.remove(tk.dizzy); this.tokens.delete(id); }
     }
     const byTile = {};
-    alive.forEach(p => { (byTile[p.pos] = byTile[p.pos] || []).push(p.id); });
+    const key = p => p.inJail ? 'J' : p.pos;
+    alive.forEach(p => { (byTile[key(p)] = byTile[key(p)] || []).push(p.id); });
     alive.forEach(p => {
       let tk = this.tokens.get(p.id);
-      const same = byTile[p.pos];
-      const final = this.slot(p.pos, same.indexOf(p.id), same.length);
+      const same = byTile[key(p)];
+      const final = this.slot(p.pos, same.indexOf(p.id), same.length, p.inJail);
       if (!tk) {
         tk = { group: this.makeToken(p, p.id === meId), queue: [], anim: null, tile: p.pos };
         tk.group.position.copy(final);
@@ -949,6 +953,7 @@ export class Board3D {
     this.updateFestival(game);
     this.updatePot(game);
     this.bankFx.onGame(game);
+    this.jailFx.onGame(game);
     const cur = game.players[game.cur];
     if (game.winner || !cur) this.highlight.visible = false;
     else {
@@ -1305,15 +1310,15 @@ export class Board3D {
       const T1 = 1.1, T2 = 1.5, T3 = 2.8, T4 = 3.4;
       if (a.t < T1) { const to = a.pawn.clone().setY(0); face(to); car.position.lerpVectors(a.from, to, ease(a.t / T1)); }
       else if (a.t < T2) { tk.group.visible = false; }                       // còng tay, lên xe
-      else if (a.t < T3) { const k = ease((a.t - T2) / (T3 - T2)); const to = a.jailTo.clone().setY(0); face(to);
+      else if (a.t < T3) { const k = ease((a.t - T2) / (T3 - T2)); const to = this.jailFx.doorOut.clone().add(new THREE.Vector3(0.55, 0, 0.1)); face(to);
         car.position.lerpVectors(a.pawn.clone().setY(0), to, k); }
-      else if (!a.cage) {                                                       // tới tù: thả quân cờ, song sắt sập xuống
-        tk.group.position.copy(a.jailTo); tk.group.visible = true; tk.arrested = false;
-        a.cage = this.makeCage(); a.cage.position.copy(a.jailTo).setY(2.5); this.scene.add(a.cage);
+      else if (!a.inside) {                                                     // tới cổng trại giam: đẩy vào buồng, cửa đóng sầm
+        a.inside = true;
+        tk.group.visible = true; tk.arrested = false;
+        this.jailFx.admit(tk, a.jailTo);
       } else {
-        a.cage.position.y = Math.max(0, 2.5 - (a.t - T3) * 7);
         if (a.t > T4) car.position.y -= dt * 2;                                // xe chạy đi
-        if (a.t > T4 + 2.2) { this.scene.remove(car); this.scene.remove(a.cage); return false; }
+        if (a.t > T4 + 2.2) { this.scene.remove(car); return false; }
       }
       return true;
     });
@@ -1458,7 +1463,10 @@ export class Board3D {
     this.updateFx(dt);
     this.updateJar(dt, time);
     this.bankFx.frame(dt, time);
+    this.jailFx.frame(dt, time);
+    const nowMs = performance.now();
     for (const tk of this.tokens.values()) {
+      if (tk.hold > nowMs) continue;   // đang diễn cảnh ở trại giam
       if (!tk.anim && tk.queue.length) {
         const step = tk.queue.shift();
         tk.anim = { ...step, from: tk.group.position.clone(), t: 0 };

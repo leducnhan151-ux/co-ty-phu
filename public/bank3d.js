@@ -8,17 +8,17 @@ const ease = x => { x = clamp(x, 0, 1); return x < 0.5 ? 2 * x * x : 1 - Math.po
 const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 const KINDS = ['bankRemind', 'bankCollect', 'bankSeize', 'seize'];
 
-function canvasTex(w, h, draw) {
+export function canvasTex(w, h, draw) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   draw(cv.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-function boxM(w, h, d, m, x = 0, y = 0, z = 0) {
+export function boxM(w, h, d, m, x = 0, y = 0, z = 0) {
   const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); o.castShadow = true; o.receiveShadow = true; return o;
 }
 // Bong bóng lời thoại, tự co theo độ dài chữ
-function bubble(text, color = '#1a1a1a', bg = '#ffffff') {
+export function bubble(text, color = '#1a1a1a', bg = '#ffffff') {
   const cv = document.createElement('canvas'), x = cv.getContext('2d');
   x.font = `900 44px ${FONT}`;
   const w = Math.ceil(x.measureText(text).width) + 60;
@@ -33,7 +33,7 @@ function bubble(text, color = '#1a1a1a', bg = '#ffffff') {
   sp.scale.set(w / 110 * 0.42, 0.42, 1); sp.renderOrder = 12;
   return sp;
 }
-function emo(e, s = 0.5) {
+export function emo(e, s = 0.5) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(e), transparent: true, depthTest: false }));
   sp.scale.set(s, s, s); sp.renderOrder = 12; return sp;
 }

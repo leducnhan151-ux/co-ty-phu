@@ -647,6 +647,8 @@ function newsText(n) {
   const t = n.tile != null ? `<b>${esc(BOARD.tiles[n.tile].name)}</b>` : '';
   switch (n.kind) {
     case 'jail': return { cls: 'jail', big: `🚨 BỊ BẮT! 🚨`, small: `${p} bị áp giải vào tù · Tội danh: <i>${esc(n.reason || '')}</i>` };
+    case 'jailOut': return { cls: 'good', big: { double: `🕳️ ${p} đào hầm vượt ngục!`, fine: `💸 ${p} nộp phạt, được thả`, card: `📜 ${p} có giấy ân xá!`, served: `🚪 ${p} mãn hạn tù` }[n.how] || `🔓 ${p} ra tù`,
+      small: { double: 'Tung đôi · chui hầm ra ngoài hàng rào', fine: 'Có tiền là có tự do', card: 'Thẻ ra tù miễn phí · quản giáo mở cửa', served: 'Ngồi đủ 3 lượt · nộp phạt rồi đi' }[n.how] || '' };
     case 'rent': return { cls: 'bad', big: pick([`💀 ${p} vừa nộp ${a} cho ${o}!`, `🧛 ${o} hút máu ${p}: ${a}!`, `😭 ${p} khóc thét ở ${t}`, `💸 Tạm biệt ${a}... ${p} ơi!`]), small: n.amount >= 600 ? 'Đau ví quá trời!' : `Tiền thuê ${t}` };
     case 'seize': return { cls: 'bad', big: pick([`😱 ${o} bị siết mất ${t}!`, `🏚️ ${p} xiết nợ: lấy ${t} của ${o}`]), small: 'Vay thì phải trả nha!' };
     case 'pot': return null;   // đã có màn nổ hũ giữa màn hình

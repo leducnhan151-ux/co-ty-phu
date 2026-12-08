@@ -368,6 +368,7 @@ class Game {
     if (p.inJail) {
       if (dbl) {
         p.inJail = false; p.jailTurns = 0;
+        this.headline('jailOut', { player: p.id, how: 'double' });
         this.addLog(`${p.name} tung được ${bonus}, ra tù!`);
         if (one) { this.turn.doubles++; this.turn.extraRoll = true; }
         this.moveBy(p, total, total);
@@ -377,6 +378,7 @@ class Game {
           this.addLog(`${p.name} ở tù đủ 3 lượt, nộp phạt ${JAIL_FINE}tr và ra tù.`);
           this.toPot(p, JAIL_FINE);
           p.inJail = false; p.jailTurns = 0;
+          this.headline('jailOut', { player: p.id, how: 'served' });
           this.moveBy(p, total, total);
         } else {
           this.addLog(`${p.name} vẫn ở trong tù (lượt ${p.jailTurns}/3).`);
@@ -459,6 +461,7 @@ class Game {
     if (p.money < JAIL_FINE) return 'Không đủ tiền nộp phạt';
     this.toPot(p, JAIL_FINE);
     p.inJail = false; p.jailTurns = 0;
+    this.headline('jailOut', { player: p.id, how: 'fine' });
     this.addLog(`${p.name} nộp phạt ${JAIL_FINE}tr để ra tù.`);
     return null;
   }
@@ -470,6 +473,7 @@ class Game {
     const list = deck === 'chance' ? CHANCE : CHEST;
     if (deck !== 'wheel') this.decks[deck].push(list.findIndex(c => c.kind === 'jailCard'));
     p.inJail = false; p.jailTurns = 0;
+    this.headline('jailOut', { player: p.id, how: 'card' });
     this.addLog(`${p.name} dùng thẻ ra tù miễn phí.`);
     return null;
   }
