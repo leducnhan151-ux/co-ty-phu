@@ -775,7 +775,7 @@ function renderPot(g) {
         <div class="pwin">+${money(r.amount)}</div><div class="pleft">Hũ còn ${money(r.left)}</div>`;
       box.querySelector('.pjar span').textContent = money(r.left);
       play(r.pct >= 25 ? 'win' : 'coin');
-      renderPot.hide = setTimeout(() => box.classList.add('hidden'), 3800);
+      renderPot.hide = setTimeout(() => box.classList.add('hidden'), 2700);
     }
   }, 90);
 }
