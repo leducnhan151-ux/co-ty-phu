@@ -32,22 +32,31 @@ const box = (g, w, h, d, m, x = 0, y = 0, z = 0) => add(g, new THREE.BoxGeometry
 const cyl = (g, r0, r1, h, m, x = 0, y = 0, z = 0, seg = 14) => add(g, new THREE.CylinderGeometry(r0, r1, h, seg), m, x, y + h / 2, z);
 const sph = (g, r, m, x, y, z) => add(g, new THREE.SphereGeometry(r, 12, 9), m, x, y, z);
 
-// Mặt tiền: lưới cửa sổ cho 1 tầng (lặp theo số tầng)
+// Mặt tiền: lưới cửa sổ cho 1 tầng (lặp theo số tầng). Kèm texture phát sáng (chỉ các ô cửa đang bật đèn)
+const glowOf = new Map();
 function facade(key, bg, win, frame, opts = {}) {
-  return canvasTex('fac-' + key, 128, 64, (x, w, h) => {
-    x.fillStyle = bg; x.fillRect(0, 0, w, h);
-    const n = opts.n || 4, gap = w / n;
-    for (let k = 0; k < n; k++) {
-      const wx = k * gap + gap * 0.18, ww = gap * 0.64, wy = h * 0.22, wh = h * 0.56;
-      x.fillStyle = frame; x.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
-      x.fillStyle = Math.random() < 0.35 ? (opts.lit || '#ffe9a6') : win;
-      if (opts.arch) { x.beginPath(); x.moveTo(wx, wy + wh); x.lineTo(wx, wy + ww / 2); x.arc(wx + ww / 2, wy + ww / 2, ww / 2, Math.PI, 0); x.lineTo(wx + ww, wy + wh); x.fill(); }
-      else x.fillRect(wx, wy, ww, wh);
-      if (opts.shutter) { x.fillStyle = opts.shutter; x.fillRect(wx - 9, wy, 7, wh); x.fillRect(wx + ww + 2, wy, 7, wh); }
-      if (opts.balcony) { x.fillStyle = opts.balcony; x.fillRect(wx - 4, wy + wh - 4, ww + 8, 8); }
+  const k = 'fac-' + key;
+  if (texCache.has(k)) return texCache.get(k);
+  const w = 128, h = 64, mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const c = mk(), e = mk(), x = c.getContext('2d'), ex = e.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, w, h); ex.fillStyle = '#000'; ex.fillRect(0, 0, w, h);
+  const n = opts.n || 4, gap = w / n;
+  for (let i = 0; i < n; i++) {
+    const wx = i * gap + gap * 0.18, ww = gap * 0.64, wy = h * 0.22, wh = h * 0.56;
+    x.fillStyle = frame; x.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+    const lit = Math.random() < (opts.litRate || 0.35);
+    for (const [ctx, col] of [[x, lit ? (opts.lit || '#ffe9a6') : win], [ex, lit ? (opts.lit || '#ffe9a6') : '#000']]) {
+      ctx.fillStyle = col;
+      if (opts.arch) { ctx.beginPath(); ctx.moveTo(wx, wy + wh); ctx.lineTo(wx, wy + ww / 2); ctx.arc(wx + ww / 2, wy + ww / 2, ww / 2, Math.PI, 0); ctx.lineTo(wx + ww, wy + wh); ctx.fill(); }
+      else ctx.fillRect(wx, wy, ww, wh);
     }
-    if (opts.band) { x.fillStyle = opts.band; x.fillRect(0, h - 5, w, 5); }
-  });
+    if (opts.shutter) { x.fillStyle = opts.shutter; x.fillRect(wx - 9, wy, 7, wh); x.fillRect(wx + ww + 2, wy, 7, wh); }
+    if (opts.balcony) { x.fillStyle = opts.balcony; x.fillRect(wx - 4, wy + wh - 4, ww + 8, 8); }
+  }
+  if (opts.band) { x.fillStyle = opts.band; x.fillRect(0, h - 5, w, 5); }
+  const t = (cv) => { const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.userData.keep = true; return tx; };
+  const base = t(c); texCache.set(k, base); glowOf.set(base.uuid, t(e));
+  return base;
 }
 // Bảng hiệu chữ
 function signTex(text, bg, fg, w = 256, h = 64) {
@@ -62,10 +71,12 @@ function sign(g, text, bg, fg, w, h, x, y, z, glow) {
   const m = M('#ffffff', glow ? { map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.6, roughness: 0.4 } : { map: t, roughness: 0.4 });
   return add(g, new THREE.BoxGeometry(w, h, 0.02), [M(bg), M(bg), M(bg), M(bg), m, M(bg)], x, y, z);
 }
-// Thân nhiều tầng có mặt tiền dán texture (2 mặt trước/sau), hông sơn trơn
-function tower(g, w, d, floors, side, front, x = 0, y = 0, z = 0) {
+// Thân nhiều tầng có mặt tiền dán texture (2 mặt trước/sau), hông sơn trơn. glow > 0: cửa sổ bật đèn phát sáng
+function tower(g, w, d, floors, side, front, x = 0, y = 0, z = 0, glow = 0) {
   const h = floors * FLOOR;
-  const f = M('#ffffff', { map: cloneRepeat(front, floors), roughness: 0.5 });
+  const o = { map: cloneRepeat(front, floors), roughness: 0.5 };
+  if (glow > 0) Object.assign(o, { emissive: '#ffffff', emissiveMap: cloneRepeat(glowOf.get(front.uuid), floors), emissiveIntensity: glow });
+  const f = M('#ffffff', o);
   return add(g, new THREE.BoxGeometry(w, h, d), [side, side, side, side, f, f], x, y + h / 2, z);
 }
 const repCache = new Map();
@@ -86,111 +97,224 @@ function palm(g, x, z, s = 1) {
 function bush(g, x, z, r = 0.06, c = '#43a047') { return sph(g, r, M(c, { roughness: 0.9 }), x, r * 0.8, z); }
 function lantern(g, x, y, z) { cyl(g, 0.025, 0.025, 0.05, M('#e53935', { emissive: '#ff5252', emissiveIntensity: 0.6 }), x, y, z, 8); }
 
-// ---------- 8 phong cách khách sạn ----------
-// extra = số tầng nâng thêm (0..4) -> thân cao thêm extra tầng, thêm sao trên bảng hiệu
+// ---------- Vật liệu chung + hiệu ứng động (dùng chung nên 1 lần cập nhật/khung là đủ cho mọi toà) ----------
+const GOLD = () => M('#ffcf40', { metalness: 0.35, roughness: 0.3, emissive: '#a87400', emissiveIntensity: 0.35 });
+const STONE = () => M('#e8e1d2', { roughness: 0.8 });
+const FX = {
+  beacon: new THREE.MeshStandardMaterial({ color: '#ff1744', emissive: '#ff1744', emissiveIntensity: 1 }),
+  led: new THREE.MeshStandardMaterial({ color: '#ffe082', emissive: '#ffd54f', emissiveIntensity: 1 }),
+  neon: new THREE.MeshStandardMaterial({ color: '#00e5ff', emissive: '#00e5ff', emissiveIntensity: 1 }),
+  water: new THREE.MeshStandardMaterial({ color: '#81d4fa', emissive: '#4fc3f7', emissiveIntensity: 0.3, roughness: 0.05, transparent: true, opacity: 0.85 }),
+  beam: new THREE.MeshBasicMaterial({ color: '#fff7d1', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+};
+const spinners = new Set();     // đèn rọi xoay (tự bỏ khi toà nhà bị gỡ khỏi scene)
+function inScene(o) { while (o.parent) o = o.parent; return !!o.isScene; }
+export function animateHotels(time, dt) {
+  FX.beacon.emissiveIntensity = (time % 1.4) < 0.18 ? 3 : 0.15;
+  FX.led.emissiveIntensity = 0.7 + 0.5 * Math.sin(time * 3);
+  FX.neon.emissiveIntensity = 0.8 + 0.4 * Math.sin(time * 2.2);
+  FX.water.emissiveIntensity = 0.25 + 0.15 * Math.sin(time * 5);
+  for (const s of spinners) { if (!inScene(s)) { spinners.delete(s); continue; } s.rotation.y += dt * 1.2; }
+}
+
+// ---------- Chi tiết sang trọng dùng chung ----------
+function plinth(g, w, d, tier) { box(g, w + 0.1, 0.03, d + 0.12, tier >= 5 ? M('#f5f0e6', { roughness: 0.35, metalness: 0.1 }) : STONE(), 0, 0, 0); }
+function canopy(g, d, tier) {
+  const z = d / 2 + 0.07;
+  box(g, 0.26, 0.018, 0.14, tier >= 5 ? GOLD() : M('#37474f'), 0, 0.17, z);
+  for (const x of [-0.11, 0.11]) cyl(g, 0.007, 0.007, 0.17, GOLD(), x, 0, z + 0.06, 6);
+  if (tier >= 4) box(g, 0.1, 0.004, 0.2, M('#b71c1c'), 0, 0.03, d / 2 + 0.1);
+}
+function cornice(g, w, d, y) { box(g, w + 0.04, 0.03, d + 0.04, GOLD(), 0, y - 0.03, 0); }
+function flags(g, w, d) {
+  ['#da251d', '#1565c0', '#ffd54a'].forEach((c, k) => {
+    const x = -w / 2 + 0.06 + k * 0.08, z = d / 2 + 0.2;
+    cyl(g, 0.004, 0.004, 0.34, M('#eceff1', { metalness: 0.7 }), x, 0, z, 5);
+    box(g, 0.06, 0.04, 0.003, M(c), x + 0.032, 0.28, z);
+  });
+}
+function fountain(g, x, z) {
+  cyl(g, 0.09, 0.09, 0.03, STONE(), x, 0, z, 18);
+  cyl(g, 0.078, 0.078, 0.032, FX.water, x, 0.001, z, 18);
+  cyl(g, 0.012, 0.03, 0.08, FX.water, x, 0.03, z, 8);
+  sph(g, 0.022, FX.water, x, 0.115, z);
+}
+function beacon(g, y) { sph(g, 0.022, FX.beacon, 0, y, 0); }
+// Dải đèn LED viền ngang mặt tiền mỗi tầng. spans(k) -> [[x, rộng], ...] của tầng k
+function ledEdges(g, fl, d, spans) {
+  for (let k = 1; k <= fl; k++) for (const [x, w] of spans(k - 1)) box(g, w + 0.01, 0.012, 0.012, FX.led, x, k * FLOOR - 0.014, d / 2 + 0.006);
+}
+function crown(g, y, r = 0.17) {
+  const gold = GOLD();
+  add(g, new THREE.TorusGeometry(r, 0.018, 8, 28), gold, 0, y + 0.02, 0).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.6;
+    add(g, new THREE.ConeGeometry(0.03, 0.1, 4), gold, x, y + 0.08, z);
+    sph(g, 0.014, k % 2 ? M('#e53935', { emissive: '#b71c1c', emissiveIntensity: 0.5, roughness: 0.2 }) : M('#29b6f6', { emissive: '#0277bd', emissiveIntensity: 0.5, roughness: 0.2 }), x, y + 0.14, z);
+  }
+  g.userData.crownTop = y + 0.16;
+}
+function spire(g, y, beamsOnly) {
+  if (!beamsOnly) { cyl(g, 0.006, 0.03, 0.2, M('#eceff1', { metalness: 0.9, roughness: 0.15 }), 0, y, 0, 8); beacon(g, y + 0.21); }
+  const s = new THREE.Group(); s.position.y = y + 0.02; g.add(s); spinners.add(s);
+  for (const a of [0, Math.PI]) {      // 2 chùm đèn rọi chéo lên trời
+    const b = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.5, 12, 1, true), FX.beam);
+    b.geometry.translate(0, -0.25, 0); b.rotation.set(0, a, 2.6); s.add(b);
+  }
+}
+
+// ---------- 8 phong cách khách sạn, sang dần theo giá đất (tier 0 = Nâu rẻ nhất .. 7 = Xanh đậm đắt nhất) ----------
+// Mỗi kiểu trả về { top: đỉnh mái, body: đỉnh thân, w, d }
+const TIER = { brown: 0, lightblue: 1, pink: 2, orange: 3, red: 4, yellow: 5, green: 6, darkblue: 7 };
+const BASE_FLOORS = [3, 3, 4, 4, 5, 5, 5, 6];
+const BASE_STARS = [1, 2, 2, 3, 3, 4, 4, 5];
+const NAMES = ['LODGE', 'BEACH', 'BOUTIQUE', 'RESORT', 'IMPERIAL', 'PALACE', 'ECO TOWER', 'SKY TOWER'];
 const STYLES = {
-  // Nâu: resort gỗ mái lá
+  // Nâu: nhà nghỉ gỗ mái lá, đèn lồng
   brown(g, fl) {
     const wood = M('#8d5a2b', { roughness: 0.85 });
-    tower(g, 0.66, 0.32, fl, wood, facade('brown', '#a86b38', '#4e342e', '#5d3a1a', { balcony: '#5d3a1a' }));
-    const top = fl * FLOOR;
-    add(g, new THREE.ConeGeometry(0.52, 0.3, 4), M('#c9a15a', { roughness: 1 }), 0, top + 0.15, 0, Math.PI / 4).scale.set(1, 1, 0.55);
-    lantern(g, -0.3, 0.05, 0.2); lantern(g, 0.3, 0.05, 0.2);
+    tower(g, 0.62, 0.3, fl, wood, facade('brown', '#a86b38', '#4e342e', '#5d3a1a', { balcony: '#5d3a1a' }));
+    const body = fl * FLOOR;
+    add(g, new THREE.ConeGeometry(0.5, 0.28, 4), M('#c9a15a', { roughness: 1 }), 0, body + 0.14, 0, Math.PI / 4).scale.set(1, 1, 0.55);
+    lantern(g, -0.28, 0.05, 0.19); lantern(g, 0.28, 0.05, 0.19);
     bush(g, -0.36, 0.16); bush(g, 0.36, 0.16, 0.05, '#689f38');
-    return top + 0.3;
+    return { top: body + 0.28, body, w: 0.62, d: 0.3 };
   },
   // Xanh nhạt: khách sạn biển, ban công cong, cây dừa
   lightblue(g, fl) {
     const white = M('#f5f9fc');
     tower(g, 0.6, 0.3, fl, white, facade('lb', '#f5f9fc', '#4fc3f7', '#e1f5fe', { balcony: '#ffffff', band: '#4fc3f7' }));
     for (let k = 1; k < fl; k++) add(g, new THREE.CylinderGeometry(0.2, 0.2, 0.025, 20, 1, false, -Math.PI / 2, Math.PI), white, 0, k * FLOOR, 0.15);
-    const top = fl * FLOOR;
-    box(g, 0.64, 0.04, 0.34, M('#4fc3f7'), 0, top);
+    const body = fl * FLOOR;
+    box(g, 0.64, 0.04, 0.34, M('#4fc3f7'), 0, body);
+    for (const x of [-0.18, 0, 0.18]) add(g, new THREE.ConeGeometry(0.07, 0.07, 8, 1, true), M('#ff7043', { side: THREE.DoubleSide }), x, body + 0.09, 0.05);   // dù hồ bơi mái
     palm(g, -0.38, 0.12, 0.9); palm(g, 0.38, 0.1, 0.75);
-    return top + 0.05;
+    return { top: body + 0.12, body, w: 0.6, d: 0.3 };
   },
   // Hồng: boutique cửa vòm, bồn hoa, bảng tim
   pink(g, fl) {
     const pink = M('#f8bbd0');
     tower(g, 0.62, 0.32, fl, pink, facade('pink', '#f8bbd0', '#ad1457', '#ffffff', { arch: true, balcony: '#ec407a' }));
-    const top = fl * FLOOR;
-    add(g, new THREE.CylinderGeometry(0.34, 0.34, 0.12, 24, 1, false, 0, Math.PI), M('#ec407a'), 0, top, 0, -Math.PI / 2).scale.set(1, 1, 0.5);
-    for (let k = 0; k < 4; k++) bush(g, -0.27 + k * 0.18, 0.18, 0.035, ['#ff80ab', '#ffffff', '#f06292', '#fce4ec'][k]);
-    sign(g, '♥ HOTEL', '#ad1457', '#ffffff', 0.34, 0.08, 0, top + 0.12, 0.08, true);
-    return top + 0.2;
+    const body = fl * FLOOR;
+    add(g, new THREE.CylinderGeometry(0.34, 0.34, 0.12, 24, 1, false, 0, Math.PI), M('#ec407a'), 0, body, 0, -Math.PI / 2).scale.set(1, 1, 0.5);
+    for (let k = 0; k < 4; k++) bush(g, -0.27 + k * 0.18, 0.2, 0.035, ['#ff80ab', '#ffffff', '#f06292', '#fce4ec'][k]);
+    sign(g, '♥ HOTEL', '#ad1457', '#ffffff', 0.34, 0.08, 0, body + 0.12, 0.08, true);
+    return { top: body + 0.2, body, w: 0.62, d: 0.32 };
   },
-  // Cam: resort bậc thang có cây
+  // Cam: resort bậc thang có vườn, hồ bơi trên mái
   orange(g, fl) {
     const terra = M('#e07a3f', { roughness: 0.8 });
     const fac = facade('orange', '#f0a35e', '#6d4c41', '#bf5f2a');
+    let w = 0.74;
     for (let k = 0; k < fl; k++) {
-      const w = 0.7 - k * 0.07 * (5 / fl);
+      w = 0.74 - k * 0.32 / fl;
       tower(g, w, 0.32 - k * 0.02, 1, terra, fac, 0, k * FLOOR, -k * 0.01);
-      bush(g, w / 2 - 0.03, 0.12 - k * 0.01 + 0.02, 0.03).position.y = (k + 1) * FLOOR + 0.02;
+      for (const s of [-1, 1]) bush(g, s * (w / 2 - 0.03), 0.14 - k * 0.01, 0.028).position.y = (k + 1) * FLOOR + 0.02;
     }
-    const top = fl * FLOOR;
-    add(g, new THREE.ConeGeometry(0.06, 0.12, 4), M('#bf360c'), 0, top + 0.06, 0);
-    return top + 0.12;
+    const body = fl * FLOOR;
+    box(g, w * 0.7, 0.012, 0.16, FX.water, 0, body, 0);
+    palm(g, -0.4, 0.14, 0.7);
+    return { top: body + 0.02, body, w: 0.74, d: 0.32, spans: k => [[0, 0.74 - k * 0.32 / fl]] };
   },
-  // Đỏ: khách sạn Á Đông mái cong chồng tầng, viền vàng
+  // Đỏ: hoàng cung Á Đông mái cong chồng tầng, viền vàng, đèn lồng
   red(g, fl) {
-    const red = M('#c62828'), gold = M('#f2b705', { metalness: 0.6, roughness: 0.3 });
-    tower(g, 0.56, 0.3, fl, red, facade('red', '#c62828', '#ffd180', '#f2b705'));
+    const red = M('#c62828'), gold = GOLD();
+    tower(g, 0.58, 0.3, fl, red, facade('red', '#c62828', '#ffd180', '#f2b705'), 0, 0, 0, 0.5);
     for (let k = 1; k <= fl; k++) {
-      const r = add(g, new THREE.ConeGeometry(0.46, 0.08, 4, 1, true), M('#3e2723', { side: THREE.DoubleSide }), 0, k * FLOOR + 0.02, 0, Math.PI / 4);
+      const r = add(g, new THREE.ConeGeometry(0.48, 0.08, 4, 1, true), M('#3e2723', { side: THREE.DoubleSide }), 0, k * FLOOR + 0.02, 0, Math.PI / 4);
       r.scale.set(1, 1, 0.6);
+      box(g, 0.6, 0.012, 0.32, gold, 0, k * FLOOR - 0.006);
     }
-    const top = fl * FLOOR;
-    add(g, new THREE.ConeGeometry(0.34, 0.2, 4), M('#3e2723'), 0, top + 0.12, 0, Math.PI / 4).scale.set(1, 1, 0.6);
-    cyl(g, 0.02, 0.02, 0.12, gold, 0, top + 0.2);
-    lantern(g, -0.25, FLOOR - 0.06, 0.18); lantern(g, 0.25, FLOOR - 0.06, 0.18);
-    return top + 0.32;
+    const body = fl * FLOOR;
+    add(g, new THREE.ConeGeometry(0.34, 0.2, 4), M('#3e2723'), 0, body + 0.12, 0, Math.PI / 4).scale.set(1, 1, 0.6);
+    cyl(g, 0.02, 0.02, 0.1, gold, 0, body + 0.2); sph(g, 0.035, gold, 0, body + 0.32, 0);
+    for (let k = 1; k <= Math.min(fl, 3); k++) { lantern(g, -0.27, k * FLOOR - 0.06, 0.18); lantern(g, 0.27, k * FLOOR - 0.06, 0.18); }
+    for (const x of [-0.36, 0.36]) { box(g, 0.08, 0.06, 0.08, STONE(), x, 0, 0.2); sph(g, 0.035, gold, x, 0.09, 0.2); }  // sư tử đá
+    return { top: body + 0.35, body, w: 0.58, d: 0.3 };
   },
-  // Vàng: khách sạn Pháp cổ, cột trắng, cửa chớp xanh, mái vòm
+  // Vàng: cung điện Pháp cổ, 2 cánh thấp có vòm nhỏ, vòm chính mạ vàng, cột trắng, đài phun nước
   yellow(g, fl) {
-    const yel = M('#f6d365'), white = M('#ffffff');
-    tower(g, 0.7, 0.32, fl, yel, facade('yellow', '#f6d365', '#5d8fb8', '#ffffff', { shutter: '#2e7d32' }));
-    for (const x of [-0.27, -0.09, 0.09, 0.27]) cyl(g, 0.022, 0.022, FLOOR * 1.4, white, x, 0, 0.19, 10);
-    box(g, 0.66, 0.04, 0.1, white, 0, FLOOR * 1.4, 0.18);
-    const top = fl * FLOOR;
-    box(g, 0.74, 0.04, 0.36, white, 0, top);
-    add(g, new THREE.SphereGeometry(0.13, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M('#4f7d5a', { metalness: 0.4, roughness: 0.4 }), 0, top + 0.04, 0);
-    cyl(g, 0.008, 0.008, 0.1, white, 0, top + 0.17);
-    return top + 0.27;
+    const yel = M('#f6d365'), white = M('#ffffff'), fac = facade('yellow', '#f6d365', '#5d8fb8', '#ffffff', { shutter: '#2e7d32', litRate: 0.5 });
+    tower(g, 0.5, 0.32, fl, yel, fac, 0, 0, 0, 0.45);
+    for (const x of [-0.33, 0.33]) {
+      tower(g, 0.18, 0.28, Math.max(2, fl - 2), yel, fac, x, 0, 0, 0.45);
+      const wt = Math.max(2, fl - 2) * FLOOR;
+      box(g, 0.2, 0.025, 0.3, white, x, wt);
+      add(g, new THREE.SphereGeometry(0.06, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M('#4f7d5a', { metalness: 0.4, roughness: 0.4 }), x, wt + 0.025, 0);
+    }
+    for (const x of [-0.2, -0.07, 0.07, 0.2]) cyl(g, 0.02, 0.02, FLOOR * 2, white, x, 0, 0.19, 10);
+    box(g, 0.48, 0.04, 0.1, white, 0, FLOOR * 2, 0.18);
+    add(g, new THREE.ConeGeometry(0.2, 0.08, 3), white, 0, FLOOR * 2 + 0.08, 0.18).scale.set(1.3, 1, 0.3);
+    const body = fl * FLOOR;
+    box(g, 0.54, 0.04, 0.36, white, 0, body);
+    cyl(g, 0.15, 0.15, 0.06, white, 0, body + 0.04, 0, 20);
+    add(g, new THREE.SphereGeometry(0.15, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), GOLD(), 0, body + 0.1, 0);
+    cyl(g, 0.008, 0.008, 0.1, GOLD(), 0, body + 0.24);
+    return { top: body + 0.34, body, w: 0.7, d: 0.32, cw: 0.5, spans: k => k < Math.max(2, fl - 2) ? [[-0.33, 0.18], [0, 0.5], [0.33, 0.18]] : [[0, 0.5]] };
   },
-  // Xanh lá: eco tower, vườn treo
+  // Xanh lá: 2 tháp sinh thái nối cầu kính trên cao, vườn treo từng tầng
   green(g, fl) {
-    const glass = M('#a5d6a7', { roughness: 0.2, metalness: 0.2 });
-    tower(g, 0.52, 0.3, fl, glass, facade('green', '#81c784', '#e8f5e9', '#2e7d32', { n: 3 }));
-    for (let k = 1; k <= fl; k++) for (const x of [-0.24, 0.24]) bush(g, x, 0.13, 0.045, k % 2 ? '#2e7d32' : '#66bb6a').position.y = k * FLOOR - 0.03;
-    const top = fl * FLOOR;
-    for (const [x, z] of [[-0.15, 0], [0.12, 0.05], [0, -0.08]]) { cyl(g, 0.012, 0.012, 0.08, M('#6d4c41'), x, top, z, 6); sph(g, 0.06, M('#388e3c', { roughness: 0.9 }), x, top + 0.12, z); }
-    return top + 0.18;
+    const glass = M('#a5d6a7', { roughness: 0.15, metalness: 0.35 }), fac = facade('green', '#81c784', '#e8f5e9', '#2e7d32', { n: 3, lit: '#fff59d' });
+    const hs = [fl, fl - 1];
+    [-0.2, 0.2].forEach((x, i) => {
+      tower(g, 0.3, 0.3, hs[i], glass, fac, x, 0, 0, 0.55);
+      for (let k = 1; k <= hs[i]; k++) bush(g, x + (i ? 0.13 : -0.13), 0.14, 0.04, k % 2 ? '#2e7d32' : '#66bb6a').position.y = k * FLOOR - 0.03;
+      const t = hs[i] * FLOOR;
+      for (const dx of [-0.07, 0.07]) sph(g, 0.055, M('#388e3c', { roughness: 0.9 }), x + dx, t + 0.05, 0);
+    });
+    box(g, 0.14, 0.06, 0.14, M('#e0f7fa', { roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.7 }), 0, (fl - 2) * FLOOR, 0);   // cầu kính
+    const body = fl * FLOOR;
+    cyl(g, 0.005, 0.01, 0.16, M('#cfd8dc', { metalness: 0.8 }), -0.2, body + 0.08, 0, 6); sph(g, 0.022, FX.beacon, -0.2, body + 0.25, 0);
+    return { top: body + 0.12, body, w: 0.7, d: 0.3, crownX: -0.2, noCornice: true, spans: k => k < fl - 1 ? [[-0.2, 0.3], [0.2, 0.3]] : [[-0.2, 0.3]] };
   },
-  // Xanh đậm: cao ốc kính 5 sao, viền neon, chóp + sân đỗ trực thăng
+  // Xanh đậm: siêu cao ốc biểu tượng — khối đế rộng, thân thu nhỏ dần, viền neon, vương miện kính, chóp + đèn đỉnh
   darkblue(g, fl) {
-    const glass = M('#1a237e', { roughness: 0.15, metalness: 0.6 });
-    tower(g, 0.5, 0.3, fl + 1, glass, facade('db', '#1a237e', '#3949ab', '#0d1452', { lit: '#82b1ff', n: 5 }));
-    const neon = M('#00e5ff', { emissive: '#00e5ff', emissiveIntensity: 1 });
-    const top = (fl + 1) * FLOOR;
-    for (const x of [-0.25, 0.25]) box(g, 0.015, top, 0.015, neon, x, 0, 0.15);
-    cyl(g, 0.17, 0.17, 0.02, M('#37474f'), 0, top, 0, 20);
-    add(g, new THREE.TorusGeometry(0.1, 0.008, 6, 20), M('#ffeb3b', { emissive: '#ffeb3b', emissiveIntensity: 0.6 }), 0, top + 0.025, 0).rotation.x = Math.PI / 2;
-    cyl(g, 0.004, 0.012, 0.25, M('#cfd8dc', { metalness: 0.8 }), 0.13, top, -0.08, 6);
-    return top + 0.03;
+    const glass = M('#1a237e', { roughness: 0.1, metalness: 0.7 });
+    const fac = facade('db', '#1a237e', '#3949ab', '#0d1452', { lit: '#82b1ff', n: 5, litRate: 0.55 });
+    tower(g, 0.78, 0.34, 1, M('#cfd8dc', { metalness: 0.5, roughness: 0.3 }), facade('dbpod', '#eceff1', '#90caf9', '#b0bec5', { n: 6, lit: '#fff3c4', litRate: 0.7 }), 0, 0, 0, 0.6);
+    const lower = fl - 2, upper = 2;
+    tower(g, 0.5, 0.3, lower, glass, fac, 0, FLOOR, 0, 0.7);
+    tower(g, 0.38, 0.24, upper, glass, fac, 0, (lower + 1) * FLOOR, 0, 0.7);
+    const body = (fl + 1) * FLOOR;
+    for (const x of [-0.25, 0.25]) box(g, 0.015, lower * FLOOR, 0.015, FX.neon, x, FLOOR, 0.15);
+    for (const x of [-0.19, 0.19]) box(g, 0.012, upper * FLOOR, 0.012, FX.neon, x, (lower + 1) * FLOOR, 0.12);
+    box(g, 0.52, 0.012, 0.32, FX.neon, 0, (lower + 1) * FLOOR);
+    // vương miện kính 4 cánh
+    for (let k = 0; k < 4; k++) {
+      const p = add(g, new THREE.ConeGeometry(0.1, 0.22, 4), M('#90caf9', { roughness: 0.05, metalness: 0.6, emissive: '#1e88e5', emissiveIntensity: 0.4 }), (k % 2 ? 1 : -1) * 0.1, body + 0.11, (k < 2 ? 1 : -1) * 0.06, Math.PI / 4);
+      p.scale.set(0.6, 1, 0.6);
+    }
+    cyl(g, 0.006, 0.025, 0.28, M('#eceff1', { metalness: 0.9, roughness: 0.15 }), 0, body, 0, 8);
+    beacon(g, body + 0.29);
+    return { top: body + 0.3, body, w: 0.78, d: 0.34, hasSpire: true, crownY: body, noCornice: true, signW: 0.34, signZ: 0.13, spans: k => [[0, k < 1 ? 0.78 : k <= lower ? 0.5 : 0.38]], ledFl: fl + 1 };
   },
 };
 
-// Khách sạn: level 5 = Khách sạn, 6..9 = thêm 1..4 tầng
+// Khách sạn: level 5 = Khách sạn, 6..9 = thêm 1..4 tầng (mỗi tầng thêm 1 chi tiết sang)
 export function makeHotel(group, level) {
   const g = new THREE.Group();
+  const tier = TIER[group] ?? 4;
   const extra = Math.max(0, level - 5);
-  const fl = 5 + extra;
-  const style = STYLES[group] || STYLES.red;
-  const top = style(g, fl);
-  // bảng hiệu sao (thêm sao theo số tầng nâng) + đèn sảnh
-  stars(g, Math.min(5, 3 + Math.ceil(extra / 2)), top + 0.06, 0.05);
-  box(g, 0.2, 0.12, 0.06, M('#fff8e1', { emissive: '#ffcc66', emissiveIntensity: 0.8 }), 0, 0, 0.16);
+  const fl = BASE_FLOORS[tier] + extra;
+  const s = (STYLES[group] || STYLES.red)(g, fl);
+  // chi tiết sang trọng theo hạng giá
+  if (tier >= 2) plinth(g, s.w, s.d, tier);
+  if (tier >= 3) canopy(g, s.d, tier);
+  if (tier >= 4) { if (!s.noCornice) cornice(g, s.cw || s.w, s.d, s.body); flags(g, s.w, s.d); }
+  if (tier >= 5) fountain(g, s.w / 2 + 0.06, s.d / 2 + 0.12);
+  if (tier >= 6 && !s.hasSpire && group !== 'green') beacon(g, s.top + 0.03);
+  // tầng nâng thêm từ vòng 100
+  if (extra >= 1) ledEdges(g, s.ledFl || fl, s.d, s.spans || (() => [[0, s.w]]));
+  if (extra >= 2) sign(g, '★ ' + NAMES[tier] + ' ★', '#1b1b1b', '#ffd54a', s.signW || Math.min(0.42, s.w * 0.7), 0.07, 0, s.body - 0.13, s.signZ || s.d / 2 + 0.02, true);
+  let top = s.top;
+  if (extra >= 3) {
+    const cg = new THREE.Group(); cg.position.x = s.crownX || 0; g.add(cg);
+    const cy = s.crownY ?? s.top;
+    crown(cg, cy, tier === 7 ? 0.2 : 0.17); top = Math.max(s.top, cy + 0.16);
+    if (extra >= 4) { if (s.hasSpire) spire(cg, s.top - 0.3, true); else { spire(cg, top); top += 0.23; } }
+  }
+  stars(g, Math.min(5, BASE_STARS[tier] + extra), top + 0.06, 0.05);
+  box(g, 0.2, 0.12, 0.06, M('#fff8e1', { emissive: '#ffcc66', emissiveIntensity: 0.8 }), 0, 0, s.d / 2 + 0.01);
   g.userData.top = top;
   return g;
 }

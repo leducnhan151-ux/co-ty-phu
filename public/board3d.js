@@ -5,7 +5,7 @@ import { LivingJar } from './jar.js';
 import { BankFx } from './bank3d.js';
 import { JailFx } from './jail3d.js';
 import { makeFigure } from './figures.js';
-import { makeHotel, makeBusStation } from './hotels.js';
+import { makeHotel, makeBusStation, animateHotels } from './hotels.js';
 const FIG_S = 1.2;   // cỡ tượng quân cờ
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
@@ -1560,6 +1560,9 @@ export class Board3D {
     const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0.01, 0)]);
     for (const transparent of [false, true]) g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ transparent })));
     g.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex })));
+    // khách sạn/bến xe: biên dịch sẵn mọi vật liệu để lần xây đầu không bị khựng
+    for (const k of ['brown', 'lightblue', 'pink', 'orange', 'red', 'yellow', 'green', 'darkblue']) { const h = makeHotel(k, 9); h.scale.setScalar(0.001); g.add(h); }
+    for (const l of [1, 2, 3]) { const b = makeBusStation(l); b.scale.setScalar(0.001); g.add(b); }
     try {   // biên dịch song song nếu trình duyệt hỗ trợ (không chặn khung hình)
       if (this.renderer.compileAsync) this.renderer.compileAsync(g, this.camera, this.scene).catch(() => {});
       else this.renderer.compile(g, this.camera, this.scene);
@@ -1619,6 +1622,7 @@ export class Board3D {
       }
     }
     this.faceTokens(dt, time);
+    animateHotels(time, dt);
     this.updateSquash(dt);
     this.updateCollectorsFrame(dt, time);
     updatePerfParts(this, dt);
