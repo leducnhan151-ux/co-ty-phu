@@ -107,6 +107,11 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 .mbtns button { flex: 1 1 45%; }
 .bankstat { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; margin: 6px 0 10px; }
 .bankstat b { text-align: right; }
+.pledgeBox { border: 2px dashed #1f4fb5; border-radius: 10px; padding: 8px; margin: 8px 0; background: #eef3ff; }
+.pledgeList { display: flex; flex-direction: column; gap: 3px; max-height: 160px; overflow: auto; margin: 6px 0; }
+.pledgeList label { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
+.pledgeList input { width: auto; margin: 0; flex: none; }
+.pledgeList small { margin-left: auto; color: #555; }
 .quick { display: flex; gap: 6px; margin: 6px 0; }
 .quick button { flex: 1; padding: 6px; font-size: 13px; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 18px; border-radius: 8px; z-index: 20; max-width: 90%; text-align: center; }

@@ -5,6 +5,7 @@ import { LivingJar } from './jar.js';
 import { BankFx } from './bank3d.js';
 import { JailFx } from './jail3d.js';
 import { makeFigure } from './figures.js';
+import { makeHotel, makeBusStation } from './hotels.js';
 const FIG_S = 1.2;   // cỡ tượng quân cờ
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
@@ -304,7 +305,10 @@ function roof(r, h, material, y, sx = 1, sz = 0.75) {
   return m;
 }
 
-export function makeBuilding(level, groupColor) {
+// group = khoá nhóm màu (kiểu khách sạn), bus = bến xe (cấp 1-3)
+export function makeBuilding(level, groupColor, group, bus) {
+  if (bus) return makeBusStation(level);
+  if (level >= 5) return makeHotel(group, level);
   const g = new THREE.Group();
   const accent = mat(groupColor);
   const wall = mat('#f6ead0');
@@ -827,12 +831,13 @@ export class Board3D {
         ctx.fillStyle = INK; ctx.fillRect(-w / 2, -h / 2 + bh - 2, w, 4);
       }
       const z = this.board.zodiac[o.zodiac];
-      let label = (z ? z.emoji + ' ' : '') + o.name;
+      const lock = s.pledged ? '🔒' : '';
+      let label = lock + (z ? z.emoji + ' ' : '') + o.name;
       let fs = 0.15 * PX;
       ctx.font = `900 ${fs}px ${FONT}, ${EMOJI_FONT}`;
       const given = n => n.trim().split(/\s+/).pop();
       if (ctx.measureText(label).width > w - 14 && [...players.values()].filter(q => given(q.name) === given(o.name)).length === 1)
-        label = (z ? z.emoji + ' ' : '') + given(o.name);   // tên dài: lấy tên gọi (nếu không trùng ai)
+        label = lock + (z ? z.emoji + ' ' : '') + given(o.name);   // tên dài: lấy tên gọi (nếu không trùng ai)
       while (ctx.measureText(label).width > w - 14 && fs > 0.11 * PX) { fs -= 2; ctx.font = `900 ${fs}px ${FONT}, ${EMOJI_FONT}`; }
       while (ctx.measureText(label).width > w - 14 && label.length > 3) label = label.slice(0, -2) + '…';
       ctx.lineJoin = 'round'; ctx.lineWidth = 0.035 * PX; ctx.strokeStyle = 'rgba(0,0,0,.75)';
@@ -856,7 +861,8 @@ export class Board3D {
     const names = game.players.map(p => p.name).join('|');
     for (const [k, st] of Object.entries(game.props)) {
       const i = +k, o = st.owner && players.get(st.owner);
-      const sig = o || st.mortgaged ? [o && o.id, o && o.color, o && o.zodiac, o && o.name, st.mortgaged, o && names].join(',') : '';
+      const pledged = (game.pledged || []).includes(i);
+      const sig = o || st.mortgaged ? [o && o.id, o && o.color, o && o.zodiac, o && o.name, st.mortgaged, o && names, pledged].join(',') : '';
       const cur = this.tileOv.get(i);
       if ((cur ? cur.sig : '') === sig) continue;
       if (cur) { this.scene.remove(cur.mesh); cur.mesh.material.map.dispose(); cur.mesh.material.dispose(); cur.mesh.geometry.dispose(); this.tileOv.delete(i); }
@@ -868,7 +874,7 @@ export class Board3D {
       const ctx = c.getContext('2d');
       ctx.drawImage(this.paper, sx, sy, sw, sh, 0, 0, sw, sh);
       ctx.translate((g.cx + HALF) * PX - sx, (g.cz + HALF) * PX - sy);
-      this.drawTile(ctx, i, st, players);
+      this.drawTile(ctx, i, { ...st, pledged }, players);
       ctx.setTransform(1, 0, 0, 1, -sx, -sy);   // kẻ lại viền trong/ngoài của bàn như mặt bàn gốc
       ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 8; ctx.strokeRect(C * PX, C * PX, 9 * W * PX, 9 * W * PX);
       ctx.lineWidth = 10; ctx.strokeRect(5, 5, TEX - 10, TEX - 10);
@@ -988,7 +994,7 @@ export class Board3D {
   updateBuildings(game) {
     const { tiles, groups } = this.board;
     tiles.forEach((t, i) => {
-      if (t.type !== 'property') return;
+      if (t.type !== 'property' && t.type !== 'airport') return;
       const level = game.props[i].houses;
       const cur = this.buildings.get(i);
       if (cur && cur.level === level) return;
@@ -996,7 +1002,8 @@ export class Board3D {
       this.buildings.delete(i);
       if (!level) return;
       const g = tileGeom(i);
-      const obj = makeBuilding(level, groups[t.group].color);
+      const bus = t.type === 'airport';
+      const obj = makeBuilding(level, bus ? '#1e88e5' : groups[t.group].color, t.group, bus);
       obj.position.set(g.cx + g.n[0] * 0.58, 0, g.cz + g.n[1] * 0.58);
       obj.rotation.y = -g.angle;
       obj.scale.setScalar(cur ? 0.2 : 1);

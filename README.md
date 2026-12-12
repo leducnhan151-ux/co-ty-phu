@@ -37,7 +37,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 - **Bàn cờ 3D** (Three.js): kéo để xoay, cuộn/chụm để phóng to, nút 🎥 để về góc nhìn ban đầu. Quân cờ nhảy từng ô, xúc xắc 3D lăn thật, nhà mọc lên theo cấp. Ô đã mua có viền màu chủ và **tên chủ nhà** (kèm emoji con giáp) ghi trên dải màu đầu ô, nhìn toàn bàn là biết ai sở hữu gì.
 - **12 con giáp:** mỗi người chọn 1 con ở phòng chờ, không ai trùng nhau. Quân cờ là tượng 3D kiểu đồ chơi (chuột ôm xu, trâu sừng cong, hổ vằn, rồng vảy…), quay mặt theo hướng đi, đứng yên thì nhìn về phía người chơi và thở nhẹ.
-- **Xây theo cấp:** Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn.
+- **Xây theo cấp:** Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn; từ vòng 100 khách sạn được nâng thêm tối đa 4 tầng. Khách sạn 3D mỗi nhóm màu một kiểu: resort gỗ mái lá (Nâu), khách sạn biển có cây dừa (Xanh nhạt), boutique cửa vòm (Hồng), resort bậc thang (Cam), mái cong Á Đông (Đỏ), kiểu Pháp cổ mái vòm (Vàng), tháp xanh vườn treo (Xanh lá), cao ốc kính neon có sân trực thăng (Xanh đậm).
 - **Tung xúc xắc kiểu bấm dừng:** bấm Tung thì xúc xắc quay (cả bàn đều thấy), bấm **⏹ Dừng** hoặc chờ 5 giây để ra kết quả. Kết quả do server bốc lúc dừng.
 - **Thẻ lật 3D:** thẻ Cơ hội/Khí vận bay ra từ chồng thẻ giữa bàn, lật ngửa trước mặt, rồi hiện khung chữ để đọc.
 - **Ngân hàng cho vay** (nút 🏦) và **vay tiền bạn bè** (nút 🤲).
@@ -102,7 +102,8 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Xây dần từng cấp:** vừa mua đất xong được xây Nhà cấp 4 hoặc lên thẳng Nhà phố (trả đủ tiền 2 cấp). Mỗi lần sau dừng ở đất của mình được nâng thêm đúng 1 cấp (Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn), mỗi cấp tốn bằng "giá xây" của ô. Không cần sở hữu cả nhóm màu.
 - Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.
 - **Ngân hàng:** vay tối đa 50% tài sản ròng, mỗi khoản có hạn trả gốc 5 vòng. Mỗi lần đi qua Bắt đầu tự trừ lãi 10% khoản vay. Đến hạn ngân hàng thu gốc từ tiền mặt; thiếu thì tự siết đất theo giá trị (ô rẻ nhất đủ trừ hết nợ, thừa thì thối lại; đất về ngân hàng thành đất trống), hết đất mà vẫn thiếu thì thành nợ phải xoay xở hoặc phá sản. Trả sớm thì trừ vào khoản đến hạn trước. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
-- Bến xe: 25/50/100/200tr. Công ty Điện lực/Cấp nước: 4× hoặc 10× tổng xúc xắc.
+- **Cầm cố khi vay (từ vòng 80):** phải chọn đất cầm cố tổng giá trị ≥ số vay; đất cầm cố bị khoá (🔒 trên dải tên chủ) tới khi trả hết khoản đó, quá hạn ngân hàng siết đúng đất này trước. **Không đảo nợ:** đang nợ mà vay thêm thì khoản mới cùng hạn với khoản cũ sớm nhất.
+- Bến xe: 25/50/100/200tr. Sở hữu từ 2 bến thì dừng ở bến mình được nâng cấp: Bến xe liên tỉnh (100tr, thuê x1.5) → Bến xe khách VIP (150tr, x2) → Trung tâm vận tải (200tr, x3), có mô hình 3D riêng. Công ty Điện lực/Cấp nước: 4× hoặc 10× tổng xúc xắc.
 - Thuế thu nhập 200tr. Có 14 thẻ Cơ hội và 14 thẻ Khí vận.
 - Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.
 - Thế chấp nhận nửa giá đất (phải hạ hết công trình trước). Chuộc lại mất nửa giá đất + 10%. Hạ 1 cấp công trình nhận nửa giá xây.
@@ -120,6 +121,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |
 | `public/board3d.js` | Bàn cờ 3D: mặt bàn, quân cờ, nhà theo cấp, xúc xắc, camera |
+| `public/hotels.js` | Khách sạn 3D theo nhóm màu, tầng nâng thêm, bến xe 3 cấp |
 | `public/figures.js` | Tượng 3D 12 con giáp dùng làm quân cờ |
 | `public/sound.js` | Âm thanh và nhạc nền tạo bằng Web Audio (không cần file nhạc) |
 | `public/fx.js` | Pháo hoa khi thắng |

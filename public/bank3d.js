@@ -305,7 +305,7 @@ export class BankFx {
       D = this.door.clone(); S = this.stopNear(P0, 1.15);
       truck = makeCrane(); truck.position.copy(D); B.scene.add(truck);
       const t = B.board.tiles[n.tile];
-      cargo = n.houses ? makeBuilding(n.houses, B.board.groups[t.group].color) : this.deedMesh();
+      cargo = n.houses ? makeBuilding(n.houses, t.group ? B.board.groups[t.group].color : '#1e88e5', t.group, t.type === 'airport') : this.deedMesh();
       cargo.position.copy(P0); cargo.rotation.y = -g.angle; B.scene.add(cargo);
       const u = truck.userData; B.scene.add(u.cable, u.hook);
       tape = this.tapeOn(n.tile);

@@ -1,5 +1,5 @@
 'use strict';
-const { TILES, GROUPS, CHANCE, CHEST, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
+const { TILES, GROUPS, CHANCE, CHEST, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
 
 const START_MONEY = 1500;
 const GO_SALARY = 200;
@@ -192,7 +192,7 @@ class Game {
       case 'sell': err = this.sellHouse(p, idx); break;
       case 'mortgage': err = this.mortgage(p, idx); break;
       case 'unmortgage': err = this.unmortgage(p, idx); break;
-      case 'borrow': err = this.borrow(p, Number(a.amount)); break;
+      case 'borrow': err = this.borrow(p, Number(a.amount), a.pledge); break;
       case 'repay': err = this.repay(p, Number(a.amount)); break;
       case 'bankrupt': err = this.declareBankrupt(p); break;
       case 'buyout': err = this.doBuyout(p); break;
@@ -328,7 +328,7 @@ class Game {
       if (p.money >= 3000) this.award(p, 'tycoon');
       if (p.stats.jail >= 3) this.award(p, 'jailbird');
       if (p.stats.donated >= 300) this.award(p, 'generous');
-      if (mine.some(i => this.props[i].houses === 5)) this.award(p, 'hotel');
+      if (mine.some(i => this.props[i].houses >= HOTEL)) this.award(p, 'hotel');
       if (Object.keys(GROUPS).some(gk => this.ownsGroup(p.id, gk))) this.award(p, 'monopoly');
     }
   }
@@ -612,7 +612,7 @@ class Game {
         const s = this.props[p.pos];
         if (s.owner == null) { this.turn.pending = { kind: 'buy', tile: p.pos }; return; }
         if (s.owner === p.id) {
-          if (t.type === 'property' && !s.mortgaged && s.houses < 5) { this.turn.buildTile = p.pos; this.turn.buildMax = null; }
+          if (t.type !== 'utility' && !s.mortgaged && s.houses < this.tileMax(p.pos)) { this.turn.buildTile = p.pos; this.turn.buildMax = null; }
           return;
         }
         if (s.mortgaged) { this.addLog(`${t.name} đang thế chấp, không phải trả tiền thuê.`); return; }
@@ -626,7 +626,7 @@ class Game {
         if (rent >= 500) { this.award(owner, 'bigRent'); this.award(p, 'ouch'); }
         this.tileRent[p.pos] = (this.tileRent[p.pos] || 0) + rent;
         // Mua lại đất (giá gấp đôi), không áp dụng với Khách sạn
-        if (this.settings.buyout && s.houses < 5 && p.money >= this.buyoutPrice(p.pos)) {
+        if (this.settings.buyout && s.houses < HOTEL && !this.isPledged(p.pos) && p.money >= this.buyoutPrice(p.pos)) {
           this.turn.pending = { kind: 'buyout', tile: p.pos };
         }
         return;
@@ -729,9 +729,9 @@ class Game {
       case 'jailCard': p.jailCards.push(deck); break;
       case 'repairs': {
         let total = 0;
-        for (const s of Object.values(this.props)) {
-          if (s.owner !== p.id) continue;
-          total += s.houses === 5 ? c.hotel : s.houses * c.house;
+        for (const [i, s] of Object.entries(this.props)) {
+          if (s.owner !== p.id || TILES[i].type !== 'property') continue;
+          total += s.houses >= HOTEL ? c.hotel + (s.houses - HOTEL) * c.house : s.houses * c.house;
         }
         if (total > 0) { this.addLog(`${p.name} trả ${total}tr tiền sửa chữa.`); this.toPot(p, total); }
         break;
@@ -797,7 +797,7 @@ class Game {
   }
 
   freeBuildTiles(p) {
-    return this.tilesOf(p.id).filter(i => TILES[i].type === 'property' && !this.props[i].mortgaged && this.props[i].houses < 5);
+    return this.tilesOf(p.id).filter(i => TILES[i].type === 'property' && !this.props[i].mortgaged && this.props[i].houses < this.maxLevel());
   }
 
   freeBuild(p, idx) {
@@ -864,14 +864,14 @@ class Game {
   // ---------- Mua lại đất ----------
   buyoutPrice(idx) {
     const t = TILES[idx], s = this.props[idx];
-    return 2 * (t.price + (t.houseCost || 0) * s.houses);
+    return 2 * (t.price + this.levelValue(idx));
   }
 
   doBuyout(p) {
     const pd = this.turn.pending;
     if (!pd || pd.kind !== 'buyout') return 'Không có đất để mua lại';
     const idx = pd.tile, s = this.props[idx], t = TILES[idx];
-    if (s.owner === p.id || s.houses >= 5) return 'Không thể mua lại đất này';
+    if (s.owner === p.id || s.houses >= HOTEL || this.isPledged(idx)) return 'Không thể mua lại đất này';
     const price = this.buyoutPrice(idx);
     if (p.money < price) return 'Không đủ tiền mua lại';
     const owner = this.player(s.owner);
@@ -883,7 +883,7 @@ class Game {
     this.nag(p, 'buy');
     this.award(p, 'raider');
     this.turn.pending = null;
-    if (t.type === 'property' && s.houses < 5 && !s.mortgaged) { this.turn.buildTile = idx; this.turn.buildMax = null; }
+    if (t.type !== 'utility' && s.houses < this.tileMax(idx) && !s.mortgaged) { this.turn.buildTile = idx; this.turn.buildMax = null; }
     this.afterAction();
     return null;
   }
@@ -897,11 +897,12 @@ class Game {
     const s = this.props[idx];
     if (!s || s.owner !== p.id) return 'Đây không phải đất của bạn';
     if (s.mortgaged) return 'Đất đang thế chấp, hãy chuộc lại trước';
+    if (this.isPledged(idx)) return 'Đất đang cầm cố cho ngân hàng, trả hết khoản vay trước';
     if (!Number.isInteger(floor) || floor < 10) return 'Giá sàn tối thiểu 10tr';
     if (!this.active().some(o => o.id !== p.id)) return 'Không có ai để trả giá';
     this.auction = { tile: idx, seller: p.id, floor, bid: 0, bidder: null, endsAt: this.now() + AUCTION_MS };
     if (this.turn.buildTile === idx) this.turn.buildTile = null;
-    const lv = s.houses ? ` (kèm ${LEVELS[s.houses]})` : '';
+    const lv = s.houses ? ` (kèm ${this.lvName(idx)})` : '';
     this.addLog(`🔨 ${p.name} đem ${TILES[idx].name}${lv} ra đấu giá, giá sàn ${floor}tr!`);
     return null;
   }
@@ -962,7 +963,15 @@ class Game {
 
   // ---------- Vay tiền giữa người chơi ----------
   tilesOf(pid) { return Object.keys(this.props).map(Number).filter(i => this.props[i].owner === pid); }
-  tileValue(i) { const t = TILES[i], s = this.props[i]; return (s.mortgaged ? t.price / 2 : t.price) + s.houses * (t.houseCost || 0); }
+  tileValue(i) { const t = TILES[i], s = this.props[i]; return (s.mortgaged ? t.price / 2 : t.price) + this.levelValue(i); }
+  // Giá nâng từ cấp k-1 lên cấp k (đất: giá 1 nhà; bến xe: bảng BUS_COST)
+  lvCost(i, k) { const t = TILES[i]; return t.type === 'airport' ? BUS_COST[k] || 0 : t.houseCost || 0; }
+  // Tổng giá trị công trình đang có trên ô
+  levelValue(i, h = this.props[i].houses) { let v = 0; for (let k = 1; k <= h; k++) v += this.lvCost(i, k); return v; }
+  lvName(i, h = this.props[i].houses) { return TILES[i].type === 'airport' ? BUS_LEVELS[h] : LEVELS[h]; }
+  busCount(id) { return AIRPORTS.filter(a => this.props[a].owner === id).length; }
+  // Cấp cao nhất của ô: bến xe 3 cấp (khi có từ 2 bến), đất thành phố theo maxLevel()
+  tileMax(i) { const t = TILES[i]; return t.type === 'airport' ? (this.busCount(this.props[i].owner) >= 2 ? 3 : 0) : t.type === 'property' ? this.maxLevel() : 0; }
 
   // Người vay gửi đề nghị: vay ai, bao nhiêu, lãi %, hạn mấy vòng
   creditPropose(p, a) {
@@ -1157,7 +1166,7 @@ class Game {
       const b = this.player(c.borrower), l = this.player(c.lender);
       this.credits = this.credits.filter(y => y !== c);
       const z = { id: c.id, lender: l.id, borrower: b.id, remaining: c.owed, stage: 'choose', endsAt: this.now() + SEIZE_MS };
-      if (!this.tilesOf(b.id).length) { this.seizures.push(z); this.creditDue(l, z.id, 'demand', true); continue; }
+      if (!this.tilesOf(b.id).some(i => !this.isPledged(i))) { this.seizures.push(z); this.creditDue(l, z.id, 'demand', true); continue; }
       this.seizures.push(z);
       this.addLog(`⏰ Đến hạn: ${b.name} nợ ${l.name} ${c.owed}tr. ${l.name} chọn đòi tiền hay siết đất!`);
     }
@@ -1170,7 +1179,7 @@ class Game {
     const b = this.player(z.borrower);
     if (how === 'seize') {
       if (z.stage === 'seize') return 'Hãy chọn ô đất để siết';
-      if (!this.tilesOf(b.id).length) return `${b.name} không còn đất để siết`;
+      if (!this.tilesOf(b.id).some(i => !this.isPledged(i))) return `${b.name} không còn đất để siết (đất cầm cố ngân hàng không siết được)`;
       z.stage = 'seize'; z.endsAt = this.now() + SEIZE_MS;
       this.addLog(`🏚️ ${p.name} quyết siết đất của ${b.name} (nợ ${z.remaining}tr).`);
       return null;
@@ -1185,7 +1194,7 @@ class Game {
 
   // Ô nên siết khi hết giờ: ô rẻ nhất mà đủ trừ hết nợ (chủ nợ đủ tiền thối), không có thì ô đắt nhất dưới mức nợ
   seizePick(z, l) {
-    const tiles = this.tilesOf(z.borrower).filter(i => !(this.auction && this.auction.tile === i));
+    const tiles = this.tilesOf(z.borrower).filter(i => !(this.auction && this.auction.tile === i) && (z.bank || !this.isPledged(i)));
     const cover = tiles.filter(i => this.tileValue(i) >= z.remaining && l.money >= this.tileValue(i) - z.remaining)
       .sort((a, b) => this.tileValue(a) - this.tileValue(b));
     if (cover.length) return cover[0];
@@ -1200,6 +1209,7 @@ class Game {
     if (z.stage !== 'seize') return 'Hãy chọn đòi tiền hay siết đất trước';
     if (!this.props[tile] || this.props[tile].owner !== z.borrower) return 'Hãy chọn một ô đất của con nợ';
     if (this.auction && this.auction.tile === tile) return 'Ô này đang được đấu giá';
+    if (this.isPledged(tile)) return 'Ô này đang cầm cố cho ngân hàng';
     const b = this.player(z.borrower), v = this.tileValue(tile);
     const change = Math.max(0, v - z.remaining);
     if (change > p.money) return `Ô này đáng ${v}tr, bạn phải thối lại ${change}tr nhưng không đủ tiền mặt`;
@@ -1218,7 +1228,7 @@ class Game {
       z.remaining -= v;
       this.addLog(`🏚️ ${p.name} ${auto ? '(tự động) ' : ''}siết ${TILES[tile].name} (đáng ${v}tr) của ${b.name}${z.remaining ? `, còn thiếu ${z.remaining}tr` : ', xong nợ'}.`);
       if (!z.remaining) this.seizures = this.seizures.filter(x => x !== z);
-      else if (this.tilesOf(b.id).length) z.endsAt = this.now() + SEIZE_MS;
+      else if (this.tilesOf(b.id).some(i => !this.isPledged(i))) z.endsAt = this.now() + SEIZE_MS;
       else this.creditDue(p, z.id, 'demand', true);
     }
     this.checkQuickWin();
@@ -1263,6 +1273,7 @@ class Game {
   validateTrade(from, to, offer) {
     for (const i of offer.give.tiles) if (!this.props[i] || this.props[i].owner !== from.id) return 'Có ô không còn là của người đưa';
     for (const i of offer.get.tiles) if (!this.props[i] || this.props[i].owner !== to.id) return 'Có ô không còn là của người nhận';
+    if ([...offer.give.tiles, ...offer.get.tiles].some(i => this.isPledged(i))) return 'Có ô đang cầm cố cho ngân hàng, không trao đổi được';
     if (offer.give.money > Math.max(0, from.money)) return `${from.name} không đủ tiền mặt`;
     if (offer.get.money > Math.max(0, to.money)) return `${to.name} không đủ tiền mặt`;
     return null;
@@ -1370,7 +1381,7 @@ class Game {
       if (this.ev('boom') && this.event.group === t.group) rent *= 1.5;
     } else if (t.type === 'airport') {
       const n = AIRPORTS.filter(a => this.props[a].owner === s.owner).length;
-      rent = 25 * 2 ** (n - 1);
+      rent = 25 * 2 ** (n - 1) * BUS_MULT[s.houses || 0];
       if (this.ev('tourism')) rent *= 2;
     } else {
       const n = [12, 28].filter(u => this.props[u].owner === s.owner).length;
@@ -1390,7 +1401,7 @@ class Game {
 
   buildCost(idx, level) {
     const t = TILES[idx], s = this.props[idx];
-    const cost = (level - s.houses) * t.houseCost;
+    const cost = this.levelValue(idx, level) - this.levelValue(idx);
     return this.ev('cheapBuild') ? Math.round(cost / 2) : cost;
   }
 
@@ -1401,20 +1412,21 @@ class Game {
   buildTo(p, idx, level) {
     const err = this.checkOwn(p, idx); if (err) return err;
     const t = TILES[idx], s = this.props[idx];
-    if (t.type !== 'property') return 'Chỉ xây được trên đất thành phố';
+    if (t.type === 'airport' && this.busCount(p.id) < 2) return 'Cần sở hữu từ 2 bến xe mới được nâng cấp bến';
+    if (t.type !== 'property' && t.type !== 'airport') return 'Chỉ xây được trên đất thành phố hoặc bến xe';
     if (this.turn.pending) return 'Hãy quyết định việc đang chờ trước';
     if (this.turn.buildTile !== idx) return 'Chỉ xây được khi vừa dừng ở đất của mình';
     if (s.mortgaged) return 'Đất đang thế chấp';
-    if (!Number.isInteger(level) || level < 1 || level > 5) return 'Cấp không hợp lệ';
-    if (level <= s.houses) return `Đã có ${LEVELS[s.houses]}`;
-    if (level > this.buildLimit(idx)) return `Lần này chỉ xây được tới ${LEVELS[this.buildLimit(idx)]}`;
+    if (!Number.isInteger(level) || level < 1 || level > this.tileMax(idx)) return t.type === 'property' && level > HOTEL ? `Từ vòng ${TOWER_ROUND} mới được nâng tầng khách sạn` : 'Cấp không hợp lệ';
+    if (level <= s.houses) return `Đã có ${this.lvName(idx)}`;
+    if (level > this.buildLimit(idx)) return `Lần này chỉ xây được tới ${this.lvName(idx, this.buildLimit(idx))}`;
     const cost = this.buildCost(idx, level);
     if (p.money < cost) return 'Không đủ tiền';
     p.money -= cost;
     p.stats.buildSpent += cost;
     s.houses = level;
     this.turn.buildTile = null;
-    this.addLog(`🏗️ ${p.name} xây ${LEVELS[level]} ở ${t.name} (${cost}tr).`);
+    this.addLog(`🏗️ ${p.name} ${t.type === 'airport' ? 'nâng cấp thành' : 'xây'} ${this.lvName(idx, level)} ở ${t.name} (${cost}tr).`);
     this.nag(p, 'build');
     return null;
   }
@@ -1423,10 +1435,11 @@ class Game {
     const err = this.checkOwn(p, idx); if (err) return err;
     const t = TILES[idx], s = this.props[idx];
     if (!s.houses) return 'Không có công trình để bán';
+    if (this.isPledged(idx)) return 'Đất đang cầm cố cho ngân hàng, trả hết khoản vay trước';
+    const refund = this.lvCost(idx, s.houses) / 2;
     s.houses--;
-    const refund = t.houseCost / 2;
     p.money += refund;
-    this.addLog(`${p.name} hạ ${t.name} xuống ${LEVELS[s.houses]}, nhận ${refund}tr.`);
+    this.addLog(`${p.name} hạ ${t.name} xuống ${this.lvName(idx)}, nhận ${refund}tr.`);
     this.clearDebt(p);
     return null;
   }
@@ -1436,6 +1449,7 @@ class Game {
     const t = TILES[idx], s = this.props[idx];
     if (s.mortgaged) return 'Đất đã thế chấp';
     if (s.houses > 0) return 'Phải bán hết công trình trên đất trước khi thế chấp';
+    if (this.isPledged(idx)) return 'Đất đang cầm cố cho ngân hàng';
     s.mortgaged = true;
     p.money += t.price / 2;
     if (this.turn.buildTile === idx) this.turn.buildTile = null;
@@ -1461,15 +1475,39 @@ class Game {
     return Math.max(0, Math.floor(this.netWorth(p) * LOAN_RATIO) - p.loan);
   }
 
-  borrow(p, amount) {
+  // Ô đang được cầm cố cho một khoản vay ngân hàng (khoá: không bán/hạ cấp/thế chấp/trao đổi/đấu giá)
+  isPledged(i) {
+    const s = this.props[i], o = s && s.owner && this.player(s.owner);
+    return !!o && o.bankLoans.some(l => l.pledge && l.pledge.includes(+i));
+  }
+  needPledge() { return this.round >= PLEDGE_ROUND; }
+  // Cấp công trình cao nhất: Khách sạn, từ vòng TOWER_ROUND thêm tối đa 4 tầng
+  maxLevel() { return this.round >= TOWER_ROUND ? HOTEL + 4 : HOTEL; }
+
+  borrow(p, amount, pledge) {
     if (!Number.isInteger(amount) || amount <= 0) return 'Số tiền không hợp lệ';
     const max = this.maxBorrow(p);
     if (amount > max) return `Bạn chỉ được vay thêm tối đa ${max}tr`;
+    let tiles = [];
+    if (this.needPledge()) {
+      tiles = [...new Set((Array.isArray(pledge) ? pledge : []).map(Number))];
+      for (const i of tiles) {
+        const s = this.props[i];
+        if (!s || s.owner !== p.id) return 'Chỉ cầm cố được đất của bạn';
+        if (s.mortgaged) return `${TILES[i].name} đang thế chấp`;
+        if (this.isPledged(i)) return `${TILES[i].name} đã cầm cố cho khoản vay khác`;
+        if (this.auction && this.auction.tile === i) return `${TILES[i].name} đang đấu giá`;
+      }
+      const val = tiles.reduce((a, i) => a + this.tileValue(i), 0);
+      if (val < amount) return `Từ vòng ${PLEDGE_ROUND}: phải cầm cố đất trị giá ít nhất ${amount}tr (đang chọn ${val}tr)`;
+    }
+    // Đang nợ mà vay thêm: khoản mới cùng hạn với khoản cũ sớm nhất (không lấy nợ mới trả nợ cũ để kéo dài hạn)
+    const due = p.bankLoans.length ? Math.min(...p.bankLoans.map(l => l.due)) : this.round + LOAN_ROUNDS;
     p.loan += amount;
-    p.bankLoans.push({ amount, due: this.round + LOAN_ROUNDS });
+    p.bankLoans.push({ amount, due, ...(tiles.length ? { pledge: tiles } : {}) });
     p.money += amount;
     p.stats.borrowed += amount;
-    this.addLog(`🏦 ${p.name} vay ngân hàng ${amount}tr, hạn trả vòng ${this.round + LOAN_ROUNDS} (tổng nợ vay ${p.loan}tr).`);
+    this.addLog(`🏦 ${p.name} vay ngân hàng ${amount}tr, hạn trả vòng ${due}${tiles.length ? `, cầm cố ${tiles.map(i => TILES[i].name).join(', ')}` : ''} (tổng nợ vay ${p.loan}tr).`);
     this.clearDebt(p);
     return null;
   }
@@ -1502,6 +1540,7 @@ class Game {
       const due = p.bankLoans.filter(l => l.due <= this.round);
       if (!due.length) continue;
       let owed = due.reduce((a, l) => a + l.amount, 0);
+      const pledged = due.flatMap(l => l.pledge || []).filter(i => this.props[i].owner === p.id);
       p.bankLoans = p.bankLoans.filter(l => l.due > this.round);
       p.loan -= owed;
       const cash = Math.min(Math.max(0, p.money), owed);
@@ -1509,8 +1548,11 @@ class Game {
       this.addLog(`🏦 Đến hạn: ngân hàng thu ${cash + owed}tr tiền gốc của ${p.name}${owed ? `, thiếu ${owed}tr` : ''}.`);
       this.headline('bankCollect', { player: p.id, amount: cash + owed, cash, short: owed });
       while (owed > 0) {
-        const z = { borrower: p.id, remaining: owed };
-        const tile = this.seizePick(z, { money: Infinity });
+        const z = { borrower: p.id, remaining: owed, bank: true };
+        // siết đất đã cầm cố trước (ô rẻ nhất đủ trả nợ, không thì ô đắt nhất), rồi mới tới đất khác
+        const pl = pledged.filter(i => this.props[i].owner === p.id);
+        const cover = pl.filter(i => this.tileValue(i) >= owed).sort((a, b) => this.tileValue(a) - this.tileValue(b));
+        const tile = pl.length ? (cover[0] ?? pl.sort((a, b) => this.tileValue(b) - this.tileValue(a))[0]) : this.seizePick(z, { money: Infinity });
         if (tile == null) break;
         const v = this.tileValue(tile), s = this.props[tile], debt = owed, houses = s.houses;
         s.owner = null; s.houses = 0; s.mortgaged = false;
@@ -1541,7 +1583,7 @@ class Game {
     // Bán hết nhà cho ngân hàng (nửa giá)
     for (const [i, s] of Object.entries(this.props)) {
       if (s.owner !== p.id) continue;
-      if (s.houses) { p.money += s.houses * TILES[i].houseCost / 2; s.houses = 0; }
+      if (s.houses) { p.money += this.levelValue(i) / 2; s.houses = 0; }
     }
     // Còn nợ vay ngân hàng: đất về ngân hàng trước, chủ nợ khác không nhận đất
     const bankFirst = p.loan > 0;
@@ -1591,7 +1633,7 @@ class Game {
       if (s.owner !== p.id) continue;
       const t = TILES[i];
       v += s.mortgaged ? t.price / 2 : t.price;
-      if (s.houses) v += s.houses * t.houseCost;
+      if (s.houses) v += this.levelValue(i);
     }
     for (const c of this.credits) {
       if (c.lender === p.id) v += c.owed;
@@ -1648,7 +1690,9 @@ class Game {
       news: this.news,
       event: this.settings.events ? this.event : null,
       buyoutPrice: this.turn.pending && this.turn.pending.kind === 'buyout' ? this.buyoutPrice(this.turn.pending.tile) : null,
-      buildCosts: this.turn.buildTile != null ? [1, 2, 3, 4, 5].map(l => (l > this.props[this.turn.buildTile].houses && l <= this.buildLimit(this.turn.buildTile) ? this.buildCost(this.turn.buildTile, l) : null)) : null,
+      maxLevel: this.maxLevel(), needPledge: this.needPledge(),
+      pledged: Object.keys(this.props).filter(i => this.isPledged(i)).map(Number),
+      buildCosts: this.turn.buildTile != null ? Array.from({ length: this.tileMax(this.turn.buildTile) }, (_, k) => k + 1).map(l => (l > this.props[this.turn.buildTile].houses && l <= this.buildLimit(this.turn.buildTile) ? this.buildCost(this.turn.buildTile, l) : null)) : null,
       tileRent: this.tileRent,
       dice: this.dice,
       seq: this.seq,

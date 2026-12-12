@@ -12,7 +12,9 @@ const GROUPS = {
   darkblue:  { name: 'Xanh đậm',  color: '#1f4fb5' },
 };
 
-const P = (name, group, price, houseCost, rent) => ({ type: 'property', name, group, price, houseCost, rent });
+// rent[0..5] theo bảng; rent[6..9]: mỗi tầng khách sạn thêm +30% tiền thuê khách sạn
+const P = (name, group, price, houseCost, rent) => ({ type: 'property', name, group, price, houseCost,
+  rent: [...rent, ...[1, 2, 3, 4].map(k => Math.round(rent[5] * (1 + 0.3 * k) / 10) * 10)] });
 const A = (name) => ({ type: 'airport', name, price: 200 });   // bến xe
 const U = (name) => ({ type: 'utility', name, price: 150 });   // công ty điện/nước
 
@@ -111,7 +113,15 @@ const ZODIAC = [
 ];
 
 // Cấp công trình: chỉ số = số "nhà" (tra bảng tiền thuê rent[cấp])
-const LEVELS = ['Đất trống', 'Nhà cấp 4', 'Nhà phố', 'Biệt thự', 'Cao ốc', 'Khách sạn'];
+const LEVELS = ['Đất trống', 'Nhà cấp 4', 'Nhà phố', 'Biệt thự', 'Cao ốc', 'Khách sạn',
+  'Khách sạn +1 tầng', 'Khách sạn +2 tầng', 'Khách sạn +3 tầng', 'Khách sạn +4 tầng'];
+const HOTEL = 5;              // cấp Khách sạn
+const TOWER_ROUND = 100;      // từ vòng này khách sạn được nâng thêm tối đa 4 tầng (cấp 6-9)
+const PLEDGE_ROUND = 80;
+// Nâng cấp bến xe (cần sở hữu từ 2 bến): tên cấp, giá nâng lên từng cấp, hệ số tiền thuê
+const BUS_LEVELS = ['Bến xe', 'Bến xe liên tỉnh', 'Bến xe khách VIP', 'Trung tâm vận tải'];
+const BUS_COST = [0, 100, 150, 200];
+const BUS_MULT = [1, 1.5, 2, 3];      // từ vòng này vay ngân hàng phải cầm cố đất có giá trị >= số vay
 
 // Sự kiện đầu mỗi vòng (kéo dài hết vòng đó)
 const EVENTS = [
@@ -217,4 +227,4 @@ const BADGES = {
   raider: { icon: '🔁', name: 'Cướp đất', desc: 'Mua lại đất của người khác' },
 };
 
-module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS };
+module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS };

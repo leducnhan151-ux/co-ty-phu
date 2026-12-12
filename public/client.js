@@ -208,7 +208,7 @@ function renderPlayers() {
     const owned = Object.entries(g.props).filter(([, s]) => s.owner === p.id);
     const chips = owned.map(([idx, s]) => {
       const t = BOARD.tiles[idx];
-      const lv = s.houses ? ` - ${BOARD.levels[s.houses]}` : '';
+      const lv = (s.houses ? ` - ${lvName(idx, s.houses)}` : '') + (isPledged(idx) ? ' · 🔒 cầm cố NH' : '');
       return `<span class="chip${s.mortgaged ? ' m' : ''}" title="${esc(t.name + lv)}" style="background:${tileColor(t)}"></span>`;
     }).join('');
     return `<div class="pcard${i === g.cur && !g.winner ? ' active' : ''}${p.bankrupt ? ' bankrupt' : ''}" style="border-color:${p.color}">
@@ -427,7 +427,7 @@ function renderAuction(g) {
   // Chưa ai trả: giá sàn, sàn+50, sàn+100. Đã có người trả: +10/+50/+100
   const opts = a.bid ? [10, 50, 100].map(d => [`+${d}`, a.bid + d]) : [['Giá sàn', a.floor], ['+50', a.floor + 50], ['+100', a.floor + 100]];
   box.className = 'floatPanel';
-  box.innerHTML = `<h4>🔨 ${pName(seller)} đấu giá <span style="color:${tileColor(t)}">${esc(t.name)}</span>${s.houses ? ` (kèm ${BOARD.levels[s.houses]})` : ''}</h4>
+  box.innerHTML = `<h4>🔨 ${pName(seller)} đấu giá <span style="color:${tileColor(t)}">${esc(t.name)}</span>${s.houses ? ` (kèm ${lvName(a.tile, s.houses)})` : ''}</h4>
     <div class="muted">Giá sàn ${money(a.floor)} · tiền về người bán</div>
     <div class="bidnow">${a.bid ? money(a.bid) : 'Chưa ai trả giá'}</div>
     <div>${leader ? `Đang dẫn: <b style="color:${leader.color}">${pName(leader)}</b>` : `Trả từ ${money(a.floor)} trở lên`}</div>
@@ -441,7 +441,7 @@ function renderAuction(g) {
 }
 
 function tradeDesc(m, tiles) {
-  const parts = tiles.map(i => `<span style="color:${tileColor(BOARD.tiles[i])}">■</span> ${esc(BOARD.tiles[i].name)}${S.game.props[i].houses ? ` (${BOARD.levels[S.game.props[i].houses]})` : ''}`);
+  const parts = tiles.map(i => `<span style="color:${tileColor(BOARD.tiles[i])}">■</span> ${esc(BOARD.tiles[i].name)}${S.game.props[i].houses ? ` (${lvName(i, S.game.props[i].houses)})` : ''}`);
   if (m) parts.push(`💰 ${money(m)}`);
   return parts.length ? parts.join('<br>') : '<span class="muted">(không có)</span>';
 }
@@ -490,13 +490,13 @@ function renderCredit(g) {
       <div class="mbtns"><button class="primary" data-due="demand">💵 Đòi tiền</button><button class="gold" data-due="seize">🏚️ Siết đất</button></div>`;
   } else if (z) {
     const b = playerById(z.borrower), l = playerById(me.id);
-    const tiles = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === z.borrower && !(g.auction && g.auction.tile === i));
+    const tiles = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === z.borrower && !(g.auction && g.auction.tile === i) && !isPledged(i));
     html += `<h4>🏚️ Siết đất của ${pName(b)} · còn nợ bạn ${money(z.remaining)}</h4>
       <div class="muted">Ô đáng giá hơn số nợ thì bạn thối lại phần dư, rẻ hơn thì trừ bớt nợ rồi chọn tiếp. <span class="seizeClock"></span></div>
       <div class="seizeList">${tiles.map(i => {
         const t = BOARD.tiles[i], s = g.props[i], v = tileValue(i), change = Math.max(0, v - z.remaining);
         const note = change ? `thối ${money(change)}` : v < z.remaining ? `còn nợ ${money(z.remaining - v)}` : 'vừa đủ';
-        return `<button data-seize="${i}" ${change > l.money ? 'disabled title="Không đủ tiền thối"' : ''}><span class="sw" style="background:${tileColor(t)}"></span>${esc(t.name)}${s.houses ? ` · ${BOARD.levels[s.houses]}` : ''}${s.mortgaged ? ' · thế chấp' : ''}
+        return `<button data-seize="${i}" ${change > l.money ? 'disabled title="Không đủ tiền thối"' : ''}><span class="sw" style="background:${tileColor(t)}"></span>${esc(t.name)}${s.houses ? ` · ${lvName(i, s.houses)}` : ''}${s.mortgaged ? ' · thế chấp' : ''}
           <small>đáng ${money(v)} · ${note}</small></button>`;
       }).join('')}</div>
       <div class="mbtns"><button data-due="demand">💵 Thôi, đòi tiền phần còn lại</button></div>`;
@@ -514,7 +514,12 @@ function renderCredit(g) {
   box.classList.remove('hidden');
 }
 let seizeDeadline = null, seizeStage = null;
-function tileValue(i) { const t = BOARD.tiles[i], s = S.game.props[i]; return (s.mortgaged ? t.price / 2 : t.price) + s.houses * (t.houseCost || 0); }
+function tileValue(i) { const t = BOARD.tiles[i], s = S.game.props[i]; return (s.mortgaged ? t.price / 2 : t.price) + levelValue(i, s.houses); }
+// Giá nâng lên cấp k / tổng giá trị công trình / tên cấp (bến xe có bảng cấp riêng)
+function lvCost(i, k) { const t = BOARD.tiles[i]; return t.type === 'airport' ? BOARD.busCost[k] || 0 : t.houseCost || 0; }
+function levelValue(i, h) { let v = 0; for (let k = 1; k <= h; k++) v += lvCost(i, k); return v; }
+function lvName(i, h) { return BOARD.tiles[i].type === 'airport' ? BOARD.busLevels[h] : BOARD.levels[h]; }
+const isPledged = i => (S.game.pledged || []).includes(+i);
 
 // Chọn ô cho Du lịch / Lễ hội / Xây miễn phí, và bàn cược Tài Xỉu
 let festPick = null;
@@ -538,7 +543,7 @@ function renderPickBox(g, cur, mine) {
     <div class="muted">Hoặc bấm trực tiếp vào ô sáng xanh trên bàn cờ</div>
     <div class="row"><select id="pickSel">${opts.map(([i, t]) => {
       const s = g.props[i];
-      const who = kind !== 'travel' ? (s.houses ? ` · ${BOARD.levels[s.houses]}` : '') : s && s.owner ? ` · ${playerById(s.owner).name}` : (s ? ' · chưa có chủ' : '');
+      const who = kind !== 'travel' ? (s.houses ? ` · ${lvName(i, s.houses)}` : '') : s && s.owner ? ` · ${playerById(s.owner).name}` : (s ? ' · chưa có chủ' : '');
       return `<option value="${i}">${esc(t.name)}${who}</option>`;
     }).join('')}</select>
     <button class="gold" id="pickGo" ${kind === 'festival' && !festPick ? 'disabled' : ''}>${{ travel: 'Bay ✈️', festival: 'Tổ chức 🎉', freeBuild: 'Xây 🏗️' }[kind]}</button>
@@ -726,7 +731,7 @@ function seizeCard(n) {
   const P = id => { const p = playerById(id); return p ? `<b style="color:${p.color}">${esc(p.name)}</b>` : '?'; };
   const bank = n.kind === 'bankSeize', victim = bank ? n.player : n.owner;
   const col = t.group != null && BOARD.groups[t.group] ? BOARD.groups[t.group].color : '#9e9e9e';
-  const lvl = n.houses ? BOARD.levels[n.houses] : 'Đất trống';
+  const lvl = n.houses ? lvName(n.tile, n.houses) : 'Đất trống';
   const left = Math.max(0, (n.debt || 0) - (n.value || 0));
   box.innerHTML = `<div class="sz-stamp">SIẾT NỢ</div>
     <div class="sz-head">${bank ? '🏦 NGÂN HÀNG SÀI GÒN' : '🧾 GIẤY ĐÒI NỢ CỦA CHỦ NỢ'}<br>THÔNG BÁO SIẾT TÀI SẢN</div>
@@ -816,12 +821,15 @@ function renderBuildBox(g, cur, mine) {
   if (!mine || g.winner || i == null || g.turn.pending || g.auction) { box.classList.add('hidden'); return; }
   const t = BOARD.tiles[i], s = g.props[i];
   const cheap = g.event && g.event.key === 'cheapBuild';
-  box.innerHTML = `<div class="bt">🏗️ ${s.houses ? 'Nâng cấp' : 'Xây'} ${esc(t.name)} · hiện có: ${BOARD.levels[s.houses]} · ${s.houses ? 'mỗi lần dừng lên 1 cấp' : 'vừa mua: xây tới Nhà phố'}${cheap ? ' · 🧱 đang giảm 50%' : ''}</div><div class="bl">${
+  const bus = t.type === 'airport';
+  const busBase = bus ? 25 * 2 ** (Object.keys(g.props).filter(k => BOARD.tiles[k].type === 'airport' && g.props[k].owner === s.owner).length - 1) : 0;
+  const rentAt = lv => bus ? Math.round(busBase * BOARD.busMult[lv]) : t.rent[lv];
+  box.innerHTML = `<div class="bt">🏗️ ${s.houses || bus ? 'Nâng cấp' : 'Xây'} ${esc(t.name)} · hiện có: ${lvName(i, s.houses)} · ${s.houses || bus ? 'mỗi lần dừng lên 1 cấp' : 'vừa mua: xây tới Nhà phố'}${cheap ? ' · 🧱 đang giảm 50%' : ''}</div><div class="bl">${
     (g.buildCosts || []).map((cost, k) => {
       const lv = k + 1;
       if (cost == null) return '';
       return `<button data-lv="${lv}" ${cur.money >= cost ? '' : 'disabled'}>
-        <b>${BOARD.levels[lv]}</b><span>${money(cost)} · thuê ${money(t.rent[lv])}</span></button>`;
+        <b>${lvName(i, lv)}</b><span>${money(cost)} · thuê ${money(rentAt(lv))}</span></button>`;
     }).join('')}</div>`;
   box.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => act('buildTo', { tile: i, level: Number(b.dataset.lv) })));
   box.classList.remove('hidden');
@@ -885,6 +893,7 @@ function tileModal(i) {
   if (t.type === 'property') {
     html += `<div class="muted">Nhóm: ${esc(BOARD.groups[t.group].name)}</div><table>`;
     t.rent.forEach((r, k) => {
+      if (k > BOARD.hotel && g.maxLevel <= BOARD.hotel && !(s.houses > BOARD.hotel)) return;   // tầng khách sạn chỉ hiện từ vòng 100
       const label = k === 0 ? 'Đất trống' : BOARD.levels[k];
       html += `<tr class="${s.owner && s.houses === k ? 'on' : ''}"><td>${label}</td><td>thuê ${money(r)}</td></tr>`;
     });
@@ -893,6 +902,8 @@ function tileModal(i) {
     if (g.festival === i) html += `<div style="color:var(--accent);font-weight:700">🎉 Đang có Lễ hội: tiền thuê x${g.festivalMult} đến hết vòng ${g.festivalUntil - 1}</div>`;
   } else if (t.type === 'airport') {
     html += `<table>${[25, 50, 100, 200].map((r, k) => `<tr><td>Sở hữu ${k + 1} bến xe</td><td>${money(r)}</td></tr>`).join('')}</table>
+      <div style="margin-top:4px"><b>Nâng cấp bến</b> (khi sở hữu từ 2 bến, dừng ở bến của mình được nâng 1 cấp):</div>
+      <table>${BOARD.busLevels.map((n, k) => `<tr class="${s.owner && s.houses === k ? 'on' : ''}"><td>${n}</td><td>${k ? `+${money(BOARD.busCost[k])} · ` : ''}thuê x${BOARD.busMult[k]}</td></tr>`).join('')}</table>
       <div>Giá: <b>${money(t.price)}</b></div>`;
   } else if (t.type === 'utility') {
     html += `<p>Sở hữu 1 công ty: tiền thuê = 4 × tổng xúc xắc.<br>Sở hữu cả 2 công ty: 10 × tổng xúc xắc.</p><div>Giá: <b>${money(t.price)}</b></div>`;
@@ -912,27 +923,29 @@ function tileModal(i) {
   if (s) {
     const owner = s.owner ? playerById(s.owner) : null;
     html += `<div style="margin-top:6px">Chủ sở hữu: <b style="color:${owner ? owner.color : 'inherit'}">${owner ? pName(owner) : 'Chưa có'}</b>${s.mortgaged ? ' · <span style="color:#a00">đang thế chấp</span>' : ''}</div>`;
-    if (t.type === 'property' && s.houses) html += `<div>Công trình: <b>${BOARD.levels[s.houses]}</b></div>`;
+    if (s.houses) html += `<div>Công trình: <b>${lvName(i, s.houses)}</b></div>`;
+    if (isPledged(i)) html += '<div style="color:#1f4fb5;font-weight:700">🔒 Đang cầm cố cho ngân hàng: không bán, hạ cấp, thế chấp, trao đổi hay đấu giá được tới khi trả hết khoản vay</div>';
     if (g.tileRent[i]) html += `<div class="muted">Đã thu được: ${money(g.tileRent[i])} tiền thuê</div>`;
     html += `<div class="muted">Giá trị thế chấp: ${money(t.price / 2)}</div>`;
     if (owner && owner.id === me.id && !g.winner) {
       const myP = playerById(me.id);
       const canAuction = g.settings.auction && isMyTurn() && !g.auction && !g.trade && !s.mortgaged &&
         (['roll', 'done'].includes(g.turn.phase) || myP.money < 0);
-      if (g.settings.auction && !s.mortgaged) {
-        const prevFloor = $('floorInput') ? $('floorInput').value : String(t.price + (t.houseCost || 0) * s.houses);
+      if (g.settings.auction && !s.mortgaged && !isPledged(i)) {
+        const prevFloor = $('floorInput') ? $('floorInput').value : String(t.price + levelValue(i, s.houses));
         html += `<div class="auctionRow"><label>🔨 Đấu giá ô này, giá sàn (tr)
           <input id="floorInput" type="number" min="10" step="10" value="${esc(prevFloor)}"></label>
           <button class="gold" data-a="auction" ${canAuction ? '' : 'disabled'}>Đem ra đấu giá</button></div>
           ${canAuction ? '' : '<div class="muted">Chỉ đấu giá được trong lượt của bạn (trước khi tung hoặc sau khi xong việc).</div>'}`;
       }
       html += '<div class="mbtns">';
-      if (t.type === 'property') {
-        html += `<button data-a="sell" ${!s.houses ? 'disabled' : ''}>Hạ 1 cấp (+${money(t.houseCost / 2)})</button>`;
+      const lock = isPledged(i) ? 'disabled title="Đang cầm cố cho ngân hàng"' : '';
+      if (t.type === 'property' || s.houses) {
+        html += `<button data-a="sell" ${!s.houses ? 'disabled' : lock}>Hạ 1 cấp (+${money(lvCost(i, s.houses || 1) / 2)})</button>`;
       }
       html += s.mortgaged
         ? `<button data-a="unmortgage">Chuộc lại (${money(Math.round(t.price / 2 * 1.1))})</button>`
-        : `<button data-a="mortgage" ${s.houses ? 'disabled title="Hạ hết công trình trước"' : ''}>Thế chấp (+${money(t.price / 2)})</button>`;
+        : `<button data-a="mortgage" ${s.houses ? 'disabled title="Hạ hết công trình trước"' : lock}>Thế chấp (+${money(t.price / 2)})</button>`;
       html += '</div>';
     }
   }
@@ -962,10 +975,20 @@ function bankModal() {
       <span>Đang nợ vay</span><b style="color:var(--accent)">${money(p.loan)}</b>
       <span>Có thể vay thêm</span><b>${money(p.maxBorrow)}</b>
       <span>Lãi lần qua Bắt đầu tới (${rate * 100}%)</span><b>${money(Math.ceil(p.loan * rate))}</b>
-      ${(p.bankLoans || []).slice().sort((a, b) => a.due - b.due).map(l => `<span>${l.due <= g.round + 1 ? '⚠️ ' : ''}Đến hạn vòng ${l.due}</span><b>${money(l.amount)}</b>`).join('')}
+      ${(p.bankLoans || []).slice().sort((a, b) => a.due - b.due).map(l => `<span>${l.due <= g.round + 1 ? '⚠️ ' : ''}Đến hạn vòng ${l.due}${l.pledge ? `<br><small>🔒 ${l.pledge.map(i => esc(BOARD.tiles[i].name)).join(', ')}</small>` : ''}</span><b>${money(l.amount)}</b>`).join('')}
     </div>
+    ${g.needPledge ? (() => {
+      const mine = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === me.id && !g.props[i].mortgaged && !isPledged(i) && !(g.auction && g.auction.tile === i));
+      modal.pledge = (modal.pledge || []).filter(i => mine.includes(i));
+      const sum = modal.pledge.reduce((a, i) => a + tileValue(i), 0);
+      return `<div class="pledgeBox"><b>🔒 Từ vòng ${BOARD.pledgeRound}: chọn đất cầm cố (tổng giá trị ≥ số tiền vay)</b>
+        <div class="pledgeList">${mine.length ? mine.map(i => `<label><input type="checkbox" data-pl="${i}" ${modal.pledge.includes(i) ? 'checked' : ''}>
+          <span class="sw" style="background:${tileColor(BOARD.tiles[i])}"></span>${esc(BOARD.tiles[i].name)} <small>${money(tileValue(i))}</small></label>`).join('') : '<div class="muted">Không còn ô nào để cầm cố</div>'}</div>
+        <div>Đang chọn: <b>${money(sum)}</b></div></div>`;
+    })() : ''}
     <div class="muted">Vay tối đa 50% tài sản ròng, mỗi khoản có hạn trả gốc 5 vòng. Mỗi lần đi qua Bắt đầu trả lãi 10% khoản vay (sự kiện "Ngân hàng thắt chặt": 20%).
-      Đến hạn ngân hàng thu gốc từ tiền mặt; thiếu thì siết đất theo giá trị (thừa thì thối lại, đất thành đất trống). Trả sớm thì trừ vào khoản đến hạn trước.
+      Đến hạn ngân hàng thu gốc từ tiền mặt; thiếu thì siết đất theo giá trị (thừa thì thối lại, đất thành đất trống). Trả sớm thì trừ vào khoản đến hạn trước. Đang nợ mà vay thêm thì khoản mới có cùng hạn với khoản cũ sớm nhất (không lấy nợ mới đảo nợ cũ).
+      Từ vòng ${BOARD.pledgeRound} phải cầm cố đất: đất cầm cố bị khoá tới khi trả hết khoản đó, quá hạn thì ngân hàng siết đúng đất này trước.
       Vay được trong lượt của mình (hoặc khi đang nợ). Phá sản khi còn nợ vay thì đất về ngân hàng.</div>
     <label>Số tiền (tr)<input id="bankAmount" type="number" min="1" step="10" value="${esc(prev)}" placeholder="VD: 200"></label>
     <div class="quick">${[100, 200, 500].map(v => `<button data-a="q" data-v="${v}">${v}</button>`).join('')}
@@ -982,9 +1005,14 @@ function bankModal() {
       const v = b.dataset.v;
       $('bankAmount').value = v === 'max' ? p.maxBorrow : v === 'all' ? Math.min(p.loan, Math.max(0, p.money)) : v;
     },
-    borrow: () => act('borrow', { amount: amount() }),
+    borrow: () => act('borrow', { amount: amount(), pledge: modal.pledge || [] }),
     repay: () => act('repay', { amount: amount() }),
   });
+  $('modalBody').querySelectorAll('[data-pl]').forEach(c => c.addEventListener('change', () => {
+    const i = Number(c.dataset.pl);
+    modal.pledge = c.checked ? [...(modal.pledge || []), i] : (modal.pledge || []).filter(x => x !== i);
+    bankModal();
+  }));
 }
 
 // Soạn đề nghị trao đổi
@@ -1000,8 +1028,8 @@ function tradeModal() {
     if (!tiles.length) return '<div class="muted">(không có đất)</div>';
     return tiles.map(i => {
       const t = BOARD.tiles[i], s = g.props[i];
-      return `<label><input type="checkbox" name="${name}" value="${i}"><span class="sw" style="background:${tileColor(t)}"></span>
-        ${esc(t.name)}${s.houses ? ` · ${BOARD.levels[s.houses]}` : ''}${s.mortgaged ? ' · thế chấp' : ''}</label>`;
+      return `<label><input type="checkbox" name="${name}" value="${i}" ${isPledged(i) ? 'disabled' : ''}><span class="sw" style="background:${tileColor(t)}"></span>
+        ${esc(t.name)}${s.houses ? ` · ${lvName(i, s.houses)}` : ''}${s.mortgaged ? ' · thế chấp' : ''}${isPledged(i) ? ' · 🔒 cầm cố NH' : ''}</label>`;
     }).join('');
   };
   $('modalBody').innerHTML = `<div class="mhead" style="background:#1e88e5">🤝 Đề nghị trao đổi</div><div class="mcontent">

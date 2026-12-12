@@ -4,6 +4,15 @@
 const assert = require('assert');
 const { Game } = require('../game');
 const { TILES, CHANCE, CHEST } = require('../board');
+const BOARD = require('../board');
+const pledgeAll = (g, p) => Object.keys(g.props).map(Number).filter(i => g.props[i].owner === p.id && !g.props[i].mortgaged && !g.isPledged(i));
+function tryBorrow(g, p, amount) {
+  const before = p.bankLoans.length ? Math.min(...p.bankLoans.map(l => l.due)) : null;
+  const err = g.handle(p.id, { type: 'borrow', amount, pledge: pledgeAll(g, p) });
+  if (!err && before != null) assert.strictEqual(p.bankLoans[p.bankLoans.length - 1].due, before, 'vay thêm không được kéo dài hạn');
+  if (!err && g.round >= BOARD.PLEDGE_ROUND) assert(p.bankLoans[p.bankLoans.length - 1].pledge, 'từ vòng 80 phải cầm cố');
+  return err;
+}
 
 const GAMES = Number(process.argv[2] || 200);
 const rnd = n => Math.floor(Math.random() * n);
@@ -44,7 +53,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       let fixed = false;
       for (const i of own) { if (!g.handle(p.id, { type: 'sell', tile: i })) { fixed = true; break; } }
       if (!fixed) for (const i of own) { if (!g.handle(p.id, { type: 'mortgage', tile: i })) { fixed = true; break; } }
-      if (!fixed && g.maxBorrow(p) > 0 && Math.random() < 0.5) g.handle(p.id, { type: 'borrow', amount: g.maxBorrow(p) });
+      if (!fixed && g.maxBorrow(p) > 0 && Math.random() < 0.5) tryBorrow(g, p, g.maxBorrow(p));
       else if (!fixed && Math.random() < 0.5) g.handle(p.id, { type: 'bankrupt' });
     }
     if (g.winner) break;
@@ -89,7 +98,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     }
     if (g.seizures.length && Math.random() < 0.5) {
       const z = g.seizures[0];
-      const own = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === z.borrower);
+      const own = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === z.borrower && !g.isPledged(i));
       const l = g.player(z.lender), b = g.player(z.borrower);
       if (z.stage === 'choose') {
         const how = Math.random() < 0.5 ? 'demand' : 'seize';
@@ -157,7 +166,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     const others = g.active().filter(o => o.id !== p.id);
     // Chủ đất đem đất ra đấu giá
     if ((ph === 'roll' || ph === 'done') && Math.random() < 0.03) {
-      const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id && !g.props[i].mortgaged).map(Number);
+      const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id && !g.props[i].mortgaged && !g.isPledged(i)).map(Number);
       if (mine.length) {
         const i = pick(mine);
         const err = g.handle(p.id, { type: 'auctionStart', tile: i, floor: 10 + rnd(TILES[i].price) });
@@ -175,7 +184,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     }
     if (ph === 'roll') {
       if (p.inJail && Math.random() < 0.3) g.handle(p.id, { type: p.jailCards.length ? 'useJailCard' : 'payJail' });
-      if (Math.random() < 0.05) g.handle(p.id, { type: 'borrow', amount: 1 + rnd(Math.max(1, g.maxBorrow(p))) });
+      if (Math.random() < 0.05) tryBorrow(g, p, 1 + rnd(Math.max(1, g.maxBorrow(p))));
       if (p.loan && Math.random() < 0.2) g.handle(p.id, { type: 'repay', amount: Math.min(p.loan, Math.max(1, p.money)) });
       for (const i of Object.keys(g.props)) if (Math.random() < 0.05) g.handle(p.id, { type: 'unmortgage', tile: i });
       if (p.heldCards.length && !p.inJail && p.money >= 0 && Math.random() < 0.3) {
@@ -251,7 +260,7 @@ for (let gi = 0; gi < GAMES; gi++) {
         const h0 = g.props[i].houses;
         const lim = g.buildLimit(i);
         assert(lim === h0 + 1 || (lim === 2 && h0 === 0), 'giới hạn cấp xây sai');
-        if (lim < 5) assert(g.handle(p.id, { type: 'buildTo', tile: i, level: lim + 1 }), 'không được vượt giới hạn');
+        if (lim < g.tileMax(i)) assert(g.handle(p.id, { type: 'buildTo', tile: i, level: lim + 1 }), 'không được vượt giới hạn');
         const lv = h0 + 1 + rnd(lim - h0);
         if (!g.handle(p.id, { type: 'buildTo', tile: i, level: lv })) assert.strictEqual(g.props[i].houses, lv);
       }
@@ -275,7 +284,19 @@ for (let gi = 0; gi < GAMES; gi++) {
         assert.strictEqual(pl.loan, 0);
       }
     }
-    for (const s of Object.values(g.props)) assert(s.houses >= 0 && s.houses <= 5);
+    for (const [i, s] of Object.entries(g.props)) {
+      const ty = BOARD.TILES[i].type;
+      assert(s.houses >= 0 && s.houses <= (ty === 'airport' ? 3 : ty === 'utility' ? 0 : g.round >= BOARD.TOWER_ROUND ? 9 : 5), 'cấp công trình sai');
+      if (s.houses > 5) seen.tower = (seen.tower || 0) + 1;
+      if (ty === 'airport' && s.houses) seen.bus = (seen.bus || 0) + 1;
+    }
+    for (const pl of g.players) for (const l of pl.bankLoans) if (l.pledge) {
+      seen.pledge = (seen.pledge || 0) + 1;
+      for (const i of l.pledge) if (g.props[i].owner === pl.id) {
+        assert(g.handle(pl.id, { type: 'mortgage', tile: i }), 'đất cầm cố không được thế chấp');
+        if (g.props[i].houses) assert(g.handle(pl.id, { type: 'sell', tile: i }), 'đất cầm cố không được hạ cấp');
+      }
+    }
     for (const c of g.credits) {
       assert(c.owed > 0, 'khoản nợ đã hết phải bị xoá');
       if (c.collector) assert(c.collector.roundsLeft >= 1 && c.collector.roundsLeft <= 5 && c.collector.per >= 1, 'người đòi nợ sai');
