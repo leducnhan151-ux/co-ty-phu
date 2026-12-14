@@ -586,4 +586,32 @@ function setup(opts = {}) {
   assert.strictEqual(g.show.seq, 2);
   console.log('✔ Người đòi nợ diễn 4 mức, tiền vào hũ, 1 lần mỗi lượt'); }
 
+// 24. Ai là triệu phú ở ô Lễ hội: sai câu 1 vào tù, sai câu 2/3 +200tr, đúng 3 câu +400tr, mỗi câu 10 giây
+{ const { QUIZ } = require('../quiz');
+  for (const k of ['toan', 'ly', 'hoa', 'van']) assert(QUIZ[k].qs.length >= 25 && QUIZ[k].qs.every(q => q.length === 5 && new Set(q.slice(1)).size === 4), 'đề ' + k);
+  const play = answers => {
+    const t = setup(), { g, A } = t;
+    A.pos = 20; g.land(A, 5); g.afterAction();
+    assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'quiz' }), null);
+    assert.strictEqual(g.turn.phase, 'quiz');
+    assert.strictEqual(g.toJSON().quiz.correct, undefined, 'không lộ đáp án cho client');
+    assert(g.handle(t.B.id, { type: 'quizAnswer', choice: 0 }), 'người khác không trả lời được');
+    const m0 = A.money;
+    for (const a of answers) {
+      if (!g.quiz) break;
+      if (g.quiz.step > 0) { assert.strictEqual(g.handle(A.id, { type: 'quizAnswer', choice: 0 }), 'Chờ câu hỏi tiếp theo'); t.tick(1800); }
+      const c = g.quiz.cur.correct;
+      if (a === 'time') t.tick(10001);
+      else assert.strictEqual(g.handle(A.id, { type: 'quizAnswer', choice: a ? c : (c + 1) % 4 }), null);
+    }
+    return { g, A, gain: A.money - m0 };
+  };
+  let r = play([false]); assert(r.A.inJail && !r.g.quiz, 'sai câu 1 vào tù');
+  r = play(['time']); assert(r.A.inJail, 'hết giờ câu 1 cũng vào tù');
+  r = play([true, false]); assert(!r.A.inJail); assert.strictEqual(r.gain, 200);
+  r = play([true, true, 'time']); assert.strictEqual(r.gain, 200, 'sai câu 3 vẫn 200tr');
+  r = play([true, true, true]); assert.strictEqual(r.gain, 400); assert(!r.g.quiz && r.g.turn.phase !== 'quiz');
+  assert(r.g.news.some(n => n.kind === 'quiz' && n.right === 3 && n.amount === 400));
+  console.log('✔ Ai là triệu phú: tù / 200tr / 400tr, 10 giây mỗi câu'); }
+
 console.log('Tất cả luật OK');

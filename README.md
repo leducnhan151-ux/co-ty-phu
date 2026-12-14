@@ -88,11 +88,12 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **🌋 Động đất** (1 thẻ Cơ hội, 1 thẻ Khí vận): bàn cờ rung lắc, quân của mọi người (trừ người đang ở tù) trượt tới hoặc lùi ngẫu nhiên 1–3 ô. Ô mới tới không tính gì (không trả thuê, không mua, không nhận lương qua Bắt đầu).
 - **🎲 Xúc xắc khổng lồ** (khi bật Sự kiện mỗi vòng): đầu mỗi vòng có 10% xúc xắc khổng lồ rơi xuống, lăn dọc một cạnh bàn (ưu tiên cạnh có người). Ai đứng ở ô thường trên cạnh đó bị đè bẹp dí và mất 1 lượt.
 - **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.
-- **🎉 Ô góc Lễ hội (ô 20):** dừng ở đây được chọn 1 trong 4 trò (hoặc bỏ qua):
+- **🎉 Ô góc Lễ hội (ô 20):** dừng ở đây được chọn 1 trong 5 trò (hoặc bỏ qua):
   - **🎡 Vòng quay may mắn:** 8 ô đều nhau: +300tr · −200tr (vào hũ) · Xây miễn phí 1 cấp · Lấy 100tr của người giàu nhất · Bay tới ô bất kỳ · Vào tù · Thẻ ra tù · Nổ hũ. Bấm Dừng (hoặc tự dừng sau 5 giây), cả bàn cùng xem.
   - **💥 Nổ hũ:** hũ gom tiền thuế, phạt ra tù, thẻ phạt, sự kiện Thanh tra thuế và tiền thua cược. Nổ hũ thì đổ 2 xúc xắc, được nhận (tổng × 2,5%) số tiền trong hũ: thấp nhất 5% (1+1), cao nhất 30% (6+6). Phần còn lại vẫn để trong hũ.
   - **🎲 Cược Tài Xỉu:** cược 50–500tr (không quá tiền mặt), chọn Tài (11–18) hoặc Xỉu (3–10), tung 3 xúc xắc. Đúng thắng bằng tiền cược, sai thì tiền vào hũ.
   - **🎉 Lễ hội:** mua gói giá "giảm sốc": x2 tiền thuê ~~1.000tr~~ 100tr, x3 ~~2.000tr~~ 240tr, x4 ~~3.500tr~~ 420tr, cho 1 thành phố của mình trong 3 vòng. Cả bàn chỉ có 1 lễ hội; tổ chức lễ hội mới thì lễ hội cũ mất.
+  - **🧠 Ai là triệu phú:** 3 câu trắc nghiệm 4 đáp án mức lớp 12, môn ngẫu nhiên mỗi câu (Toán, Lý, Hóa, Văn; 25 câu/môn), mỗi câu 10 giây. Sai hoặc hết giờ ở câu 1 → vào tù; đúng câu 1 rồi sai câu 2 hoặc 3 → +200tr; đúng cả 3 → +400tr. Cả bàn cùng xem.
 - **✈️ Bay (từ Vòng quay may mắn):** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.
 - **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌧️ Triều cường (thuê nhóm Hồng và Cam giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), 🚌 Cao điểm về quê (thuê bến xe x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr).
 - **Thắng nhanh:** độc quyền 3 nhóm màu, hoặc sở hữu tất cả thành phố trên 1 cạnh bàn cờ.
@@ -118,6 +119,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | File | Nội dung |
 |---|---|
 | `board.js` | 40 ô đường Sài Gòn, giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
+| `quiz.js` | Bộ câu hỏi Ai là triệu phú (Toán, Lý, Hóa, Văn lớp 12) |
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |
 | `public/board3d.js` | Bàn cờ 3D: mặt bàn, quân cờ, nhà theo cấp, xúc xắc, camera |

@@ -19,6 +19,7 @@ let board3dLoading = false;
 let lastCardSeq = -1, logKey = '', chatKey = '';
 let turnDeadline = null, turnTotal = 1, auctionDeadline = null, autoEndDeadline = null, spinDeadline = null, wheelDeadline = null, stateAt = 0;
 let shownWinner = null;
+let quizDeadline = null, quizKey = '', quizTimer = null, quizLastSeen = '', quizSent = '';
 
 // ---------------- Helpers ----------------
 function toast(msg) {
@@ -243,6 +244,8 @@ function renderHud() {
   autoEndDeadline = g.autoEndMsLeft != null ? stateAt + g.autoEndMsLeft : null;
   spinDeadline = g.spinMsLeft != null ? stateAt + g.spinMsLeft : null;
   wheelDeadline = g.wheel && g.wheel.msLeft != null ? stateAt + g.wheel.msLeft : null;
+  quizDeadline = g.quiz ? stateAt + g.quiz.msLeft : null;
+  renderQuiz(g);
   tickClocks();
 
   $('diceText').textContent = g.seq
@@ -333,6 +336,7 @@ function renderHud() {
       btn(`💥 Nổ hũ ${money(g.pot)} (đổ xúc xắc ăn 5–30%)`, () => act('corner', { opt: 'pot' }), 'gold', !g.pot);
       btn('🎲 Cược Tài Xỉu', () => act('corner', { opt: 'bet' }), 'gold', cur.money < 50);
       btn('🎉 Tổ chức Lễ hội', () => act('corner', { opt: 'festival' }), 'gold', !myCities().length);
+      btn('🧠 Ai là triệu phú (3 câu · Toán Lý Hóa Văn)', () => act('corner', { opt: 'quiz' }), 'gold');
       btn('Bỏ qua', () => act('skip'));
     } else if (ph === 'wheel') {
       btn('⏹ Dừng vòng quay', () => act('wheelStop'), 'primary spin').id = 'wheelBtn';
@@ -683,6 +687,11 @@ function newsText(n) {
     case 'bigDie': {
       const who = (n.players || []).map(P).join(', ');
       return { cls: 'bad', big: '🎲 XÚC XẮC KHỔNG LỒ! 🎲', small: who ? `${who} bị đè bẹp dí · mất 1 lượt 🫓` : 'Lăn ngang bàn cờ… may quá, không trúng ai!' };
+    }
+    case 'quiz': {
+      const L = n.last, ans = L ? `Câu ${L.seq} (${esc(L.subj)}): đáp án đúng là <b>${'ABCD'[L.correct]}. ${esc(L.a[L.correct])}</b>` : '';
+      return n.right === 0 ? { cls: 'jail', big: `🧠 ${p} trượt ngay câu 1 Ai là triệu phú → vào tù! 🚔`, small: ans }
+        : { cls: 'good', big: n.right === 3 ? `🏆 ${p} trả lời đúng cả 3 câu! +${money(n.amount)}` : `🧠 ${p} đúng ${n.right}/3 câu Ai là triệu phú · +${money(n.amount)}`, small: n.right === 3 ? 'Thủ khoa đây rồi!' : ans };
     }
     case 'badge': { const b = BOARD.badges[n.key]; return { cls: 'badge', big: `🏅 ${p} đạt huy hiệu ${b.icon} ${esc(b.name)}`, small: esc(b.desc) }; }
   }
@@ -1305,3 +1314,62 @@ fetch('board.json').then(r => r.json()).then(b => {
   });
   render();
 });
+
+// ---------- Ai là triệu phú (ô Lễ hội): ai cũng xem được, chỉ người chơi bấm được ----------
+function renderQuiz(g) {
+  let box = $('quizBox');
+  if (!box) { box = document.createElement('div'); box.id = 'quizBox'; box.className = 'hidden'; document.body.appendChild(box); }
+  const z = g && g.quiz;
+  if (!z) { box.classList.add('hidden'); quizKey = ''; clearInterval(quizTimer); quizTimer = null; return; }
+  // vừa có kết quả câu trước: phát âm thanh đúng/sai
+  const lk = z.last ? `${z.seq}:${z.last.seq}` : '';
+  if (lk && lk !== quizLastSeen) { quizLastSeen = lk; play(z.last.ok ? 'coin' : 'pay'); }
+  const reveal = z.last && performance.now() < quizDeadline - z.seconds * 1000;
+  const key = `${z.seq}:${z.step}:${reveal ? 'r' : 'q'}`;
+  if (key !== quizKey) {
+    quizKey = key;
+    const p = playerById(z.player), mine = z.player === me.id;
+    const shown = reveal ? z.last : z;
+    const no = reveal ? z.last.seq : z.step + 1;
+    const ladder = [['Câu 1', 'sai → 🚔 vào tù'], ['Câu 2', 'đúng câu 1: 200tr'], ['Câu 3', 'đúng cả 3: 400tr']]
+      .map(([a, b], k) => `<div class="${k + 1 === no ? 'on' : k + 1 < no ? 'done' : ''}"><b>${a}</b><span>${b}</span></div>`).join('');
+    box.innerHTML = `<div class="qz">
+      <div class="qzHead">🧠 AI LÀ TRIỆU PHÚ · <span style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</span></div>
+      <div class="qzLadder">${ladder}</div>
+      <div class="qzSubj">${reveal ? (z.last.ok ? '✅ Chính xác!' : '❌ Sai rồi!') : `${z.icon} ${esc(z.subj)}`} · Câu ${no}/3</div>
+      <div class="qzQ">${esc(shown.q)}</div>
+      <div class="qzA">${shown.a.map((t, k) => {
+        const cls = reveal ? (k === z.last.correct ? 'right' : k === z.last.chosen ? 'wrong' : '') : '';
+        return `<button data-qa="${k}" class="${cls}" ${mine && !reveal ? '' : 'disabled'}><b>${'ABCD'[k]}.</b> ${esc(t)}</button>`;
+      }).join('')}</div>
+      <div class="qzBar"><i></i><span></span></div>
+      ${mine ? '' : '<div class="muted">Đang xem người khác trả lời…</div>'}
+    </div>`;
+    box.querySelectorAll('[data-qa]').forEach(b => b.addEventListener('click', () => {
+      const k = `${z.seq}:${z.step}`;
+      if (quizSent === k) return;
+      quizSent = k; b.classList.add('picked');
+      box.querySelectorAll('[data-qa]').forEach(x => { x.disabled = true; });
+      act('quizAnswer', { choice: Number(b.dataset.qa) });
+    }));
+  }
+  box.classList.remove('hidden');
+  if (!quizTimer) {
+    let lastSec = null;
+    quizTimer = setInterval(() => {
+      const zz = S && S.game && S.game.quiz;
+      if (!zz || quizDeadline == null) return;
+      const left = Math.max(0, quizDeadline - performance.now()), total = zz.seconds * 1000;
+      const rev = zz.last && left > total;
+      if ((rev ? 'r' : 'q') !== quizKey.split(':')[2]) return renderQuiz(S.game);     // hết phần xem đáp án → hiện câu mới
+      const bar = $('quizBox').querySelector('.qzBar');
+      if (!bar) return;
+      const l = rev ? total : left, sec = Math.ceil(l / 1000);
+      bar.querySelector('i').style.width = `${(l / total) * 100}%`;
+      bar.classList.toggle('hurry', !rev && sec <= 3);
+      bar.querySelector('span').textContent = rev ? '' : `${sec}s`;
+      if (!rev && sec <= 3 && sec !== lastSec && sec > 0) play('tick');
+      lastSec = sec;
+    }, 100);
+  }
+}

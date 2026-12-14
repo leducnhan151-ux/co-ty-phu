@@ -19,7 +19,7 @@ const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 let finished = 0, totalTurns = 0;
 const reasons = {};
-const seen = { corner: 0, wheel: 0, bet: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0 };
+const seen = { corner: 0, wheel: 0, bet: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0, quiz: 0, quizJail: 0, quizWin: 0 };
 
 for (let gi = 0; gi < GAMES; gi++) {
   let clock = 0;
@@ -220,7 +220,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       else { assert(g.handle(p.id, { type: 'festival', tile: pick(mine), mult: pack }), 'không đủ tiền'); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
     } else if (ph === 'corner') {
       seen.corner++;
-      const opts = ['wheel', 'bet', 'festival', 'pot', 'skip'];
+      const opts = ['wheel', 'bet', 'festival', 'pot', 'quiz', 'skip'];
       const o = pick(opts);
       if (o === 'skip') assert.strictEqual(g.handle(p.id, { type: 'skip' }), null);
       else {
@@ -231,6 +231,21 @@ for (let gi = 0; gi < GAMES; gi++) {
         if (ok) assert.strictEqual(r, null); else { assert(r); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
         if (ok && o === 'pot') { seen.pot++; const r = g.potRoll; assert(r.pct >= 5 && r.pct <= 30); assert.strictEqual(p.money, m0 + r.amount); assert.strictEqual(g.pot, pot0 - r.amount); }
       }
+    } else if (ph === 'quiz') {
+      // Ai là triệu phú: trả lời ngẫu nhiên hoặc để hết giờ; kiểm tra thưởng/phạt
+      seen.quiz++;
+      const z = g.quiz, m0 = p.money, step0 = z.step;
+      assert(z && z.player === p.id && z.cur.a.length === 4, 'quiz state');
+      clock = Math.max(clock, z.deadline - 10000);
+      const right = Math.random() < 0.6;
+      if (Math.random() < 0.15) { clock = z.deadline; assert(g.tick()); }
+      else assert.strictEqual(g.handle(p.id, { type: 'quizAnswer', choice: right ? z.cur.correct : (z.cur.correct + 1) % 4 }), null);
+      if (!g.quiz) {
+        const ok = z.last.ok, k = z.step;
+        if (k === 0) { seen.quizJail++; assert(p.inJail, 'sai câu 1 phải vào tù'); }
+        else { seen.quizWin++; assert.strictEqual(p.money, m0 + (k === 3 ? 400 : 200), 'thưởng Ai là triệu phú'); }
+        assert(k === 3 ? ok : !ok);
+      } else assert.strictEqual(g.quiz.step, step0 + 1);
     } else if (ph === 'wheel') {
       seen.wheel++;
       if (Math.random() < 0.5) assert.strictEqual(g.handle(p.id, { type: 'wheelStop' }), null);

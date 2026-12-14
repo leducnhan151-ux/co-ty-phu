@@ -1,5 +1,6 @@
 'use strict';
 const { TILES, GROUPS, CHANCE, CHEST, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
+const { QUIZ, QUIZ_SECONDS, QUIZ_REVEAL_MS } = require('./quiz');
 
 const START_MONEY = 1500;
 const GO_SALARY = 200;
@@ -106,6 +107,7 @@ class Game {
     this.pot = 0;           // hũ tiền chung (thuế, phạt, thẻ phạt, thua cược)
     this.wheel = null;      // vòng quay may mắn { until, result, seq, player }
     this.wheelSeq = 0;
+    this.quiz = null; this.quizSeq = 0;
     this.betResult = null;  // kết quả Tài Xỉu gần nhất
     this.betSeq = 0;
     this.news = [];         // tin nóng cho biểu ngữ giữa màn hình (bị bắt, trả thuê lớn, huy hiệu...)
@@ -161,7 +163,7 @@ class Game {
     if (p.bankrupt) return 'Bạn đã phá sản';
     const isCur = this.current().id === pid;
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
-      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'bet', 'collectorShow'];
+      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'bet', 'collectorShow', 'quizAnswer'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
     if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt', ...ANYTIME].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.spinUntil && isCur && a.type !== 'roll' && !ANYTIME.includes(a.type)) return 'Đang tung xúc xắc, hãy bấm Dừng';
@@ -200,6 +202,7 @@ class Game {
       case 'festival': err = this.holdFestival(p, idx, Number(a.mult)); break;
       case 'corner': err = this.cornerPick(p, a.opt); break;
       case 'wheelStop': err = this.wheelStop(p); break;
+      case 'quizAnswer': err = this.quizAnswer(p, a.choice); break;
       case 'freeBuild': err = this.freeBuild(p, idx); break;
       case 'bet': err = this.placeBet(p, Number(a.amount), a.side); break;
       case 'travel': err = this.travel(p, idx); break;
@@ -244,6 +247,12 @@ class Game {
     // Xúc xắc quay quá 5 giây: tự dừng
     if (this.spinUntil && now >= this.spinUntil) {
       this.roll(this.current());
+      this.trackMoney(); this.checkBadges();
+      return true;
+    }
+    // Ai là triệu phú: hết 10 giây chưa trả lời thì tính là sai
+    if (this.quiz && now >= this.quiz.deadline) {
+      this.quizAnswer(this.player(this.quiz.player), null);
       this.trackMoney(); this.checkBadges();
       return true;
     }
@@ -447,6 +456,9 @@ class Game {
       this.addLog(`${p.name} không cược Tài Xỉu.`);
     } else if (pd.kind === 'freeBuild') {
       this.addLog(`${p.name} bỏ lượt xây miễn phí.`);
+    } else if (pd.kind === 'quiz') {
+      this.turn.pending = pd;
+      return 'Đang chơi Ai là triệu phú, hãy trả lời';
     } else if (pd.kind === 'wheel') {
       this.turn.pending = pd;
       return 'Hãy bấm Dừng vòng quay';
@@ -759,11 +771,57 @@ class Game {
       this.addLog(`🎡 ${p.name} quay Vòng quay may mắn...`);
     } else if (opt === 'bet') {
       this.turn.pending = { kind: 'bet', tile: pd.tile };
+    } else if (opt === 'quiz') {
+      this.turn.pending = { kind: 'quiz', tile: pd.tile };
+      this.quiz = { player: p.id, step: 0, seq: ++this.quizSeq, used: [], last: null };
+      this.quizNext(0);
+      this.turnDeadline = null;      // đồng hồ lượt tạm dừng, mỗi câu có 10 giây riêng
+      this.addLog(`🧠 ${p.name} chơi Ai là triệu phú!`);
     } else if (opt === 'festival') {
       if (!this.tilesOf(p.id).some(i => TILES[i].type === 'property')) return 'Bạn chưa có thành phố nào để tổ chức';
       this.turn.pending = { kind: 'festival', tile: pd.tile };
     } else return 'Lựa chọn không hợp lệ';
     this.afterAction();
+    return null;
+  }
+
+  // ---------- Ai là triệu phú: 3 câu, mỗi câu 10 giây, môn ngẫu nhiên ----------
+  // Sai câu 1: vào tù · đúng 1 hoặc 2 câu rồi sai: +200tr · đúng cả 3: +400tr
+  quizNext(delay) {
+    const z = this.quiz, keys = Object.keys(QUIZ);
+    let subj, idx, tries = 0;
+    do { subj = keys[Math.floor(Math.random() * keys.length)]; idx = Math.floor(Math.random() * QUIZ[subj].qs.length); } while (z.used.includes(subj + idx) && ++tries < 50);
+    z.used.push(subj + idx);
+    const [q, ...opts] = QUIZ[subj].qs[idx];
+    const order = shuffle([0, 1, 2, 3]);
+    z.cur = { subj, q, a: order.map(k => opts[k]), correct: order.indexOf(0) };
+    z.deadline = this.now() + delay + QUIZ_SECONDS * 1000;
+  }
+  quizAnswer(p, choice) {
+    const z = this.quiz, pd = this.turn.pending;
+    if (!z || !pd || pd.kind !== 'quiz' || z.player !== p.id) return 'Bạn không đang chơi Ai là triệu phú';
+    if (choice != null && (!Number.isInteger(choice) || choice < 0 || choice > 3)) return 'Đáp án không hợp lệ';
+    if (this.now() < z.deadline - QUIZ_SECONDS * 1000) return 'Chờ câu hỏi tiếp theo';
+    const ok = choice === z.cur.correct;
+    z.last = { seq: z.step + 1, subj: z.cur.subj, q: z.cur.q, a: z.cur.a, correct: z.cur.correct, chosen: choice, ok };
+    if (ok) z.step++;
+    if (ok && z.step < 3) { this.quizNext(QUIZ_REVEAL_MS); return null; }
+    // Kết thúc
+    const right = z.step;
+    this.quiz = null; this.turn.pending = null;
+    const res = { player: p.id, right, last: { ...z.last, subj: QUIZ[z.last.subj].name } };
+    if (right === 0) {
+      this.addLog(`🧠 ${p.name} ${choice == null ? 'hết giờ' : 'trả lời sai'} ngay câu 1 Ai là triệu phú.`);
+      this.headline('quiz', { ...res, amount: 0 });
+      this.sendToJail(p, 'Trượt câu 1 Ai là triệu phú');
+    } else {
+      const amount = right === 3 ? 400 : 200;
+      p.money += amount;
+      this.addLog(`🧠 ${p.name} trả lời đúng ${right}/3 câu Ai là triệu phú, nhận ${amount}tr!`);
+      this.headline('quiz', { ...res, amount });
+    }
+    this.afterAction();
+    this.resetTimer();
     return null;
   }
 
@@ -1692,6 +1750,8 @@ class Game {
       show: this.show,
       bigDie: this.bigDie,
       collectorFee: COLLECTOR_FEE,
+      quiz: this.quiz ? { seq: this.quiz.seq, player: this.quiz.player, step: this.quiz.step, msLeft: Math.max(0, this.quiz.deadline - now), seconds: QUIZ_SECONDS, revealMs: QUIZ_REVEAL_MS,
+        subj: QUIZ[this.quiz.cur.subj].name, icon: QUIZ[this.quiz.cur.subj].icon, q: this.quiz.cur.q, a: this.quiz.cur.a, last: this.quiz.last && { ...this.quiz.last, subj: QUIZ[this.quiz.last.subj].name } } : null,
       wheel: this.wheel ? { seq: this.wheel.seq, player: this.wheel.player, result: this.wheel.result,
         msLeft: this.wheel.until ? Math.max(0, this.wheel.until - now) : null } : null,
       betResult: this.betResult,

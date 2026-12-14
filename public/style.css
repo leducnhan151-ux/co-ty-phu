@@ -354,3 +354,31 @@ body.quakeShake #three { animation: quake .09s 18 alternate; }
 @keyframes szStamp { from { transform: rotate(14deg) scale(3); opacity: 0; } }
 @keyframes szShake { 50% { transform: translateX(-4px) rotate(-1deg); } }
 #newsBanner.bank { background: linear-gradient(135deg, #0d47a1, #1565c0); color: #fff; border-color: #ffd54f; }
+
+/* ---------- Ai là triệu phú ---------- */
+#quizBox { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(5, 10, 40, .55); padding: 12px; }
+#quizBox.hidden { display: none; }
+#quizBox .qz { width: min(620px, 100%); background: radial-gradient(circle at 50% 0, #283593, #0b0f3a 70%); color: #fff; border: 2px solid #ffd54a; border-radius: 18px; padding: 16px 18px; box-shadow: 0 0 40px rgba(255, 213, 74, .35); }
+.qzHead { font: 900 20px system-ui; text-align: center; color: #ffd54a; letter-spacing: .5px; }
+.qzLadder { display: flex; gap: 6px; margin: 10px 0; }
+.qzLadder div { flex: 1; border: 1px solid #3949ab; border-radius: 10px; padding: 4px 6px; font-size: 12px; text-align: center; opacity: .7; }
+.qzLadder div b { display: block; font-size: 13px; }
+.qzLadder div.on { background: #ff8f00; border-color: #ffd54a; opacity: 1; }
+.qzLadder div.done { background: #2e7d32; opacity: 1; }
+.qzSubj { font-weight: 800; color: #90caf9; margin-bottom: 4px; }
+.qzQ { font: 700 18px system-ui; background: #1a237e; border: 1px solid #5c6bc0; border-radius: 12px; padding: 12px; margin-bottom: 10px; min-height: 48px; }
+.qzA { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qzA button { text-align: left; background: #0d1452; color: #fff; border: 1px solid #5c6bc0; border-radius: 22px; padding: 10px 14px; font-size: 15px; cursor: pointer; }
+.qzA button b { color: #ffd54a; margin-right: 4px; }
+.qzA button:not(:disabled):hover { background: #ff8f00; }
+.qzA button:disabled { cursor: default; opacity: .95; }
+.qzA button.picked { background: #ff8f00; }
+.qzA button.right { background: #2e7d32; border-color: #a5d6a7; animation: qzBlink .4s 3; }
+.qzA button.wrong { background: #c62828; border-color: #ef9a9a; }
+@keyframes qzBlink { 50% { filter: brightness(1.6); } }
+.qzBar { position: relative; height: 14px; background: #0d1452; border-radius: 7px; margin-top: 12px; overflow: hidden; }
+.qzBar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #66bb6a, #ffd54a); transition: width .1s linear; }
+.qzBar.hurry i { background: #e53935; }
+.qzBar span { position: absolute; right: 8px; top: -1px; font: 800 12px system-ui; }
+#quizBox .muted { text-align: center; margin-top: 6px; color: #9fa8da; font-size: 13px; }
+@media (max-width: 520px) { .qzA { grid-template-columns: 1fr; } .qzQ { font-size: 16px; } }
