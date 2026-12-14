@@ -319,6 +319,96 @@ export function makeHotel(group, level) {
   return g;
 }
 
+// ---------- Nhà cấp 1-4 theo nhóm màu (cùng phong cách với khách sạn của nhóm) ----------
+// 1 Nhà cấp 4 · 2 Nhà phố · 3 Biệt thự · 4 Cao ốc. Mỗi nhà ~10-20 khối, vật liệu/texture dùng chung.
+function roofOf(kind, g, w, d, y, x = 0, tall = false) {
+  const R = HOUSE[kind.g];
+  switch (kind.r) {
+    case 'gable': {          // mái dốc 4 phía
+      const h = tall ? 0.14 : 0.2;
+      add(g, new THREE.ConeGeometry(w * 0.78, h, 4), R.roofM, x, y + h / 2, 0, Math.PI / 4).scale.set(1, 1, d / w * 1.15);
+      return h;
+    }
+    case 'asian': {          // mái cong Á Đông + chóp vàng
+      add(g, new THREE.ConeGeometry(w * 0.8, 0.07, 4, 1, true), M('#3e2723', { side: THREE.DoubleSide }), x, y + 0.035, 0, Math.PI / 4).scale.set(1, 1, 0.65);
+      add(g, new THREE.ConeGeometry(w * 0.58, 0.14, 4), M('#3e2723'), x, y + 0.1, 0, Math.PI / 4).scale.set(1, 1, 0.65);
+      sph(g, 0.022, GOLD(), x, y + 0.19, 0);
+      return 0.2;
+    }
+    case 'mansard': {        // mái Pháp xanh đồng + viền trắng
+      box(g, w + 0.03, 0.025, d + 0.03, M('#ffffff'), x, y, 0);
+      add(g, new THREE.CylinderGeometry(w * 0.5, w * 0.72, 0.12, 4), M('#4f7d5a', { metalness: 0.3, roughness: 0.45 }), x, y + 0.085, 0, Math.PI / 4).scale.set(1, 1, d / w * 1.1);
+      return 0.15;
+    }
+    case 'garden': {         // mái phẳng trồng cây
+      box(g, w + 0.02, 0.025, d + 0.02, M('#33691e'), x, y, 0);
+      for (const dx of [-w / 4, w / 4]) sph(g, 0.045, M('#43a047', { roughness: 0.9 }), x + dx, y + 0.06, 0);
+      return 0.1;
+    }
+    case 'neon': {           // mái phẳng kính, viền neon
+      box(g, w + 0.02, 0.03, d + 0.02, M('#263238', { metalness: 0.5, roughness: 0.3 }), x, y, 0);
+      box(g, w + 0.03, 0.01, 0.012, FX.neon, x, y + 0.03, d / 2 + 0.01);
+      return 0.04;
+    }
+    case 'pinkflat': {       // mái phẳng + mái hiên vòm hồng
+      box(g, w + 0.03, 0.03, d + 0.03, M('#ec407a'), x, y, 0);
+      return 0.03;
+    }
+    default: {               // 'flat' viền màu nhóm
+      box(g, w + 0.04, 0.035, d + 0.04, R.roofM, x, y, 0);
+      return 0.035;
+    }
+  }
+}
+const HOUSE = {
+  brown:     { side: () => M('#8d5a2b', { roughness: 0.85 }), fac: () => facade('brown', '#a86b38', '#4e342e', '#5d3a1a', { balcony: '#5d3a1a' }), r: 'gable', get roofM() { return M('#c9a15a', { roughness: 1 }); },
+               deco(g, lv, w, d) { lantern(g, w / 2 + 0.04, 0.05, d / 2); if (lv >= 2) bush(g, -w / 2 - 0.06, d / 2 - 0.04, 0.045, '#689f38'); } },
+  lightblue: { side: () => M('#f5f9fc'), fac: () => facade('lb', '#f5f9fc', '#4fc3f7', '#e1f5fe', { balcony: '#ffffff', band: '#4fc3f7' }), r: 'flat', get roofM() { return M('#4fc3f7'); },
+               deco(g, lv, w, d) { if (lv >= 2) palm(g, -w / 2 - 0.08, d / 2 - 0.05, 0.55 + lv * 0.07); } },
+  pink:      { side: () => M('#f8bbd0'), fac: () => facade('pink', '#f8bbd0', '#ad1457', '#ffffff', { arch: true, balcony: '#ec407a' }), r: 'pinkflat',
+               deco(g, lv, w, d) { for (let k = 0; k < Math.min(lv + 1, 4); k++) bush(g, -w / 2 + 0.05 + k * (w - 0.1) / 3, d / 2 + 0.05, 0.028, ['#ff80ab', '#ffffff', '#f06292', '#fce4ec'][k]); add(g, new THREE.CylinderGeometry(0.1, 0.1, w * 0.7, 12, 1, false, 0, Math.PI), M('#ec407a', { side: THREE.DoubleSide }), 0, FLOOR - 0.02, d / 2 + 0.005).rotation.set(0, 0, Math.PI / 2); } },
+  orange:    { side: () => M('#e07a3f', { roughness: 0.8 }), fac: () => facade('orange', '#f0a35e', '#6d4c41', '#bf5f2a'), r: 'gable', get roofM() { return M('#bf360c', { roughness: 0.7 }); },
+               deco(g, lv, w, d) { cyl(g, 0.03, 0.022, 0.05, M('#8d4a2a'), w / 2 + 0.05, 0, d / 2, 10); sph(g, 0.04, M('#43a047', { roughness: 0.9 }), w / 2 + 0.05, 0.08, d / 2); } },
+  red:       { side: () => M('#c62828'), fac: () => facade('red', '#c62828', '#ffd180', '#f2b705'), r: 'asian', glow: 0.35,
+               deco(g, lv, w, d) { lantern(g, -w / 2 + 0.04, FLOOR - 0.05, d / 2 + 0.03); lantern(g, w / 2 - 0.04, FLOOR - 0.05, d / 2 + 0.03); } },
+  yellow:    { side: () => M('#f6d365'), fac: () => facade('yellow', '#f6d365', '#5d8fb8', '#ffffff', { shutter: '#2e7d32', litRate: 0.5 }), r: 'mansard', glow: 0.35,
+               deco(g, lv, w, d) { if (lv >= 3) for (const x of [-0.08, 0.08]) cyl(g, 0.015, 0.015, FLOOR, M('#ffffff'), x, 0, d / 2 + 0.05, 8); if (lv >= 3) box(g, 0.24, 0.025, 0.08, M('#ffffff'), 0, FLOOR, d / 2 + 0.04); } },
+  green:     { side: () => M('#a5d6a7', { roughness: 0.15, metalness: 0.35 }), fac: () => facade('green', '#81c784', '#e8f5e9', '#2e7d32', { n: 3, lit: '#fff59d' }), r: 'garden', glow: 0.45,
+               deco(g, lv, w, d, top, x0) { for (const x of [x0 - w / 2, x0 + w / 2]) for (let k = 1; k <= Math.min(lv, 4); k++) sph(g, 0.032, M(k % 2 ? '#2e7d32' : '#66bb6a', { roughness: 0.9 }), x, k * FLOOR - 0.04, d / 2 - 0.02); } },
+  darkblue:  { side: () => M('#1a237e', { roughness: 0.1, metalness: 0.7 }), fac: () => facade('db', '#1a237e', '#3949ab', '#0d1452', { lit: '#82b1ff', n: 5, litRate: 0.55 }), r: 'neon', glow: 0.6,
+               deco(g, lv, w, d, top, x0) { for (const x of [x0 - w / 2, x0 + w / 2]) box(g, 0.012, top, 0.012, FX.neon, x, 0, d / 2 + 0.005); } },
+};
+const HOUSE_FLOORS = [0, 1, 2, 2, 4];
+export function makeHouse(group, level) {
+  const S = HOUSE[group] || HOUSE.red, tier = TIER[group] ?? 4;
+  const g = new THREE.Group();
+  const kind = { g: group in HOUSE ? group : 'red', r: S.r };
+  const side = S.side(), fac = S.fac(), glow = level >= 3 ? (S.glow || 0) : 0;
+  const fl = HOUSE_FLOORS[level];
+  let w = [0, 0.46, 0.36, 0.46, 0.42][level], d = 0.3;
+  if (level === 4 && tier >= 6) w = 0.38;                     // nhóm đắt: cao ốc thon, cao hơn
+  const floors = level === 4 ? fl + (tier >= 4 ? 1 : 0) : fl;
+  tower(g, w, d, floors, side, fac, level === 3 ? -0.1 : 0, 0, 0, glow);
+  const top = floors * FLOOR;
+  let rh = roofOf(kind, g, w, d, top, level === 3 ? -0.1 : 0, level === 4);
+  if (level === 3) {                                          // biệt thự: thêm cánh 1 tầng + hàng rào
+    tower(g, 0.24, 0.26, 1, side, fac, 0.25, 0, 0.01, glow);
+    roofOf(kind, g, 0.24, 0.26, FLOOR, 0.25);
+    for (let k = 0; k < 7; k++) box(g, 0.012, 0.06, 0.012, M('#ffffff'), -0.36 + k * 0.12, 0, d / 2 + 0.12);
+    box(g, 0.74, 0.01, 0.01, M('#ffffff'), 0, 0.045, d / 2 + 0.12);
+  }
+  if (level === 2) box(g, w + 0.04, 0.018, 0.08, side, 0, FLOOR, d / 2 + 0.03);   // ban công tầng 2
+  if (level === 4) {                                          // cao ốc: sảnh kính + chi tiết theo hạng
+    box(g, 0.2, 0.12, 0.03, M('#b3e5fc', { roughness: 0.05, metalness: 0.4, emissive: '#ffe0a0', emissiveIntensity: 0.3 }), 0, 0, d / 2 + 0.01);
+    if (tier >= 4) box(g, w + 0.04, 0.025, d + 0.04, GOLD(), 0, top - 0.025, 0);
+    if (tier >= 6) { cyl(g, 0.004, 0.012, 0.18, M('#cfd8dc', { metalness: 0.8 }), 0, top + rh, 0, 6); sph(g, 0.018, FX.beacon, 0, top + rh + 0.19, 0); rh += 0.2; }
+  } else box(g, 0.08, 0.13, 0.02, M('#5d4037'), level === 3 ? -0.1 : 0, 0, d / 2 + 0.005);   // cửa chính
+  if (tier >= 5 && level >= 3) plinth(g, level === 3 ? 0.72 : w, d, tier);
+  S.deco(g, level, w, d, top, level === 3 ? -0.1 : 0);
+  g.userData.top = top + rh;
+  return g;
+}
+
 // ---------- Bến xe ----------
 function makeBus(color, len = 0.3) {
   const b = new THREE.Group();
