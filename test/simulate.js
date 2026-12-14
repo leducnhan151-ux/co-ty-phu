@@ -286,9 +286,10 @@ for (let gi = 0; gi < GAMES; gi++) {
     }
     for (const [i, s] of Object.entries(g.props)) {
       const ty = BOARD.TILES[i].type;
-      assert(s.houses >= 0 && s.houses <= (ty === 'airport' ? 3 : ty === 'utility' ? 0 : g.round >= BOARD.TOWER_ROUND ? 9 : 5), 'cấp công trình sai');
+      assert(s.houses >= 0 && s.houses <= (ty === 'airport' || ty === 'utility' ? 3 : g.round >= BOARD.TOWER_ROUND ? 9 : 5), 'cấp công trình sai');
       if (s.houses > 5) seen.tower = (seen.tower || 0) + 1;
       if (ty === 'airport' && s.houses) seen.bus = (seen.bus || 0) + 1;
+      if (ty === 'utility' && s.houses) seen.util = (seen.util || 0) + 1;
     }
     for (const pl of g.players) for (const l of pl.bankLoans) if (l.pledge) {
       seen.pledge = (seen.pledge || 0) + 1;

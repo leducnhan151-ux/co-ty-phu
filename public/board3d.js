@@ -5,7 +5,7 @@ import { LivingJar } from './jar.js';
 import { BankFx } from './bank3d.js';
 import { JailFx } from './jail3d.js';
 import { makeFigure } from './figures.js';
-import { makeHotel, makeHouse, makeBusStation, animateHotels } from './hotels.js';
+import { makeHotel, makeHouse, makeBusStation, makeUtility, animateHotels } from './hotels.js';
 const FIG_S = 1.2;   // cỡ tượng quân cờ
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
@@ -306,7 +306,8 @@ function roof(r, h, material, y, sx = 1, sz = 0.75) {
 }
 
 // group = khoá nhóm màu (kiểu khách sạn), bus = bến xe (cấp 1-3)
-export function makeBuilding(level, groupColor, group, bus) {
+export function makeBuilding(level, groupColor, group, bus, util) {
+  if (util) return makeUtility(util, level);
   if (bus) return makeBusStation(level);
   if (level >= 5) return makeHotel(group, level);
   if (group) return makeHouse(group, level);
@@ -1048,7 +1049,7 @@ export class Board3D {
   updateBuildings(game) {
     const { tiles, groups } = this.board;
     tiles.forEach((t, i) => {
-      if (t.type !== 'property' && t.type !== 'airport') return;
+      if (!['property', 'airport', 'utility'].includes(t.type)) return;
       const level = game.props[i].houses;
       const cur = this.buildings.get(i);
       if (cur && cur.level === level) return;
@@ -1057,7 +1058,8 @@ export class Board3D {
       if (!level) return;
       const g = tileGeom(i);
       const bus = t.type === 'airport';
-      const obj = makeBuilding(level, bus ? '#1e88e5' : groups[t.group].color, t.group, bus);
+      const util = t.type === 'utility' ? (i === 12 ? 'power' : 'water') : null;
+      const obj = makeBuilding(level, bus || util ? '#1e88e5' : groups[t.group].color, t.group, bus, util);
       obj.position.set(g.cx + g.n[0] * 0.58, 0, g.cz + g.n[1] * 0.58);
       obj.rotation.y = -g.angle;
       obj.scale.setScalar(cur ? 0.2 : 1);
@@ -1616,7 +1618,7 @@ export class Board3D {
     g.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex })));
     // khách sạn/bến xe: biên dịch sẵn mọi vật liệu để lần xây đầu không bị khựng
     for (const k of ['brown', 'lightblue', 'pink', 'orange', 'red', 'yellow', 'green', 'darkblue']) for (const lv of [1, 2, 3, 4, 9]) { const h = (lv < 5 ? makeHouse : makeHotel)(k, lv); h.scale.setScalar(0.001); g.add(h); }
-    for (const l of [1, 2, 3]) { const b = makeBusStation(l); b.scale.setScalar(0.001); g.add(b); }
+    for (const l of [1, 2, 3]) { const b = makeBusStation(l); b.scale.setScalar(0.001); g.add(b); for (const u of ['power', 'water']) { const m = makeUtility(u, l); m.scale.setScalar(0.001); g.add(m); } }
     try {   // biên dịch song song nếu trình duyệt hỗ trợ (không chặn khung hình)
       if (this.renderer.compileAsync) this.renderer.compileAsync(g, this.camera, this.scene).catch(() => {});
       else this.renderer.compile(g, this.camera, this.scene);

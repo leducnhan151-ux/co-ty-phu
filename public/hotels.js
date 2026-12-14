@@ -574,6 +574,114 @@ export function makeHouse(group, level) {
   return g;
 }
 
+// ---------- Công ty Điện / Nước: 3 cấp (Nhà máy · Tổng công ty · Tập đoàn) ----------
+function smokeStack(g, x, z, h, striped, n = 3) {
+  const red = M('#e53935'), white = M('#fafafa'), seg = 4;
+  for (let k = 0; k < seg; k++) cyl(g, 0.04 - k * 0.004, 0.045 - k * 0.004, h / seg, striped && k % 2 ? red : striped ? white : M('#8d6e63'), x, k * h / seg, z, 12);
+  const smoke = M('#eceff1', { transparent: true, opacity: 0.65, roughness: 1 });
+  for (let k = 0; k < n; k++) anim(sph(g, 0.035, smoke, x, h, z), (o, t) => {
+    const u = cyc(t + k * 0.8, 2.4); o.position.set(x + u * 0.12, h + 0.04 + u * 0.35, z - u * 0.04);
+    o.scale.setScalar((0.6 + 1.6 * u) * (u < 0.75 ? 1 : (1 - u) / 0.25));
+  }, 0);
+}
+function pylon(g, x, z, h = 0.45) {
+  const st = M('#90a4ae', { metalness: 0.6, roughness: 0.35 });
+  add(g, new THREE.CylinderGeometry(0.012, 0.06, h, 4, 1, true), M('#90a4ae', { metalness: 0.6, roughness: 0.35, wireframe: true }), x, h / 2, z, Math.PI / 4);
+  for (const y of [h * 0.7, h * 0.92]) box(g, 0.16, 0.008, 0.01, st, x, y, z);
+  for (const dx of [-0.075, 0.075]) sph(g, 0.008, M('#eceff1'), x + dx, h * 0.92 - 0.01, z);
+}
+function boltSign(g, x, y, z, w = 0.2) { sign(g, '⚡ ĐIỆN LỰC', '#1a237e', '#ffd600', w, 0.06, x, y, z, true); }
+function dropSign(g, x, y, z, w = 0.2) { sign(g, '💧 CẤP NƯỚC', '#0277bd', '#ffffff', w, 0.06, x, y, z, true); }
+function tank(g, x, z, r, h, y = 0, c = '#cfd8dc') {
+  cyl(g, r, r, h, M(c, { metalness: 0.4, roughness: 0.35 }), x, y, z, 20);
+  add(g, new THREE.SphereGeometry(r, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(c, { metalness: 0.4, roughness: 0.35 }), x, y + h, z).scale.set(1, 0.35, 1);
+}
+function waterTower(g, x, z, h, glow) {
+  for (const [dx, dz] of [[-0.05, -0.05], [0.05, -0.05], [-0.05, 0.05], [0.05, 0.05]]) cyl(g, 0.007, 0.007, h, M('#78909c', { metalness: 0.6 }), x + dx, 0, z + dz, 6);
+  tank(g, x, z, 0.09, 0.1, h, '#4fc3f7');
+  if (glow) { const r = add(g, new THREE.TorusGeometry(0.093, 0.008, 6, 24), FX.neon, x, h + 0.05, z); r.rotation.x = Math.PI / 2; }
+}
+function jets(g, x, z, n, hMax) {
+  for (let k = 0; k < n; k++) {
+    const a = k / n * Math.PI * 2, jx = x + Math.cos(a) * 0.04, jz = z + Math.sin(a) * 0.04;
+    anim(sph(g, 0.016, FX.water, jx, 0, jz), (o, t) => { const u = cyc(t + k / n, 0.9); o.position.set(jx + Math.cos(a) * u * 0.05, 0.03 + Math.sin(u * Math.PI) * hMax, jz + Math.sin(a) * u * 0.05); }, 0);
+  }
+}
+const UTIL = {
+  power(g, lv) {
+    const brick = M('#a1887f', { roughness: 0.85 }), fac = facade('plant', '#bcaaa4', '#455a64', '#6d4c41', { n: 5, lit: '#ffe082' });
+    if (lv === 1) {
+      tower(g, 0.42, 0.28, 1, brick, fac, -0.08, 0, -0.02, 0.3);
+      box(g, 0.44, 0.03, 0.3, M('#5d4037'), -0.08, FLOOR, -0.02);
+      smokeStack(g, 0.08, -0.08, 0.42, false, 2);
+      box(g, 0.1, 0.09, 0.08, M('#607d8b', { metalness: 0.4 }), 0.25, 0, 0.1);
+      pylon(g, 0.3, -0.08, 0.38);
+      boltSign(g, -0.08, FLOOR + 0.05, 0.12);
+    } else if (lv === 2) {
+      tower(g, 0.5, 0.3, 2, brick, fac, -0.1, 0, -0.02, 0.4);
+      box(g, 0.52, 0.03, 0.32, M('#5d4037'), -0.1, 2 * FLOOR, -0.02);
+      smokeStack(g, -0.22, -0.08, 0.62, true); smokeStack(g, 0.02, -0.08, 0.62, true);
+      for (const x of [0.22, 0.32]) { box(g, 0.07, 0.08, 0.07, M('#607d8b', { metalness: 0.4 }), x, 0, 0.12); cyl(g, 0.008, 0.008, 0.05, M('#eceff1'), x, 0.08, 0.12, 6); }
+      pylon(g, 0.3, -0.08, 0.48);
+      boltSign(g, -0.1, 2 * FLOOR + 0.06, 0.14, 0.26);
+    } else {
+      // tháp giải nhiệt hình hyperbol + hơi nước, nhà máy, 2 cột điện, tấm pin mặt trời
+      const pts = []; for (let k = 0; k <= 10; k++) { const y = k / 10; pts.push(new THREE.Vector2(0.13 - 0.05 * Math.sin(y * Math.PI * 0.9), y * 0.5)); }
+      add(g, new THREE.LatheGeometry(pts, 24), M('#cfd8dc', { roughness: 0.7, side: THREE.DoubleSide }), -0.22, 0, -0.04);
+      const steam = M('#ffffff', { transparent: true, opacity: 0.7, roughness: 1 });
+      for (let k = 0; k < 5; k++) anim(sph(g, 0.06, steam, -0.22, 0.5, -0.04), (o, t) => {
+        const u = cyc(t + k * 0.5, 2.5); o.position.set(-0.22 + Math.sin(k) * 0.04 + u * 0.08, 0.52 + u * 0.4, -0.04);
+        o.scale.setScalar((0.6 + 1.4 * u) * (u < 0.7 ? 1 : (1 - u) / 0.3));
+      }, 0);
+      tower(g, 0.34, 0.28, 2, brick, fac, 0.12, 0, -0.04, 0.5);
+      box(g, 0.36, 0.03, 0.3, GOLD(), 0.12, 2 * FLOOR, -0.04);
+      smokeStack(g, 0.24, -0.1, 0.7, true);
+      for (let k = 0; k < 3; k++) { const p = box(g, 0.1, 0.006, 0.07, M('#1a237e', { metalness: 0.6, roughness: 0.15, emissive: '#283593', emissiveIntensity: 0.3 }), -0.02 + k * 0.11, 2 * FLOOR + 0.035, 0.02); p.rotation.x = -0.4; }
+      pylon(g, 0.37, 0.1, 0.5); pylon(g, -0.38, 0.14, 0.42);
+      boltSign(g, 0.12, 2 * FLOOR + 0.07, 0.13, 0.3);
+      sph(g, 0.02, FX.beacon, 0.24, 0.72, -0.1);
+      // tia điện chạy giữa 2 cột
+      const arc = box(g, 0.75, 0.006, 0.006, FX.led, 0, 0.45, 0.12);
+      anim(arc, (o, t) => { o.visible = cyc(t, 0.6) < 0.35; }, 0);
+    }
+  },
+  water(g, lv) {
+    const wall = M('#e1f5fe'), fac = facade('pump', '#e1f5fe', '#0288d1', '#b3e5fc', { n: 4, lit: '#b3e5fc' });
+    const pipe = M('#90a4ae', { metalness: 0.7, roughness: 0.3 });
+    if (lv === 1) {
+      tower(g, 0.3, 0.24, 1, wall, fac, 0.15, 0, 0);
+      box(g, 0.32, 0.03, 0.26, M('#0277bd'), 0.15, FLOOR, 0);
+      waterTower(g, -0.2, -0.04, 0.34, false);
+      dropSign(g, 0.15, FLOOR + 0.05, 0.12);
+    } else if (lv === 2) {
+      tower(g, 0.32, 0.26, 1, wall, fac, 0.2, 0, 0.02, 0.3);
+      box(g, 0.34, 0.03, 0.28, M('#0277bd'), 0.2, FLOOR, 0.02);
+      tank(g, -0.2, -0.05, 0.11, 0.22); tank(g, 0.0, -0.08, 0.09, 0.18);
+      add(g, new THREE.CylinderGeometry(0.015, 0.015, 0.45, 8), pipe, 0, 0.08, 0.08).rotation.z = Math.PI / 2;
+      fountain(g, -0.3, 0.16); jets(g, -0.3, 0.16, 4, 0.1);
+      dropSign(g, 0.2, FLOOR + 0.05, 0.14);
+    } else {
+      // nhà máy xử lý nước: bể lắng, bồn lớn, tháp nước phát sáng, đài phun
+      tank(g, -0.24, -0.06, 0.14, 0.26, 0, '#b0bec5');
+      tower(g, 0.3, 0.26, 2, wall, fac, 0.16, 0, -0.04, 0.4);
+      add(g, new THREE.SphereGeometry(0.1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M('#4fc3f7', { roughness: 0.1, metalness: 0.4 }), 0.16, 2 * FLOOR, -0.04);
+      for (const x of [-0.08, 0.1]) { cyl(g, 0.07, 0.07, 0.025, STONE(), x, 0, 0.17, 18); cyl(g, 0.062, 0.062, 0.027, FX.water, x, 0.001, 0.17, 18); }
+      add(g, new THREE.CylinderGeometry(0.015, 0.015, 0.5, 8), pipe, -0.02, 0.06, 0.06).rotation.z = Math.PI / 2;
+      waterTower(g, 0.38, -0.08, 0.5, true);
+      fountain(g, -0.36, 0.18); jets(g, -0.36, 0.18, 6, 0.16);
+      dropSign(g, 0.16, 2 * FLOOR - 0.08, 0.1, 0.26);
+      // gợn sóng ở bể lắng
+      const ring = M('#e1f5fe', { transparent: true, opacity: 0.8 });
+      for (const x of [-0.08, 0.1]) { const r = add(g, new THREE.TorusGeometry(0.03, 0.004, 4, 18), ring, x, 0.03, 0.17); r.rotation.x = Math.PI / 2; anim(r, (o, t) => { const u = cyc(t, 1.4); o.scale.set(0.5 + u * 1.5, 0.5 + u * 1.5, 1); }); }
+    }
+  },
+};
+export function makeUtility(kind, level) {
+  const g = new THREE.Group();
+  (UTIL[kind] || UTIL.power)(g, Math.max(1, Math.min(3, level)));
+  return g;
+}
+
 // ---------- Bến xe ----------
 function makeBus(color, len = 0.3) {
   const b = new THREE.Group();

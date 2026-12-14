@@ -103,7 +103,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.
 - **Ngân hàng:** vay tối đa 50% tài sản ròng, mỗi khoản có hạn trả gốc 5 vòng. Mỗi lần đi qua Bắt đầu tự trừ lãi 10% khoản vay. Đến hạn ngân hàng thu gốc từ tiền mặt; thiếu thì tự siết đất theo giá trị (ô rẻ nhất đủ trừ hết nợ, thừa thì thối lại; đất về ngân hàng thành đất trống), hết đất mà vẫn thiếu thì thành nợ phải xoay xở hoặc phá sản. Trả sớm thì trừ vào khoản đến hạn trước. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
 - **Cầm cố khi vay (từ vòng 80):** phải chọn đất cầm cố tổng giá trị ≥ số vay; đất cầm cố bị khoá (🔒 trên dải tên chủ) tới khi trả hết khoản đó, quá hạn ngân hàng siết đúng đất này trước. **Không đảo nợ:** đang nợ mà vay thêm thì khoản mới cùng hạn với khoản cũ sớm nhất.
-- Bến xe: 25/50/100/200tr. Sở hữu từ 2 bến thì dừng ở bến mình được nâng cấp: Bến xe liên tỉnh (100tr, thuê x1.5) → Bến xe khách VIP (150tr, x2) → Trung tâm vận tải (200tr, x3), có mô hình 3D riêng. Công ty Điện lực/Cấp nước: 4× hoặc 10× tổng xúc xắc.
+- Bến xe: 25/50/100/200tr. Sở hữu từ 2 bến thì dừng ở bến mình được nâng cấp: Bến xe liên tỉnh (100tr, thuê x1.5) → Bến xe khách VIP (150tr, x2) → Trung tâm vận tải (200tr, x3), có mô hình 3D riêng. Công ty Điện lực/Cấp nước: 4× hoặc 10× tổng xúc xắc; có cả 2 công ty thì dừng ở công ty mình được nâng cấp: Nhà máy (100tr, thuê x2) → Tổng công ty (150tr, x4) → Tập đoàn (200tr, x8), có mô hình 3D riêng.
 - Thuế thu nhập 200tr. Có 14 thẻ Cơ hội và 14 thẻ Khí vận.
 - Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.
 - Thế chấp nhận nửa giá đất (phải hạ hết công trình trước). Chuộc lại mất nửa giá đất + 10%. Hạ 1 cấp công trình nhận nửa giá xây.
@@ -121,7 +121,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |
 | `public/board3d.js` | Bàn cờ 3D: mặt bàn, quân cờ, nhà theo cấp, xúc xắc, camera |
-| `public/hotels.js` | Khách sạn 3D theo nhóm màu, tầng nâng thêm, bến xe 3 cấp |
+| `public/hotels.js` | Nhà/khách sạn 3D theo nhóm màu, tầng nâng thêm, bến xe và công ty Điện/Nước 3 cấp |
 | `public/figures.js` | Tượng 3D 12 con giáp dùng làm quân cờ |
 | `public/sound.js` | Âm thanh và nhạc nền tạo bằng Web Audio (không cần file nhạc) |
 | `public/fx.js` | Pháo hoa khi thắng |

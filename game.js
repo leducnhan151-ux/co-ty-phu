@@ -1,11 +1,12 @@
 'use strict';
-const { TILES, GROUPS, CHANCE, CHEST, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
+const { TILES, GROUPS, CHANCE, CHEST, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
 
 const START_MONEY = 1500;
 const GO_SALARY = 200;
 const JAIL_FINE = 50;
 const JAIL_POS = 10;
 const AIRPORTS = [5, 15, 25, 35];
+const UTILITIES = TILES.map((t, i) => (t.type === 'utility' ? i : -1)).filter(i => i >= 0);   // [12, 28]
 const OWNABLE = ['property', 'airport', 'utility'];
 const LOAN_RATIO = 0.5;       // vay tối đa 50% tài sản ròng
 const LOAN_INTEREST = 0.1;    // lãi 10% mỗi lần qua Bắt đầu
@@ -612,7 +613,7 @@ class Game {
         const s = this.props[p.pos];
         if (s.owner == null) { this.turn.pending = { kind: 'buy', tile: p.pos }; return; }
         if (s.owner === p.id) {
-          if (t.type !== 'utility' && !s.mortgaged && s.houses < this.tileMax(p.pos)) { this.turn.buildTile = p.pos; this.turn.buildMax = null; }
+          if (!s.mortgaged && s.houses < this.tileMax(p.pos)) { this.turn.buildTile = p.pos; this.turn.buildMax = null; }
           return;
         }
         if (s.mortgaged) { this.addLog(`${t.name} đang thế chấp, không phải trả tiền thuê.`); return; }
@@ -884,7 +885,7 @@ class Game {
     this.nag(p, 'buy');
     this.award(p, 'raider');
     this.turn.pending = null;
-    if (t.type !== 'utility' && s.houses < this.tileMax(idx) && !s.mortgaged) { this.turn.buildTile = idx; this.turn.buildMax = null; }
+    if (s.houses < this.tileMax(idx) && !s.mortgaged) { this.turn.buildTile = idx; this.turn.buildMax = null; }
     this.afterAction();
     return null;
   }
@@ -966,13 +967,19 @@ class Game {
   tilesOf(pid) { return Object.keys(this.props).map(Number).filter(i => this.props[i].owner === pid); }
   tileValue(i) { const t = TILES[i], s = this.props[i]; return (s.mortgaged ? t.price / 2 : t.price) + this.levelValue(i); }
   // Giá nâng từ cấp k-1 lên cấp k (đất: giá 1 nhà; bến xe: bảng BUS_COST)
-  lvCost(i, k) { const t = TILES[i]; return t.type === 'airport' ? BUS_COST[k] || 0 : t.houseCost || 0; }
+  lvCost(i, k) { const t = TILES[i]; return t.type === 'airport' ? BUS_COST[k] || 0 : t.type === 'utility' ? UTIL_COST[k] || 0 : t.houseCost || 0; }
   // Tổng giá trị công trình đang có trên ô
   levelValue(i, h = this.props[i].houses) { let v = 0; for (let k = 1; k <= h; k++) v += this.lvCost(i, k); return v; }
-  lvName(i, h = this.props[i].houses) { return TILES[i].type === 'airport' ? BUS_LEVELS[h] : LEVELS[h]; }
+  lvName(i, h = this.props[i].houses) { const ty = TILES[i].type; return ty === 'airport' ? BUS_LEVELS[h] : ty === 'utility' ? UTIL_LEVELS[h] : LEVELS[h]; }
   busCount(id) { return AIRPORTS.filter(a => this.props[a].owner === id).length; }
+  utilCount(id) { return UTILITIES.filter(u => this.props[u].owner === id).length; }
   // Cấp cao nhất của ô: bến xe 3 cấp (khi có từ 2 bến), đất thành phố theo maxLevel()
-  tileMax(i) { const t = TILES[i]; return t.type === 'airport' ? (this.busCount(this.props[i].owner) >= 2 ? 3 : 0) : t.type === 'property' ? this.maxLevel() : 0; }
+  tileMax(i) {
+    const t = TILES[i], o = this.props[i].owner;
+    if (t.type === 'airport') return this.busCount(o) >= 2 ? 3 : 0;
+    if (t.type === 'utility') return this.utilCount(o) >= 2 ? 3 : 0;
+    return t.type === 'property' ? this.maxLevel() : 0;
+  }
 
   // Người vay gửi đề nghị: vay ai, bao nhiêu, lãi %, hạn mấy vòng
   creditPropose(p, a) {
@@ -1385,8 +1392,7 @@ class Game {
       rent = 25 * 2 ** (n - 1) * BUS_MULT[s.houses || 0];
       if (this.ev('tourism')) rent *= 2;
     } else {
-      const n = [12, 28].filter(u => this.props[u].owner === s.owner).length;
-      rent = (n === 2 ? 10 : 4) * dice;
+      rent = (this.utilCount(s.owner) === 2 ? 10 : 4) * dice * UTIL_MULT[s.houses || 0];
     }
     if (this.festival === idx) rent *= this.festivalMult;
     return Math.round(rent);
@@ -1414,7 +1420,8 @@ class Game {
     const err = this.checkOwn(p, idx); if (err) return err;
     const t = TILES[idx], s = this.props[idx];
     if (t.type === 'airport' && this.busCount(p.id) < 2) return 'Cần sở hữu từ 2 bến xe mới được nâng cấp bến';
-    if (t.type !== 'property' && t.type !== 'airport') return 'Chỉ xây được trên đất thành phố hoặc bến xe';
+    if (t.type === 'utility' && this.utilCount(p.id) < 2) return 'Cần sở hữu cả Công ty Điện và Công ty Nước mới được nâng cấp';
+    if (!['property', 'airport', 'utility'].includes(t.type)) return 'Chỉ xây được trên đất thành phố, bến xe hoặc công ty';
     if (this.turn.pending) return 'Hãy quyết định việc đang chờ trước';
     if (this.turn.buildTile !== idx) return 'Chỉ xây được khi vừa dừng ở đất của mình';
     if (s.mortgaged) return 'Đất đang thế chấp';
@@ -1427,7 +1434,7 @@ class Game {
     p.stats.buildSpent += cost;
     s.houses = level;
     this.turn.buildTile = null;
-    this.addLog(`🏗️ ${p.name} ${t.type === 'airport' ? 'nâng cấp thành' : 'xây'} ${this.lvName(idx, level)} ở ${t.name} (${cost}tr).`);
+    this.addLog(`🏗️ ${p.name} ${t.type !== 'property' ? 'nâng cấp thành' : 'xây'} ${this.lvName(idx, level)} ở ${t.name} (${cost}tr).`);
     this.nag(p, 'build');
     return null;
   }

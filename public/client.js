@@ -516,9 +516,9 @@ function renderCredit(g) {
 let seizeDeadline = null, seizeStage = null;
 function tileValue(i) { const t = BOARD.tiles[i], s = S.game.props[i]; return (s.mortgaged ? t.price / 2 : t.price) + levelValue(i, s.houses); }
 // Giá nâng lên cấp k / tổng giá trị công trình / tên cấp (bến xe có bảng cấp riêng)
-function lvCost(i, k) { const t = BOARD.tiles[i]; return t.type === 'airport' ? BOARD.busCost[k] || 0 : t.houseCost || 0; }
+function lvCost(i, k) { const t = BOARD.tiles[i]; return t.type === 'airport' ? BOARD.busCost[k] || 0 : t.type === 'utility' ? BOARD.utilCost[k] || 0 : t.houseCost || 0; }
 function levelValue(i, h) { let v = 0; for (let k = 1; k <= h; k++) v += lvCost(i, k); return v; }
-function lvName(i, h) { return BOARD.tiles[i].type === 'airport' ? BOARD.busLevels[h] : BOARD.levels[h]; }
+function lvName(i, h) { const ty = BOARD.tiles[i].type; return ty === 'airport' ? BOARD.busLevels[h] : ty === 'utility' ? BOARD.utilLevels[h] : BOARD.levels[h]; }
 const isPledged = i => (S.game.pledged || []).includes(+i);
 
 // Chọn ô cho Du lịch / Lễ hội / Xây miễn phí, và bàn cược Tài Xỉu
@@ -825,13 +825,14 @@ function renderBuildBox(g, cur, mine) {
   const cheap = g.event && g.event.key === 'cheapBuild';
   const bus = t.type === 'airport';
   const busBase = bus ? 25 * 2 ** (Object.keys(g.props).filter(k => BOARD.tiles[k].type === 'airport' && g.props[k].owner === s.owner).length - 1) : 0;
-  const rentAt = lv => bus ? Math.round(busBase * BOARD.busMult[lv]) : t.rent[lv];
-  box.innerHTML = `<div class="bt">🏗️ ${s.houses || bus ? 'Nâng cấp' : 'Xây'} ${esc(t.name)} · hiện có: ${lvName(i, s.houses)} · ${s.houses || bus ? 'mỗi lần dừng lên 1 cấp' : 'vừa mua: xây tới Nhà phố'}${cheap ? ' · 🧱 đang giảm 50%' : ''}</div><div class="bl">${
+  const util = t.type === 'utility', up = s.houses || bus || util;
+  const rentAt = lv => bus ? money(Math.round(busBase * BOARD.busMult[lv])) : util ? `${10 * BOARD.utilMult[lv]} × xúc xắc` : money(t.rent[lv]);
+  box.innerHTML = `<div class="bt">🏗️ ${up ? 'Nâng cấp' : 'Xây'} ${esc(t.name)} · hiện có: ${lvName(i, s.houses)} · ${up ? 'mỗi lần dừng lên 1 cấp' : 'vừa mua: xây tới Nhà phố'}${cheap ? ' · 🧱 đang giảm 50%' : ''}</div><div class="bl">${
     (g.buildCosts || []).map((cost, k) => {
       const lv = k + 1;
       if (cost == null) return '';
       return `<button data-lv="${lv}" ${cur.money >= cost ? '' : 'disabled'}>
-        <b>${lvName(i, lv)}</b><span>${money(cost)} · thuê ${money(rentAt(lv))}</span></button>`;
+        <b>${lvName(i, lv)}</b><span>${money(cost)} · thuê ${rentAt(lv)}</span></button>`;
     }).join('')}</div>`;
   box.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => act('buildTo', { tile: i, level: Number(b.dataset.lv) })));
   box.classList.remove('hidden');
@@ -908,7 +909,10 @@ function tileModal(i) {
       <table>${BOARD.busLevels.map((n, k) => `<tr class="${s.owner && s.houses === k ? 'on' : ''}"><td>${n}</td><td>${k ? `+${money(BOARD.busCost[k])} · ` : ''}thuê x${BOARD.busMult[k]}</td></tr>`).join('')}</table>
       <div>Giá: <b>${money(t.price)}</b></div>`;
   } else if (t.type === 'utility') {
-    html += `<p>Sở hữu 1 công ty: tiền thuê = 4 × tổng xúc xắc.<br>Sở hữu cả 2 công ty: 10 × tổng xúc xắc.</p><div>Giá: <b>${money(t.price)}</b></div>`;
+    html += `<p>Sở hữu 1 công ty: tiền thuê = 4 × tổng xúc xắc.<br>Sở hữu cả 2 công ty: 10 × tổng xúc xắc.</p>
+      <div style="margin-top:4px"><b>Nâng cấp công ty</b> (khi có cả Điện lẫn Nước, dừng ở công ty của mình được nâng 1 cấp):</div>
+      <table>${BOARD.utilLevels.map((n, k) => `<tr class="${s.owner && s.houses === k ? 'on' : ''}"><td>${n}</td><td>${k ? `+${money(BOARD.utilCost[k])} · ` : ''}thuê x${BOARD.utilMult[k]}</td></tr>`).join('')}</table>
+      <div>Giá: <b>${money(t.price)}</b></div>`;
   } else {
     const desc = {
       start: 'Mỗi lần đi qua hoặc dừng ở đây nhận 200tr (người đang vay ngân hàng trả lãi tại đây).',

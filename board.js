@@ -121,7 +121,11 @@ const PLEDGE_ROUND = 80;
 // Nâng cấp bến xe (cần sở hữu từ 2 bến): tên cấp, giá nâng lên từng cấp, hệ số tiền thuê
 const BUS_LEVELS = ['Bến xe', 'Bến xe liên tỉnh', 'Bến xe khách VIP', 'Trung tâm vận tải'];
 const BUS_COST = [0, 100, 150, 200];
-const BUS_MULT = [1, 1.5, 2, 3];      // từ vòng này vay ngân hàng phải cầm cố đất có giá trị >= số vay
+const BUS_MULT = [1, 1.5, 2, 3];
+// Công ty Điện/Nước: có đủ 2 công ty thì dừng ở công ty của mình được nâng 1 cấp
+const UTIL_LEVELS = ['Công ty', 'Nhà máy', 'Tổng công ty', 'Tập đoàn'];
+const UTIL_COST = [0, 100, 150, 200];
+const UTIL_MULT = [1, 2, 4, 8];      // từ vòng này vay ngân hàng phải cầm cố đất có giá trị >= số vay
 
 // Sự kiện đầu mỗi vòng (kéo dài hết vòng đó)
 const EVENTS = [
@@ -227,4 +231,4 @@ const BADGES = {
   raider: { icon: '🔁', name: 'Cướp đất', desc: 'Mua lại đất của người khác' },
 };
 
-module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS };
+module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS };
