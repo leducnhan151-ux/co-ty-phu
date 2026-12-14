@@ -1392,7 +1392,7 @@ class Game {
       rent = 25 * 2 ** (n - 1) * BUS_MULT[s.houses || 0];
       if (this.ev('tourism')) rent *= 2;
     } else {
-      rent = (this.utilCount(s.owner) === 2 ? 10 : 4) * dice * UTIL_MULT[s.houses || 0];
+      rent = [4, 10, 20][this.utilCount(s.owner) - 1] * dice * UTIL_MULT[s.houses || 0];   // có 1/2/3 công ty
     }
     if (this.festival === idx) rent *= this.festivalMult;
     return Math.round(rent);
@@ -1420,7 +1420,7 @@ class Game {
     const err = this.checkOwn(p, idx); if (err) return err;
     const t = TILES[idx], s = this.props[idx];
     if (t.type === 'airport' && this.busCount(p.id) < 2) return 'Cần sở hữu từ 2 bến xe mới được nâng cấp bến';
-    if (t.type === 'utility' && this.utilCount(p.id) < 2) return 'Cần sở hữu cả Công ty Điện và Công ty Nước mới được nâng cấp';
+    if (t.type === 'utility' && this.utilCount(p.id) < 2) return 'Cần sở hữu từ 2 công ty (Điện, Nước, Gas) mới được nâng cấp';
     if (!['property', 'airport', 'utility'].includes(t.type)) return 'Chỉ xây được trên đất thành phố, bến xe hoặc công ty';
     if (this.turn.pending) return 'Hãy quyết định việc đang chờ trước';
     if (this.turn.buildTile !== idx) return 'Chỉ xây được khi vừa dừng ở đất của mình';

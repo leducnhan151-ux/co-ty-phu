@@ -16,7 +16,7 @@ const GROUPS = {
 const P = (name, group, price, houseCost, rent) => ({ type: 'property', name, group, price, houseCost,
   rent: [...rent, ...[1, 2, 3, 4].map(k => Math.round(rent[5] * (1 + 0.3 * k) / 10) * 10)] });
 const A = (name) => ({ type: 'airport', name, price: 200 });   // bến xe
-const U = (name) => ({ type: 'utility', name, price: 150 });   // công ty điện/nước
+const U = (name, kind) => ({ type: 'utility', name, kind, price: 150 });   // công ty điện/nước/gas
 
 const TILES = [
   { type: 'start', name: 'Bắt đầu' },                                    // 0
@@ -31,7 +31,7 @@ const TILES = [
   P('Hai Bà Trưng', 'lightblue', 120, 50, [8, 40, 100, 300, 450, 600]),  // 9
   { type: 'jail', name: 'Ở tù / Thăm tù' },                              // 10
   P('Nguyễn Tất Thành', 'pink', 140, 100, [10, 50, 150, 450, 625, 750]), // 11
-  U('Công ty Điện lực'),                                                 // 12
+  U('Công ty Điện lực', 'power'),                                        // 12
   P('Nguyễn Trãi', 'pink', 140, 100, [10, 50, 150, 450, 625, 750]),      // 13
   P('An Dương Vương', 'pink', 160, 100, [12, 60, 180, 500, 700, 900]),   // 14
   A('Bến xe Miền Tây'),                                                  // 15
@@ -47,7 +47,7 @@ const TILES = [
   A('Bến xe Chợ Lớn'),                                                   // 25
   P('Lê Đại Hành', 'yellow', 260, 150, [22, 110, 330, 800, 975, 1150]),  // 26
   P('Trường Chinh', 'yellow', 260, 150, [22, 110, 330, 800, 975, 1150]), // 27
-  U('Công ty Cấp nước'),                                                 // 28
+  U('Công ty Cấp nước', 'water'),                                        // 28
   P('Hoàng Văn Thụ', 'yellow', 280, 150, [24, 120, 360, 850, 1025, 1200]), // 29
   { type: 'gotojail', name: 'Vào tù' },                                  // 30
   P('Cộng Hòa', 'green', 300, 200, [26, 130, 390, 900, 1100, 1275]),     // 31
@@ -57,7 +57,7 @@ const TILES = [
   A('Bến xe Miền Đông'),                                                 // 35
   { type: 'chance', name: 'Cơ hội' },                                    // 36
   P('Lũy Bán Bích', 'darkblue', 350, 200, [35, 175, 500, 1100, 1300, 1500]), // 37
-  { type: 'travel', name: 'Du lịch' },                                   // 38
+  U('Nhà máy Gas', 'gas'),                                               // 38
   P('Tân Kỳ Tân Quý', 'darkblue', 400, 200, [50, 200, 600, 1400, 1700, 2000]), // 39
 ];
 

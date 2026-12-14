@@ -826,7 +826,7 @@ function renderBuildBox(g, cur, mine) {
   const bus = t.type === 'airport';
   const busBase = bus ? 25 * 2 ** (Object.keys(g.props).filter(k => BOARD.tiles[k].type === 'airport' && g.props[k].owner === s.owner).length - 1) : 0;
   const util = t.type === 'utility', up = s.houses || bus || util;
-  const rentAt = lv => bus ? money(Math.round(busBase * BOARD.busMult[lv])) : util ? `${10 * BOARD.utilMult[lv]} × xúc xắc` : money(t.rent[lv]);
+  const rentAt = lv => bus ? money(Math.round(busBase * BOARD.busMult[lv])) : util ? `${[4, 10, 20][Object.keys(g.props).filter(k => BOARD.tiles[k].type === 'utility' && g.props[k].owner === s.owner).length - 1] * BOARD.utilMult[lv]} × xúc xắc` : money(t.rent[lv]);
   box.innerHTML = `<div class="bt">🏗️ ${up ? 'Nâng cấp' : 'Xây'} ${esc(t.name)} · hiện có: ${lvName(i, s.houses)} · ${up ? 'mỗi lần dừng lên 1 cấp' : 'vừa mua: xây tới Nhà phố'}${cheap ? ' · 🧱 đang giảm 50%' : ''}</div><div class="bl">${
     (g.buildCosts || []).map((cost, k) => {
       const lv = k + 1;
@@ -909,8 +909,8 @@ function tileModal(i) {
       <table>${BOARD.busLevels.map((n, k) => `<tr class="${s.owner && s.houses === k ? 'on' : ''}"><td>${n}</td><td>${k ? `+${money(BOARD.busCost[k])} · ` : ''}thuê x${BOARD.busMult[k]}</td></tr>`).join('')}</table>
       <div>Giá: <b>${money(t.price)}</b></div>`;
   } else if (t.type === 'utility') {
-    html += `<p>Sở hữu 1 công ty: tiền thuê = 4 × tổng xúc xắc.<br>Sở hữu cả 2 công ty: 10 × tổng xúc xắc.</p>
-      <div style="margin-top:4px"><b>Nâng cấp công ty</b> (khi có cả Điện lẫn Nước, dừng ở công ty của mình được nâng 1 cấp):</div>
+    html += `<p>3 công ty: Điện lực, Cấp nước, Nhà máy Gas.<br>Sở hữu 1 công ty: tiền thuê = 4 × tổng xúc xắc · 2 công ty: 10 × · cả 3: 20 ×.</p>
+      <div style="margin-top:4px"><b>Nâng cấp công ty</b> (khi sở hữu từ 2 công ty, dừng ở công ty của mình được nâng 1 cấp):</div>
       <table>${BOARD.utilLevels.map((n, k) => `<tr class="${s.owner && s.houses === k ? 'on' : ''}"><td>${n}</td><td>${k ? `+${money(BOARD.utilCost[k])} · ` : ''}thuê x${BOARD.utilMult[k]}</td></tr>`).join('')}</table>
       <div>Giá: <b>${money(t.price)}</b></div>`;
   } else {

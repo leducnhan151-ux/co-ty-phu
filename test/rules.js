@@ -87,7 +87,7 @@ function setup(opts = {}) {
 
 // 2. Du lịch: bay qua Bắt đầu nhận 200
 { const { g, A } = setup();
-  A.pos = 38; g.land(A, 5); g.afterAction();
+  A.pos = 38; g.turn.pending = { kind: 'travel', tile: 38 }; g.afterAction();   // ô Du lịch đã bỏ, còn bay từ Vòng quay
   assert.strictEqual(g.turn.phase, 'travel');
   const m = A.money;
   assert.strictEqual(g.handle(A.id, { type: 'travel', tile: 24 }), null);

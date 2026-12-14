@@ -42,7 +42,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Thẻ lật 3D:** thẻ Cơ hội/Khí vận bay ra từ chồng thẻ giữa bàn, lật ngửa trước mặt, rồi hiện khung chữ để đọc.
 - **Ngân hàng cho vay** (nút 🏦) và **vay tiền bạn bè** (nút 🤲).
 - **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** đất của mình, **tặng tiền** (nút 🎁), **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
-- **Ô mới:** 🎉 Lễ hội (ô 20) và 🧳 Du lịch (ô 38).
+- **Ô mới:** 🎉 Lễ hội (ô 20) và 🔥 Nhà máy Gas (ô 38, công ty thứ 3 cùng Điện lực và Cấp nước).
 - **🏅 Huy hiệu thành tích** (17 loại, chỉ để khoe): Tậu đất đầu tiên, Địa chủ, Trùm khu phố, Ông trùm khách sạn, Đại gia Sài Gòn, Chủ nhà khó tính, Cháy túi, Tù nhân gương mẫu, Tay to, Thánh Tài Xỉu, Thợ săn hũ, Chủ tiệm cầm đồ, Siết nợ không thương tiếc, Mạnh thường quân, Ông bầu lễ hội, Siêu trộm, Cướp đất. Hiện ở thẻ người chơi và bảng thống kê.
 - **📣 Tin nóng:** biểu ngữ lớn giữa màn hình cho cả bàn khi có chuyện lớn (trả thuê từ 300tr, bị siết đất, bị mua lại đất, thắng/thua Tài Xỉu từ 300tr, phá sản, đạt huy hiệu), câu chữ đổi ngẫu nhiên.
 - **🚨 Bị bắt vào tù:** còi hú, màn hình nhấp nháy đèn xanh đỏ, biểu ngữ "BỊ BẮT!" kèm tội danh, xe công an 3D chạy tới chở quân cờ tới cổng trại giam, quản giáo đẩy vào buồng rồi cửa đóng sầm.
@@ -93,7 +93,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
   - **💥 Nổ hũ:** hũ gom tiền thuế, phạt ra tù, thẻ phạt, sự kiện Thanh tra thuế và tiền thua cược. Nổ hũ thì đổ 2 xúc xắc, được nhận (tổng × 2,5%) số tiền trong hũ: thấp nhất 5% (1+1), cao nhất 30% (6+6). Phần còn lại vẫn để trong hũ.
   - **🎲 Cược Tài Xỉu:** cược 50–500tr (không quá tiền mặt), chọn Tài (11–18) hoặc Xỉu (3–10), tung 3 xúc xắc. Đúng thắng bằng tiền cược, sai thì tiền vào hũ.
   - **🎉 Lễ hội:** mua gói giá "giảm sốc": x2 tiền thuê ~~1.000tr~~ 100tr, x3 ~~2.000tr~~ 240tr, x4 ~~3.500tr~~ 420tr, cho 1 thành phố của mình trong 3 vòng. Cả bàn chỉ có 1 lễ hội; tổ chức lễ hội mới thì lễ hội cũ mất.
-- **🧳 Du lịch:** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.
+- **✈️ Bay (từ Vòng quay may mắn):** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.
 - **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌧️ Triều cường (thuê nhóm Hồng và Cam giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), 🚌 Cao điểm về quê (thuê bến xe x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr).
 - **Thắng nhanh:** độc quyền 3 nhóm màu, hoặc sở hữu tất cả thành phố trên 1 cạnh bàn cờ.
 - **Giới hạn ván:** hết số vòng hoặc hết giờ thì người có tổng tài sản cao nhất thắng.
@@ -103,7 +103,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - Sở hữu cả nhóm màu mà chưa xây: tiền thuê x2.
 - **Ngân hàng:** vay tối đa 50% tài sản ròng, mỗi khoản có hạn trả gốc 5 vòng. Mỗi lần đi qua Bắt đầu tự trừ lãi 10% khoản vay. Đến hạn ngân hàng thu gốc từ tiền mặt; thiếu thì tự siết đất theo giá trị (ô rẻ nhất đủ trừ hết nợ, thừa thì thối lại; đất về ngân hàng thành đất trống), hết đất mà vẫn thiếu thì thành nợ phải xoay xở hoặc phá sản. Trả sớm thì trừ vào khoản đến hạn trước. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
 - **Cầm cố khi vay (từ vòng 80):** phải chọn đất cầm cố tổng giá trị ≥ số vay; đất cầm cố bị khoá (🔒 trên dải tên chủ) tới khi trả hết khoản đó, quá hạn ngân hàng siết đúng đất này trước. **Không đảo nợ:** đang nợ mà vay thêm thì khoản mới cùng hạn với khoản cũ sớm nhất.
-- Bến xe: 25/50/100/200tr. Sở hữu từ 2 bến thì dừng ở bến mình được nâng cấp: Bến xe liên tỉnh (100tr, thuê x1.5) → Bến xe khách VIP (150tr, x2) → Trung tâm vận tải (200tr, x3), có mô hình 3D riêng. Công ty Điện lực/Cấp nước: 4× hoặc 10× tổng xúc xắc; có cả 2 công ty thì dừng ở công ty mình được nâng cấp: Nhà máy (100tr, thuê x2) → Tổng công ty (150tr, x4) → Tập đoàn (200tr, x8), có mô hình 3D riêng.
+- Bến xe: 25/50/100/200tr. Sở hữu từ 2 bến thì dừng ở bến mình được nâng cấp: Bến xe liên tỉnh (100tr, thuê x1.5) → Bến xe khách VIP (150tr, x2) → Trung tâm vận tải (200tr, x3), có mô hình 3D riêng. Công ty Điện lực/Cấp nước/Nhà máy Gas: 4× tổng xúc xắc (có 2 công ty: 10×, cả 3: 20×); sở hữu từ 2 công ty thì dừng ở công ty mình được nâng cấp: Nhà máy (100tr, thuê x2) → Tổng công ty (150tr, x4) → Tập đoàn (200tr, x8), có mô hình 3D riêng.
 - Thuế thu nhập 200tr. Có 14 thẻ Cơ hội và 14 thẻ Khí vận.
 - Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.
 - Thế chấp nhận nửa giá đất (phải hạ hết công trình trước). Chuộc lại mất nửa giá đất + 10%. Hạ 1 cấp công trình nhận nửa giá xây.
@@ -121,7 +121,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |
 | `public/board3d.js` | Bàn cờ 3D: mặt bàn, quân cờ, nhà theo cấp, xúc xắc, camera |
-| `public/hotels.js` | Nhà/khách sạn 3D theo nhóm màu, tầng nâng thêm, bến xe và công ty Điện/Nước 3 cấp |
+| `public/hotels.js` | Nhà/khách sạn 3D theo nhóm màu, tầng nâng thêm, bến xe và công ty Điện/Nước/Gas 3 cấp |
 | `public/figures.js` | Tượng 3D 12 con giáp dùng làm quân cờ |
 | `public/sound.js` | Âm thanh và nhạc nền tạo bằng Web Audio (không cần file nhạc) |
 | `public/fx.js` | Pháo hoa khi thắng |

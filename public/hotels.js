@@ -676,6 +676,48 @@ const UTIL = {
     }
   },
 };
+// Nhà máy Gas: bồn cầu chứa gas, ống dẫn, tháp đốt có ngọn lửa phập phồng
+function sphereTank(g, x, z, r, c = '#eceff1') {
+  for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) cyl(g, 0.006, 0.006, r * 0.9, M('#78909c', { metalness: 0.6 }), x + dx * r * 0.7, 0, z + dz * r * 0.7, 6);
+  sph(g, r, M(c, { metalness: 0.35, roughness: 0.3 }), x, r * 0.9 + r * 0.55, z).scale.set(1, 0.95, 1);
+  add(g, new THREE.TorusGeometry(r * 1.0, 0.006, 4, 24), M('#ff7043'), x, r * 1.45, z).rotation.x = Math.PI / 2;
+}
+const FLAME = [new THREE.MeshBasicMaterial({ color: '#ff5a00', transparent: true, opacity: 0.92 }), new THREE.MeshBasicMaterial({ color: '#ffe14d' })];
+function flare(g, x, z, h, s = 1) {
+  cyl(g, 0.012 * s, 0.022 * s, h, M('#b0bec5', { metalness: 0.6 }), x, 0, z, 8);
+  box(g, 0.05 * s, 0.012, 0.05 * s, M('#e53935'), x, h * 0.5, z);
+  const f = new THREE.Group(); f.position.set(x, h, z); g.add(f);
+  add(f, new THREE.ConeGeometry(0.035 * s, 0.12 * s, 10), FLAME[0], 0, 0.06 * s, 0);
+  add(f, new THREE.ConeGeometry(0.018 * s, 0.07 * s, 8), FLAME[1], 0, 0.035 * s, 0);
+  anim(f, (o, t) => { const k = 1 + 0.25 * Math.sin(t * 13) + 0.15 * Math.sin(t * 29); o.scale.set(1 + 0.1 * Math.sin(t * 17), k, 1 + 0.1 * Math.cos(t * 19)); o.rotation.z = Math.sin(t * 7) * 0.12; });
+}
+function gasSign(g, x, y, z, w = 0.2) { sign(g, '🔥 GAS', '#e65100', '#ffffff', w, 0.06, x, y, z, true); }
+UTIL.gas = function (g, lv) {
+  const wall = M('#fff3e0'), fac = facade('gasoff', '#fff3e0', '#e65100', '#ffcc80', { n: 4, lit: '#ffe0b2' });
+  const pipe = M('#ffb300', { metalness: 0.5, roughness: 0.35 });
+  if (lv === 1) {
+    sphereTank(g, -0.18, -0.04, 0.11);
+    tower(g, 0.26, 0.22, 1, wall, fac, 0.2, 0, 0.02);
+    box(g, 0.28, 0.03, 0.24, M('#e65100'), 0.2, FLOOR, 0.02);
+    flare(g, 0.36, -0.1, 0.32);
+    gasSign(g, 0.2, FLOOR + 0.05, 0.13);
+  } else if (lv === 2) {
+    sphereTank(g, -0.24, -0.06, 0.11); sphereTank(g, 0.0, -0.08, 0.1);
+    tower(g, 0.26, 0.24, 1, wall, fac, 0.24, 0, 0.04, 0.3);
+    box(g, 0.28, 0.03, 0.26, M('#e65100'), 0.24, FLOOR, 0.04);
+    add(g, new THREE.CylinderGeometry(0.012, 0.012, 0.55, 8), pipe, -0.05, 0.06, 0.1).rotation.z = Math.PI / 2;
+    flare(g, 0.38, -0.1, 0.45);
+    gasSign(g, 0.24, FLOOR + 0.05, 0.17);
+  } else {
+    sphereTank(g, -0.27, -0.07, 0.12); sphereTank(g, -0.02, -0.09, 0.12); sphereTank(g, -0.15, 0.14, 0.08);
+    tower(g, 0.28, 0.26, 2, wall, fac, 0.24, 0, 0.02, 0.45);
+    box(g, 0.3, 0.03, 0.28, GOLD(), 0.24, 2 * FLOOR, 0.02);
+    for (const y of [0.05, 0.1]) add(g, new THREE.CylinderGeometry(0.01, 0.01, 0.6, 8), pipe, -0.05, y, 0.05).rotation.z = Math.PI / 2;
+    flare(g, 0.4, -0.12, 0.62, 1.5);
+    sph(g, 0.018, FX.beacon, 0.4, 0.6, -0.08);
+    gasSign(g, 0.24, 2 * FLOOR - 0.08, 0.15, 0.26);
+  }
+};
 export function makeUtility(kind, level) {
   const g = new THREE.Group();
   (UTIL[kind] || UTIL.power)(g, Math.max(1, Math.min(3, level)));
