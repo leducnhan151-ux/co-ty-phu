@@ -642,6 +642,7 @@ function processNews(g) {
   for (const n of g.news) if (n.seq > newsSeen) {
     newsQueue.push(n);
     if (n.kind === 'jail' && board3d) board3d.arrest(n.player, n.from);
+    if (n.kind === 'eat' && board3d) board3d.eatRent(n.tile, n.player);
   }
   newsSeen = Math.max(newsSeen, maxSeq);
   if (!processNews.busy) showNextNews();
@@ -656,7 +657,8 @@ function newsText(n) {
       small: { double: 'Tung đôi · chui hầm ra ngoài hàng rào', fine: 'Có tiền là có tự do', card: 'Thẻ ra tù miễn phí · quản giáo mở cửa', served: 'Ngồi đủ 3 lượt · nộp phạt rồi đi' }[n.how] || '' };
     case 'rent': return { cls: 'bad', big: pick([`💀 ${p} vừa nộp ${a} cho ${o}!`, `🧛 ${o} hút máu ${p}: ${a}!`, `😭 ${p} khóc thét ở ${t}`, `💸 Tạm biệt ${a}... ${p} ơi!`]), small: n.amount >= 600 ? 'Đau ví quá trời!' : `Tiền thuê ${t}` };
     case 'seize': return { cls: 'bad', big: pick([`😱 ${o} bị siết mất ${t}!`, `🏚️ ${p} xiết nợ: lấy ${t} của ${o}`]), small: 'Vay thì phải trả nha!' };
-    case 'pot': return null;   // đã có màn nổ hũ giữa màn hình
+    case 'pot': return null;
+    case 'eat': return null;   // chỉ có hiệu ứng nhà "ăn tiền" trên bàn   // đã có màn nổ hũ giữa màn hình
     case 'bankRemind': return { cls: 'bank', big: pick([`🏦 Ngân hàng tới gõ cửa ${p}`, `💼 ${p} ơi, ngân hàng nhắc nợ nè!`]), small: `Còn 1 vòng nữa đến hạn trả ${a} · lo chuẩn bị tiền nha` };
     case 'bankCollect': return { cls: n.short ? 'bad' : 'bank', big: `🚐 Xe ngân hàng tới thu nợ ${p}: ${a}`, small: n.short ? `Tiền mặt chỉ có ${money(n.cash)} · thiếu ${money(n.short)} → SIẾT ĐẤT!` : 'Trả đủ sòng phẳng · cảm ơn quý khách!' };
     case 'bankSeize': return { cls: 'bad', big: `🏦 Ngân hàng siết ${t} của ${p}`, small: '' };

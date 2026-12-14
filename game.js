@@ -622,6 +622,7 @@ class Game {
         this.pay(p, rent, owner);
         p.stats.rentPaid += rent;
         owner.stats.rentGot += rent;
+        if (t.type === 'property' && s.houses >= 3) this.headline('eat', { player: p.id, tile: p.pos, level: s.houses });   // nhà "ăn tiền" (chỉ hiệu ứng)
         if (rent >= 300) this.headline('rent', { player: p.id, owner: owner.id, amount: rent, tile: p.pos });
         if (rent >= 500) { this.award(owner, 'bigRent'); this.award(p, 'ouch'); }
         this.tileRent[p.pos] = (this.tileRent[p.pos] || 0) + rent;

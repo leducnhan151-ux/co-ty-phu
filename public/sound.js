@@ -98,6 +98,11 @@ const SFX = {
   drum() { [0, 0.2, 0.4, 0.5, 0.6].forEach((d, i) => { tone(i % 2 ? 180 : 90, 0.12, { delay: d, vol: 0.4, slide: -40 }); noise(0.05, { delay: d, vol: 0.3, freq: 300 }); }); },
   ring() { [0, 0.25].forEach(d => tone(1320, 0.18, { type: 'square', vol: 0.08, delay: d })); },
   emote() { tone(1046, 0.08, { vol: 0.12, slide: 400 }); },
+  // Nhà "ăn tiền": nhai chóp chép rồi máy tính tiền kêu ka-ching
+  chomp() {
+    [0, 0.17, 0.34, 0.51].forEach(d => { noise(0.07, { delay: d, vol: 0.3, freq: 450 }); tone(150, 0.09, { delay: d, vol: 0.18, slide: -70 }); });
+    tone(1568, 0.1, { type: 'square', vol: 0.06, delay: 0.75 }); tone(2093, 0.3, { type: 'square', vol: 0.06, delay: 0.85 });
+  },
   tick() { tone(1200, 0.03, { type: 'square', vol: 0.06 }); },
   win() {
     const notes = [523, 659, 784, 1046, 784, 1046, 1319];

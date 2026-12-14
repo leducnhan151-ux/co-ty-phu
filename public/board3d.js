@@ -604,6 +604,59 @@ export class Board3D {
     return tk ? tk.group.position.clone() : null;
   }
 
+  // ---------- Nhà "ăn tiền": có người dừng ở nhà cấp 3+ của người khác ----------
+  // Nhà nhai nhóp nhép, tiền giấy từ quân cờ bay vào cửa, cuối cùng nuốt ực và hất quân cờ nảy lên.
+  // Càng cấp cao càng mạnh: nhiều tiền hơn, nhai lâu hơn, nhún mạnh hơn.
+  eatRent(tile, playerId) {
+    const b = this.buildings.get(tile);
+    if (!b || b.level < 3) return;
+    (this.eats || (this.eats = [])).push({ tile, id: playerId, t: -this.movingTime() - 0.15, notes: null });
+  }
+  updateEats(dt) {
+    if (!this.eats || !this.eats.length) return;
+    this.eats = this.eats.filter(e => {
+      e.t += dt;
+      if (e.t < 0) return true;
+      const b = this.buildings.get(e.tile), tk = this.tokens.get(e.id);
+      if (!b) return false;
+      const lv = b.level, k = Math.min(lv - 3, 6) / 6;          // 0 (biệt thự) .. 1 (khách sạn +4 tầng)
+      const dur = 1.3 + k * 0.9, obj = b.obj;
+      if (!e.notes) {                                            // bắt đầu: thả tiền bay vào cửa
+        this.onSfx('chomp');
+        const door = obj.localToWorld(new THREE.Vector3(0, 0.15, 0.3));
+        const from = tk ? tk.group.position.clone().setY(0.7) : door.clone().setY(1);
+        if (!this.noteMat) {
+          const tex = new THREE.CanvasTexture(noteCanvas(100)); tex.colorSpace = THREE.SRGBColorSpace;
+          this.noteMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }); this.noteGeo = new THREE.PlaneGeometry(0.4, 0.2);
+        }
+        e.notes = Array.from({ length: 3 + Math.round(k * 9) }, (_, i) => {
+          const m = new THREE.Mesh(this.noteGeo, this.noteMat); m.visible = false; this.scene.add(m);
+          return { m, d: i * 0.09, from: from.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3)), to: door, spin: (Math.random() - 0.5) * 12 };
+        });
+        e.base = obj.position.y;
+      }
+      for (const n of e.notes) {                                 // tiền bay vòng cung rồi teo lại khi lọt vào cửa
+        const u = (e.t - n.d) / 0.55;
+        n.m.visible = u > 0 && u < 1;
+        if (!n.m.visible) continue;
+        n.m.position.lerpVectors(n.from, n.to, u); n.m.position.y += Math.sin(u * Math.PI) * 0.6;
+        n.m.rotation.set(-1.1, e.t * n.spin, 0); n.m.scale.setScalar(1 - u * 0.7);
+      }
+      const u = Math.min(e.t / dur, 1);
+      const amp = (0.07 + 0.1 * k) * (1 - u);
+      const chew = u < 0.75 ? Math.sin(e.t * 17) * amp : 0;
+      const gulp = u >= 0.75 ? Math.sin((u - 0.75) / 0.25 * Math.PI) : 0;    // nuốt ực: vươn cao rồi về
+      if (obj.userData.grow >= 1) obj.scale.set(1 - chew * 0.6 - gulp * 0.08, 1 + chew + gulp * (0.12 + 0.12 * k), 1 - chew * 0.6 - gulp * 0.08);
+      obj.position.y = e.base + gulp * 0.05;
+      if (tk && !tk.anim && !tk.queue.length && u >= 0.75) tk.group.position.y = gulp * (0.35 + 0.35 * k);   // hất quân cờ nảy lên
+      if (u < 1) return true;
+      obj.scale.set(1, 1, 1); obj.position.y = e.base;
+      if (tk && !tk.anim) tk.group.position.y = 0;
+      e.notes.forEach(n => this.scene.remove(n.m));
+      return false;
+    });
+  }
+
   // Thời gian còn lại cho tới khi mọi quân cờ đi xong
   movingTime() {
     let max = 0;
@@ -1625,6 +1678,7 @@ export class Board3D {
     this.faceTokens(dt, time);
     animateHotels(time, dt);
     this.updateSquash(dt);
+    this.updateEats(dt);
     this.updateCollectorsFrame(dt, time);
     updatePerfParts(this, dt);
     this.updateGiant(dt);
