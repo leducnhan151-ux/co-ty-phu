@@ -104,6 +104,11 @@ const SFX = {
     tone(1568, 0.1, { type: 'square', vol: 0.06, delay: 0.75 }); tone(2093, 0.3, { type: 'square', vol: 0.06, delay: 0.85 });
   },
   tick() { tone(1200, 0.03, { type: 'square', vol: 0.06 }); },
+  pop() { noise(0.25, { vol: 0.7, freq: 1800 }); tone(260, 0.2, { type: 'triangle', vol: 0.12, slide: -160 }); },
+  party() {   // kèn tiệc + reo hò
+    [523, 659, 784, 1046, 784, 1046].forEach((f, k) => tone(f, 0.14, { type: 'square', vol: 0.07, delay: k * 0.11 }));
+    for (let k = 0; k < 10; k++) noise(0.15, { delay: 0.2 + k * 0.08, vol: 0.12, freq: 900 + Math.random() * 900 });
+  },
   win() {
     const notes = [523, 659, 784, 1046, 784, 1046, 1319];
     notes.forEach((n, i) => tone(n, 0.3, { type: 'triangle', vol: 0.25, delay: i * 0.14 }));

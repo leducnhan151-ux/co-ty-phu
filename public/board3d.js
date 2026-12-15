@@ -612,6 +612,127 @@ export class Board3D {
     const b = this.buildings.get(tile);
     if (!b || b.level < 3) return;
     (this.eats || (this.eats = [])).push({ tile, id: playerId, t: -this.movingTime() - 0.15, notes: null });
+    if (b.level >= 4) (this.parties || (this.parties = [])).push({ tile, t: -this.movingTime() - 0.5, parts: null });   // cao ốc trở lên: ăn mừng
+  }
+
+  // ---------- Cao ốc trở lên "mở tiệc" khi có người dừng: cả tòa nhấp nháy, pháo hoa, cư dân nhảy múa ----------
+  // Càng cấp cao càng nhiều pháo hoa và cư dân. Dọn sạch sau ~3,2 giây.
+  startParty(e, b) {
+    const obj = b.obj, lv = b.level, k = Math.min(lv - 4, 5) / 5;      // 0 (cao ốc) .. 1 (khách sạn +4 tầng)
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    const root = new THREE.Group(); this.scene.add(root); e.root = root;
+    // vỏ sáng ôm cả tòa nhà, đổi màu và nhấp nháy
+    e.shellMat = new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const shell = new THREE.Mesh(new THREE.BoxGeometry(size.x * 1.08 + 0.04, size.y * 1.04 + 0.04, size.z * 1.08 + 0.04), e.shellMat);
+    shell.position.copy(c); root.add(shell);
+    // pháo hoa: mỗi quả bay lên từ nóc rồi nổ thành chùm hạt
+    const top = box.max.y;
+    e.fireworks = Array.from({ length: 3 + Math.round(k * 5) }, (_, i) => {
+      const n = 60, pos = new Float32Array(n * 3), vel = [];
+      for (let j = 0; j < n; j++) {
+        const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), sp = 1.3 + Math.random() * 0.6;
+        vel.push(new THREE.Vector3(r * Math.cos(a) * sp, u * sp + 0.3, r * Math.sin(a) * sp));
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({ map: this.sparkTex(), color: new THREE.Color().setHSL(Math.random(), 1, 0.6), size: 0.24, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const pts = new THREE.Points(geo, mat); pts.visible = false; root.add(pts);
+      const rocket = new THREE.Mesh(this.partyGeo('rocket'), mat); rocket.visible = false; root.add(rocket);
+      const at = new THREE.Vector3(c.x + (Math.random() - 0.5) * 0.9, top + 0.9 + Math.random() * 0.6, c.z + (Math.random() - 0.5) * 0.9);
+      return { pts, rocket, mat, vel, at, from: new THREE.Vector3(c.x, top, c.z), d: 0.15 + i * (1.9 / (3 + k * 5)) };
+    });
+    // cư dân đứng quanh chân tòa nhà nhảy cẫng lên, vẫy tay, đội mũ tiệc
+    const R = Math.max(size.x, size.z) / 2 + 0.22, cnt = 5 + Math.round(k * 4);
+    e.people = Array.from({ length: cnt }, (_, i) => {
+      const a = (i / cnt) * Math.PI * 2 + 0.3, man = new THREE.Group();
+      const shirt = new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(i / cnt, 0.75, 0.55) });
+      const body = new THREE.Mesh(this.partyGeo('body'), shirt); body.position.y = 0.1; man.add(body);
+      const head = new THREE.Mesh(this.partyGeo('head'), this.partyMat('skin')); head.position.y = 0.23; man.add(head);
+      const hat = new THREE.Mesh(this.partyGeo('hat'), new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL((i / cnt + 0.5) % 1, 0.9, 0.55) })); hat.position.y = 0.3; man.add(hat);
+      const arms = [-1, 1].map(sd => { const arm = new THREE.Mesh(this.partyGeo('arm'), shirt); arm.position.set(sd * 0.065, 0.16, 0); man.add(arm); return arm; });
+      man.position.set(c.x + Math.cos(a) * R, 0, c.z + Math.sin(a) * R);
+      man.lookAt(c.x + Math.cos(a) * R * 3, 0, c.z + Math.sin(a) * R * 3);
+      man.scale.setScalar(0.01); root.add(man);
+      return { man, arms, ph: Math.random() * Math.PI * 2, shirt, hatMat: hat.material };
+    });
+    e.cheers = ['🎉', '🥳', '🎊'].slice(0, 2 + Math.round(k)).map((em, i) => ({ em, d: 0.3 + i * 0.5, done: false }));
+    e.c = c; e.top = top;
+    this.onSfx('party');
+  }
+  sparkTex() {   // hạt pháo hoa tròn, sáng ở tâm
+    if (!this._spark) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      this._spark = new THREE.CanvasTexture(cv);
+    }
+    return this._spark;
+  }
+  partyGeo(kind) {
+    const G = this.partyGeos || (this.partyGeos = {});
+    if (!G[kind]) G[kind] = kind === 'body' ? new THREE.CylinderGeometry(0.045, 0.06, 0.18, 8)
+      : kind === 'head' ? new THREE.SphereGeometry(0.05, 10, 8)
+      : kind === 'hat' ? new THREE.ConeGeometry(0.035, 0.08, 8)
+      : kind === 'arm' ? new THREE.BoxGeometry(0.025, 0.12, 0.025).translate(0, 0.06, 0)
+      : new THREE.SphereGeometry(0.04, 6, 4);
+    return G[kind];
+  }
+  partyMat(kind) {
+    const M = this.partyMats || (this.partyMats = {});
+    return M[kind] || (M[kind] = new THREE.MeshLambertMaterial({ color: 0xffcc99 }));
+  }
+  updateParties(dt) {
+    if (!this.parties || !this.parties.length) return;
+    const DUR = 3.2;
+    this.parties = this.parties.filter(e => {
+      e.t += dt;
+      if (e.t < 0) return true;
+      const b = this.buildings.get(e.tile);
+      if (!e.root) { if (!b || b.level < 4) return false; this.startParty(e, b); }
+      const t = e.t, fade = Math.min(1, (DUR - t) / 0.5);
+      // nhấp nháy đổi màu
+      const blink = (Math.sin(t * 22) > 0 ? 1 : 0.35) * fade;
+      e.shellMat.color.setHSL((t * 0.8) % 1, 1, 0.55);
+      e.shellMat.opacity = 0.28 * blink;
+      // pháo hoa
+      for (const f of e.fireworks) {
+        const u = t - f.d;
+        f.rocket.visible = u > 0 && u < 0.35;
+        if (f.rocket.visible) f.rocket.position.lerpVectors(f.from, f.at, u / 0.35);
+        const v = u - 0.35;
+        f.pts.visible = v > 0 && v < 1.3;
+        if (!f.pts.visible) continue;
+        if (!f.popped) { f.popped = true; this.onSfx('pop'); }
+        const a = f.pts.geometry.attributes.position;
+        for (let j = 0; j < f.vel.length; j++) {
+          const w = f.vel[j];
+          a.setXYZ(j, f.at.x + w.x * v, f.at.y + w.y * v - 0.9 * v * v, f.at.z + w.z * v);
+        }
+        a.needsUpdate = true;
+        f.mat.opacity = Math.max(0, 1 - v / 1.3);
+      }
+      // cư dân nhảy múa
+      for (const p of e.people) {
+        const grow = Math.min(1, t / 0.25) * fade * 1.5;
+        p.man.scale.setScalar(Math.max(0.01, grow));
+        p.man.position.y = Math.abs(Math.sin(t * 9 + p.ph)) * 0.1;
+        p.arms.forEach((arm, i) => { arm.rotation.z = (i ? -1 : 1) * (2.4 + Math.sin(t * 14 + p.ph + i) * 0.5); });
+      }
+      for (const ch of e.cheers) if (!ch.done && t > ch.d) {
+        ch.done = true;
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(ch.em), transparent: true, depthTest: false }));
+        sp.scale.setScalar(0.85); sp.renderOrder = 11;
+        this.addFloater(sp, { from: new THREE.Vector3(e.c.x + (Math.random() - 0.5) * 0.6, e.top + 0.3, e.c.z + (Math.random() - 0.5) * 0.6), dur: 1.6, rise: 1.1 });
+      }
+      if (t < DUR) return true;
+      this.scene.remove(e.root);
+      e.root.traverse(o => {
+        if (o.isPoints || (o.geometry && o.geometry.type === 'BoxGeometry' && o.material === e.shellMat)) o.geometry.dispose();
+        if (o.material && o.material !== this.partyMats.skin) o.material.dispose();
+      });
+      return false;
+    });
   }
   updateEats(dt) {
     if (!this.eats || !this.eats.length) return;
@@ -1681,6 +1802,7 @@ export class Board3D {
     animateHotels(time, dt);
     this.updateSquash(dt);
     this.updateEats(dt);
+    this.updateParties(dt);
     this.updateCollectorsFrame(dt, time);
     updatePerfParts(this, dt);
     this.updateGiant(dt);

@@ -77,6 +77,7 @@ const CHANCE = [
   { icon: '👔', text: 'Được bầu làm giám đốc, trả mỗi người 50tr.', kind: 'payEach', amount: 50 },
   { icon: '🤝', text: 'Gặp lại cố nhân, được tặng 150tr.', kind: 'money', amount: 150 },
   { icon: '🌋', text: 'ĐỘNG ĐẤT! Bàn cờ nghiêng, quân của mọi người trượt 1–3 ô (ô mới tới không tính gì).', kind: 'quake' },
+  { icon: '🎉', text: 'Đi dự Lễ hội. Đi ngang Bắt đầu nhận 200tr.', kind: 'moveTo', pos: 20 },
 ];
 
 const CHEST = [

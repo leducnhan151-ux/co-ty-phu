@@ -15,7 +15,7 @@ const EMOTES = ['😂', '😡', '😭', '💸', '👏', '🔥', '🙏', '😎'];
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
-app.get('/board.json', (_req, res) => res.json({ tiles: TILES, groups: GROUPS, zodiac: ZODIAC, levels: LEVELS, hotel: HOTEL, towerRound: TOWER_ROUND, pledgeRound: PLEDGE_ROUND, busLevels: BUS_LEVELS, busCost: BUS_COST, busMult: BUS_MULT, utilLevels: UTIL_LEVELS, utilCost: UTIL_COST, utilMult: UTIL_MULT, events: EVENTS, emotes: EMOTES, wheel: WHEEL, festPacks: FEST_PACKS, badges: BADGES, collectors: COLLECTORS, showLevels: SHOW_LEVELS }));
+app.get('/board.json', (_req, res) => res.json({ tiles: TILES, groups: GROUPS, zodiac: ZODIAC, levels: LEVELS, hotel: HOTEL, towerRound: TOWER_ROUND, pledgeRound: PLEDGE_ROUND, busLevels: BUS_LEVELS, busCost: BUS_COST, busMult: BUS_MULT, utilLevels: UTIL_LEVELS, utilCost: UTIL_COST, utilMult: UTIL_MULT, events: EVENTS, emotes: EMOTES, wheel: WHEEL, festPacks: FEST_PACKS, badges: BADGES, collectors: COLLECTORS, showLevels: SHOW_LEVELS, quizPacks: require('./quiz').PACKS }));
 const server = http.createServer(app);
 const io = new Server(server);
 

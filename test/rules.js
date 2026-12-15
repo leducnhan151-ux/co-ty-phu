@@ -586,32 +586,81 @@ function setup(opts = {}) {
   assert.strictEqual(g.show.seq, 2);
   console.log('✔ Người đòi nợ diễn 4 mức, tiền vào hũ, 1 lần mỗi lượt'); }
 
-// 24. Ai là triệu phú ở ô Lễ hội: sai câu 1 vào tù, sai câu 2/3 +200tr, đúng 3 câu +400tr, mỗi câu 10 giây
-{ const { QUIZ } = require('../quiz');
-  for (const k of ['toan', 'ly', 'hoa', 'van']) assert(QUIZ[k].qs.length >= 25 && QUIZ[k].qs.every(q => q.length === 5 && new Set(q.slice(1)).size === 4), 'đề ' + k);
-  const play = answers => {
-    const t = setup(), { g, A } = t;
+// 24. Đường lên đỉnh Olympia ở ô Lễ hội: gói 40/60/80, sai câu 1 tù 2/3/4 lượt (không nộp tiền/thẻ/đôi), đúng 1-2 câu nhận mốc, đúng 3 câu nhận mốc cao nhất + thu mỗi người
+{ const { QUIZ, PACKS } = require('../quiz');
+  for (const k of ['toan', 'ly', 'hoa', 'van', 'su']) for (const pk of [40, 60, 80])
+    assert(QUIZ[k].qs[pk].length >= 10 && QUIZ[k].qs[pk].every(q => q.length === 5 && new Set(q.slice(1)).size === 4), `đề ${k} ${pk}`);
+  assert.deepStrictEqual([40, 60, 80].map(k => PACKS[k].pay[3]), [450, 650, 850]);
+  assert.deepStrictEqual([40, 60, 80].map(k => PACKS[k].collect), [100, 200, 400]);
+  assert.deepStrictEqual([40, 60, 80].map(k => PACKS[k].jail), [2, 3, 4]);
+  const play = (pack, answers) => {
+    const t = setup(), { g, A, B, C } = t;
     A.pos = 20; g.land(A, 5); g.afterAction();
-    assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'quiz' }), null);
+    assert(g.handle(A.id, { type: 'corner', opt: 'quiz', pack: 50 }), 'chỉ có gói 40/60/80');
+    assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'quiz', pack }), null);
     assert.strictEqual(g.turn.phase, 'quiz');
     assert.strictEqual(g.toJSON().quiz.correct, undefined, 'không lộ đáp án cho client');
-    assert(g.handle(t.B.id, { type: 'quizAnswer', choice: 0 }), 'người khác không trả lời được');
-    const m0 = A.money;
+    assert.strictEqual(g.toJSON().quiz.seconds, PACKS[pack].seconds);
+    assert(g.handle(B.id, { type: 'quizAnswer', choice: 0 }), 'người khác không trả lời được');
+    const m0 = A.money, mb = B.money, mc = C.money;
     for (const a of answers) {
       if (!g.quiz) break;
       if (g.quiz.step > 0) { assert.strictEqual(g.handle(A.id, { type: 'quizAnswer', choice: 0 }), 'Chờ câu hỏi tiếp theo'); t.tick(1800); }
       const c = g.quiz.cur.correct;
-      if (a === 'time') t.tick(10001);
+      if (a === 'time') t.tick(PACKS[pack].seconds * 1000 + 1);
       else assert.strictEqual(g.handle(A.id, { type: 'quizAnswer', choice: a ? c : (c + 1) % 4 }), null);
     }
-    return { g, A, gain: A.money - m0 };
+    return { ...t, gain: A.money - m0, lostB: mb - B.money, lostC: mc - C.money };
   };
-  let r = play([false]); assert(r.A.inJail && !r.g.quiz, 'sai câu 1 vào tù');
-  r = play(['time']); assert(r.A.inJail, 'hết giờ câu 1 cũng vào tù');
-  r = play([true, false]); assert(!r.A.inJail); assert.strictEqual(r.gain, 200);
-  r = play([true, true, 'time']); assert.strictEqual(r.gain, 200, 'sai câu 3 vẫn 200tr');
-  r = play([true, true, true]); assert.strictEqual(r.gain, 400); assert(!r.g.quiz && r.g.turn.phase !== 'quiz');
-  assert(r.g.news.some(n => n.kind === 'quiz' && n.right === 3 && n.amount === 400));
-  console.log('✔ Ai là triệu phú: tù / 200tr / 400tr, 10 giây mỗi câu'); }
+  let r = play(40, [false]); assert(r.A.inJail && r.A.jailLock === 2 && !r.g.quiz && r.gain === 0, 'sai câu 1 tù 2 lượt');
+  // tù Olympia: không nộp tiền, không dùng thẻ, tung đôi không ra; đủ lượt thì ra miễn phí
+  { const { g, A } = r; g.cur = 0; g.turn = g.newTurn(); A.jailCards.push('wheel');
+    assert(g.handle(A.id, { type: 'payJail' })); assert(g.handle(A.id, { type: 'useJailCard' }));
+    const orig = Math.random; Math.random = () => 0.01;                     // tung đôi 1-1
+    assert.strictEqual(g.handle(A.id, { type: 'roll' }), null); assert(A.inJail && A.jailTurns === 1, 'đôi cũng không ra');
+    g.cur = 0; g.turn = g.newTurn(); const m = A.money;
+    assert.strictEqual(g.handle(A.id, { type: 'roll' }), null); Math.random = orig;
+    assert(!A.inJail && A.jailLock === 0 && A.money >= m, 'ngồi đủ 2 lượt thì ra, không mất tiền'); }
+  r = play(80, ['time']); assert(r.A.inJail && r.A.jailLock === 4, 'hết giờ câu 1 gói 80: tù 4 lượt');
+  r = play(40, [true, false]); assert(!r.A.inJail); assert.strictEqual(r.gain, 100);
+  r = play(60, [true, true, 'time']); assert.strictEqual(r.gain, 300, 'đúng 2 câu gói 60: 300tr'); assert(!r.A.inJail);
+  r = play(80, [true, true, true]); assert.strictEqual(r.gain, 850 + 2 * 400); assert.strictEqual(r.lostB, 400); assert.strictEqual(r.lostC, 400);
+  assert(!r.g.quiz && r.g.turn.phase !== 'quiz');
+  assert(r.g.news.some(n => n.kind === 'quiz' && n.right === 3 && n.amount === 850 && n.collect === 400));
+  console.log('✔ Đường lên đỉnh Olympia: gói 40/60/80, tù N lượt, mốc tiền, thu tiền quán quân'); }
+
+// 25. Nâng tầng khách sạn (từ vòng 100) phải trả lời đúng 1 câu; sai thì không xây, không mất tiền, lượt này không thử lại
+{ const { HOTEL } = require('../board');
+  const t = setup(), { g, A } = t;
+  g.round = 100;
+  const tile = 1; g.props[tile].owner = A.id; g.props[tile].houses = HOTEL;
+  g.props[3].owner = A.id; g.props[3].houses = HOTEL;
+  g.turn.phase = 'done'; g.turn.buildTile = tile; A.money = 5000;
+  const m0 = A.money;
+  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile, level: HOTEL + 1 }), null);
+  assert(g.quiz && g.quiz.mode === 'build' && g.turn.phase === 'quiz' && g.quiz.total === 1, 'phải hỏi');
+  assert.strictEqual(g.props[tile].houses, HOTEL, 'chưa xây khi chưa trả lời');
+  let c = g.quiz.cur.correct;
+  assert.strictEqual(g.handle(A.id, { type: 'quizAnswer', choice: (c + 1) % 4 }), null);
+  assert.strictEqual(g.props[tile].houses, HOTEL); assert.strictEqual(A.money, m0, 'sai không mất tiền');
+  assert(g.handle(A.id, { type: 'buildTo', tile, level: HOTEL + 1 }), 'sai thì lượt này không thử lại');
+  g.turn = g.newTurn(); g.turn.phase = 'done'; g.turn.buildTile = tile;
+  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile, level: HOTEL + 1 }), null);
+  c = g.quiz.cur.correct;
+  assert.strictEqual(g.handle(A.id, { type: 'quizAnswer', choice: c }), null);
+  assert.strictEqual(g.props[tile].houses, HOTEL + 1, 'đúng thì lên tầng'); assert(A.money < m0, 'trả tiền xây');
+  assert(g.turn.phase !== 'quiz');
+  console.log('✔ Nâng tầng khách sạn phải trả lời đúng 1 câu'); }
+
+// 26. Thẻ Cơ hội mới: đi tới ô Lễ hội, đi ngang Bắt đầu nhận 200tr
+{ const t = setup(), { g, A } = t;
+  const { CHANCE } = require('../board');
+  const i = CHANCE.findIndex(c => c.kind === 'moveTo' && c.pos === 20);
+  assert(i >= 0, 'có thẻ đi Lễ hội');
+  A.pos = 36; const m0 = A.money;
+  g.applyCard(A, 'chance', i, 7); g.afterAction();
+  assert.strictEqual(A.pos, 20); assert.strictEqual(A.money, m0 + 200, 'đi ngang Bắt đầu');
+  assert.strictEqual(g.turn.phase, 'corner', 'tới ô Lễ hội thì được chọn trò');
+  console.log('✔ Thẻ Cơ hội: đi tới ô Lễ hội'); }
 
 console.log('Tất cả luật OK');

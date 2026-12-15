@@ -19,7 +19,7 @@ let board3dLoading = false;
 let lastCardSeq = -1, logKey = '', chatKey = '';
 let turnDeadline = null, turnTotal = 1, auctionDeadline = null, autoEndDeadline = null, spinDeadline = null, wheelDeadline = null, stateAt = 0;
 let shownWinner = null;
-let quizDeadline = null, quizKey = '', quizTimer = null, quizLastSeen = '', quizSent = '';
+let olyOpen = false, quizDeadline = null, quizKey = '', quizTimer = null, quizLastSeen = '', quizSent = '';
 
 // ---------------- Helpers ----------------
 function toast(msg) {
@@ -215,7 +215,7 @@ function renderPlayers() {
     return `<div class="pcard${i === g.cur && !g.winner ? ' active' : ''}${p.bankrupt ? ' bankrupt' : ''}" style="border-color:${p.color}">
       <div class="row"><b><span class="pz">${zEmoji(p.zodiac)}</span>${esc(p.name)}${p.id === me.id ? ' (bạn)' : ''}${p.id === S.hostId ? ' 👑' : ''}</b>
         <span class="money${p.money < 0 ? ' neg' : ''}">${money(p.money)}</span></div>
-      <div class="row muted"><span>${p.inJail ? '🚔 Đang ở tù' : '📍 ' + esc(BOARD.tiles[p.pos].name)}${p.jailCards ? ' · 🎫x' + p.jailCards : ''}${p.heldCards.map(h => ` <span class="held ${h.deck}" title="Thẻ ${h.deck === 'chance' ? 'Cơ hội' : 'Khí vận'} để dành (úp), tự mở sau ${h.turnsLeft} lượt">🂠</span>`).join('')}</span>
+      <div class="row muted"><span>${p.inJail ? (p.jailLock ? `🚔 Tù Olympia ${p.jailTurns}/${p.jailLock} lượt` : '🚔 Đang ở tù') : '📍 ' + esc(BOARD.tiles[p.pos].name)}${p.jailCards ? ' · 🎫x' + p.jailCards : ''}${p.heldCards.map(h => ` <span class="held ${h.deck}" title="Thẻ ${h.deck === 'chance' ? 'Cơ hội' : 'Khí vận'} để dành (úp), tự mở sau ${h.turnsLeft} lượt">🂠</span>`).join('')}</span>
         <span>Tài sản: ${money(p.worth)}</span></div>
       ${p.badges.length ? `<div class="badges" title="Huy hiệu">${p.badges.map(k => `<span title="${esc(BOARD.badges[k].name)}: ${esc(BOARD.badges[k].desc)}">${BOARD.badges[k].icon}</span>`).join('')}</div>` : ''}
       ${!p.bankrupt && p.money > 0 ? `<div class="notes" title="Tiền mặt: ${money(p.money)}">${breakdown(p.money).map(n =>
@@ -317,7 +317,10 @@ function renderHud() {
   if (mine) {
     const ph = g.turn.phase, pd = g.turn.pending;
     if (ph === 'roll') {
-      if (cur.inJail) {
+      if (cur.inJail && cur.jailLock) {
+        if (spinDeadline) btn('⏹ Dừng', () => act('roll'), 'primary spin').id = 'spinBtn';
+        else btn(`🎲 Tung (tù Olympia: lượt ${cur.jailTurns + 1}/${cur.jailLock})`, () => act('rollStart'), 'primary', cur.money < 0);
+      } else if (cur.inJail) {
         btn('Nộp phạt 50tr', () => act('payJail'), '', cur.money < 50);
         if (cur.jailCards) btn('Dùng thẻ ra tù', () => act('useJailCard'));
         if (spinDeadline) btn('⏹ Dừng', () => act('roll'), 'primary spin').id = 'spinBtn';
@@ -336,8 +339,15 @@ function renderHud() {
       btn(`💥 Nổ hũ ${money(g.pot)} (đổ xúc xắc ăn 5–30%)`, () => act('corner', { opt: 'pot' }), 'gold', !g.pot);
       btn('🎲 Cược Tài Xỉu', () => act('corner', { opt: 'bet' }), 'gold', cur.money < 50);
       btn('🎉 Tổ chức Lễ hội', () => act('corner', { opt: 'festival' }), 'gold', !myCities().length);
-      btn('🧠 Ai là triệu phú (3 câu · Toán Lý Hóa Văn)', () => act('corner', { opt: 'quiz' }), 'gold');
-      btn('Bỏ qua', () => act('skip'));
+      if (!olyOpen) btn('🏔️ Đường lên đỉnh Olympia ▸', () => { olyOpen = true; render(); }, 'gold');
+      else {
+        for (const k of [40, 60, 80]) {
+          const P = BOARD.quizPacks[k];
+          btn(`🏔️ Gói ${k} · ${P.seconds}s/câu · tối đa ${money(P.pay[3])} + ${money(P.collect)}/người · sai câu 1 tù ${P.jail} lượt`, () => { olyOpen = false; act('corner', { opt: 'quiz', pack: k }); }, 'gold');
+        }
+        btn('‹ Quay lại', () => { olyOpen = false; render(); });
+      }
+      btn('Bỏ qua', () => { olyOpen = false; act('skip'); });
     } else if (ph === 'wheel') {
       btn('⏹ Dừng vòng quay', () => act('wheelStop'), 'primary spin').id = 'wheelBtn';
     } else if (ph === 'card') {
@@ -690,8 +700,11 @@ function newsText(n) {
     }
     case 'quiz': {
       const L = n.last, ans = L ? `Câu ${L.seq} (${esc(L.subj)}): đáp án đúng là <b>${'ABCD'[L.correct]}. ${esc(L.a[L.correct])}</b>` : '';
-      return n.right === 0 ? { cls: 'jail', big: `🧠 ${p} trượt ngay câu 1 Ai là triệu phú → vào tù! 🚔`, small: ans }
-        : { cls: 'good', big: n.right === 3 ? `🏆 ${p} trả lời đúng cả 3 câu! +${money(n.amount)}` : `🧠 ${p} đúng ${n.right}/3 câu Ai là triệu phú · +${money(n.amount)}`, small: n.right === 3 ? 'Thủ khoa đây rồi!' : ans };
+      if (n.mode === 'build') return L.ok ? { cls: 'good', big: `🧠 ${p} trả lời đúng, nâng tầng ${esc(BOARD.tiles[n.tile].name)}! 🏗️`, small: ans }
+        : { cls: 'bad', big: `🧠 ${p} trả lời sai, chưa được nâng tầng ${esc(BOARD.tiles[n.tile].name)}`, small: ans };
+      if (n.right === 0) return { cls: 'jail', big: `🏔️ ${p} trượt câu 1 Olympia gói ${n.pack} → tù ${n.jail} lượt! 🚔`, small: ans };
+      if (n.right === 3) return { cls: 'good', big: `🏆 ${p} chinh phục đỉnh Olympia gói ${n.pack}! +${money(n.amount)}`, small: `Mỗi người mừng quán quân ${money(n.collect)} 🎉` };
+      return { cls: 'good', big: `🏔️ ${p} đúng ${n.right}/3 câu Olympia gói ${n.pack} · +${money(n.amount)}`, small: ans };
     }
     case 'badge': { const b = BOARD.badges[n.key]; return { cls: 'badge', big: `🏅 ${p} đạt huy hiệu ${b.icon} ${esc(b.name)}`, small: esc(b.desc) }; }
   }
@@ -840,8 +853,9 @@ function renderBuildBox(g, cur, mine) {
     (g.buildCosts || []).map((cost, k) => {
       const lv = k + 1;
       if (cost == null) return '';
-      return `<button data-lv="${lv}" ${cur.money >= cost ? '' : 'disabled'}>
-        <b>${lvName(i, lv)}</b><span>${money(cost)} · thuê ${rentAt(lv)}</span></button>`;
+      const quiz = t.type === 'property' && lv > BOARD.hotel, failed = quiz && g.turn.buildQuizFail === i;
+      return `<button data-lv="${lv}" ${cur.money >= cost && !failed ? '' : 'disabled'}>
+        <b>${quiz ? '🧠 ' : ''}${lvName(i, lv)}</b><span>${failed ? 'trả lời sai, lượt sau thử lại' : `${money(cost)} · thuê ${rentAt(lv)}${quiz ? ' · trả lời đúng 1 câu mới xây' : ''}`}</span></button>`;
     }).join('')}</div>`;
   box.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => act('buildTo', { tile: i, level: Number(b.dataset.lv) })));
   box.classList.remove('hidden');
@@ -1315,7 +1329,7 @@ fetch('board.json').then(r => r.json()).then(b => {
   render();
 });
 
-// ---------- Ai là triệu phú (ô Lễ hội): ai cũng xem được, chỉ người chơi bấm được ----------
+// ---------- Đường lên đỉnh Olympia / câu hỏi nâng tầng: ai cũng xem được, chỉ người chơi bấm được ----------
 function renderQuiz(g) {
   let box = $('quizBox');
   if (!box) { box = document.createElement('div'); box.id = 'quizBox'; box.className = 'hidden'; document.body.appendChild(box); }
@@ -1331,12 +1345,15 @@ function renderQuiz(g) {
     const p = playerById(z.player), mine = z.player === me.id;
     const shown = reveal ? z.last : z;
     const no = reveal ? z.last.seq : z.step + 1;
-    const ladder = [['Câu 1', 'sai → 🚔 vào tù'], ['Câu 2', 'đúng câu 1: 200tr'], ['Câu 3', 'đúng cả 3: 400tr']]
+    const P = z.rules, build = z.mode === 'build';
+    const rungs = build ? [['1 câu hỏi', `đúng → nâng ${esc(lvName(z.tile, z.level))}`]]
+      : [['Câu 1', `đúng: ${money(P.pay[1])} · sai: 🚔 tù ${P.jail} lượt`], ['Câu 2', `đúng: ${money(P.pay[2])}`], ['Câu 3', `đúng: ${money(P.pay[3])} + ${money(P.collect)}/người`]];
+    const ladder = rungs
       .map(([a, b], k) => `<div class="${k + 1 === no ? 'on' : k + 1 < no ? 'done' : ''}"><b>${a}</b><span>${b}</span></div>`).join('');
     box.innerHTML = `<div class="qz">
-      <div class="qzHead">🧠 AI LÀ TRIỆU PHÚ · <span style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</span></div>
-      <div class="qzLadder">${ladder}</div>
-      <div class="qzSubj">${reveal ? (z.last.ok ? '✅ Chính xác!' : '❌ Sai rồi!') : `${z.icon} ${esc(z.subj)}`} · Câu ${no}/3</div>
+      <div class="qzHead">${build ? '🏗️ NÂNG TẦNG KHÁCH SẠN' : `🏔️ ĐƯỜNG LÊN ĐỈNH OLYMPIA · GÓI ${z.pack}`} · <span style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</span></div>
+      <div class="qzLadder${build ? ' one' : ''}">${ladder}</div>
+      <div class="qzSubj">${reveal ? (z.last.ok ? '✅ Chính xác!' : '❌ Sai rồi!') : `${z.icon} ${esc(z.subj)}`} · Câu ${no}/${z.total}</div>
       <div class="qzQ">${esc(shown.q)}</div>
       <div class="qzA">${shown.a.map((t, k) => {
         const cls = reveal ? (k === z.last.correct ? 'right' : k === z.last.chosen ? 'wrong' : '') : '';

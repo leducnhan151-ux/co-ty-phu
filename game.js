@@ -1,6 +1,6 @@
 'use strict';
 const { TILES, GROUPS, CHANCE, CHEST, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
-const { QUIZ, QUIZ_SECONDS, QUIZ_REVEAL_MS } = require('./quiz');
+const { QUIZ, PACKS, BUILD_PACK, QUIZ_REVEAL_MS } = require('./quiz');
 
 const START_MONEY = 1500;
 const GO_SALARY = 200;
@@ -77,7 +77,7 @@ class Game {
     this.diceCount = this.settings.diceCount;
     this.players = shuffle(members.map(m => ({
       id: m.id, name: m.name, color: m.color, zodiac: m.zodiac ?? 0,
-      money: START_MONEY, loan: 0, bankLoans: [], pos: 0, inJail: false, jailTurns: 0,
+      money: START_MONEY, loan: 0, bankLoans: [], pos: 0, inJail: false, jailTurns: 0, jailLock: 0,
       jailCards: [], heldCards: [], badges: [], betStreak: 0, bankrupt: false, debtTo: null, debtLast: 0, flat: 0,
       stats: { rentPaid: 0, rentGot: 0, jail: 0, bought: 0, buildSpent: 0, borrowed: 0, interest: 0,
         cards: 0, passGo: 0, maxMoney: START_MONEY, auctionsWon: 0, auctionsSold: 0, donated: 0, received: 0, p2pLent: 0, p2pBorrowed: 0, seized: 0, buyouts: 0, trades: 0, taxPaid: 0 },
@@ -200,7 +200,7 @@ class Game {
       case 'bankrupt': err = this.declareBankrupt(p); break;
       case 'buyout': err = this.doBuyout(p); break;
       case 'festival': err = this.holdFestival(p, idx, Number(a.mult)); break;
-      case 'corner': err = this.cornerPick(p, a.opt); break;
+      case 'corner': err = this.cornerPick(p, a.opt, Number(a.pack)); break;
       case 'wheelStop': err = this.wheelStop(p); break;
       case 'quizAnswer': err = this.quizAnswer(p, a.choice); break;
       case 'freeBuild': err = this.freeBuild(p, idx); break;
@@ -250,7 +250,7 @@ class Game {
       this.trackMoney(); this.checkBadges();
       return true;
     }
-    // Ai là triệu phú: hết 10 giây chưa trả lời thì tính là sai
+    // Câu hỏi Olympia / nâng tầng: hết giờ chưa trả lời thì tính là sai
     if (this.quiz && now >= this.quiz.deadline) {
       this.quizAnswer(this.player(this.quiz.player), null);
       this.trackMoney(); this.checkBadges();
@@ -375,6 +375,17 @@ class Game {
       : `🎲 ${p.name} tung ${d1} + ${d2} = ${total}${dbl ? ' (đôi!)' : ''}`);
     this.turn.extraRoll = false;
 
+    if (p.inJail && p.jailLock) {          // tù Olympia: ngồi đủ lượt, không ra bằng xúc xắc đôi
+      p.jailTurns++;
+      if (p.jailTurns >= p.jailLock) {
+        this.addLog(`${p.name} ngồi đủ ${p.jailLock} lượt tù Olympia, ra tù.`);
+        p.inJail = false; p.jailTurns = 0; p.jailLock = 0;
+        this.headline('jailOut', { player: p.id, how: 'served' });
+        this.moveBy(p, total, total);
+      } else this.addLog(`${p.name} vẫn ngồi tù Olympia (lượt ${p.jailTurns}/${p.jailLock}).`);
+      this.afterAction();
+      return null;
+    }
     if (p.inJail) {
       if (dbl) {
         p.inJail = false; p.jailTurns = 0;
@@ -458,7 +469,7 @@ class Game {
       this.addLog(`${p.name} bỏ lượt xây miễn phí.`);
     } else if (pd.kind === 'quiz') {
       this.turn.pending = pd;
-      return 'Đang chơi Ai là triệu phú, hãy trả lời';
+      return 'Đang trả lời câu hỏi, hãy chọn đáp án';
     } else if (pd.kind === 'wheel') {
       this.turn.pending = pd;
       return 'Hãy bấm Dừng vòng quay';
@@ -471,6 +482,7 @@ class Game {
 
   payJail(p) {
     if (!p.inJail || this.turn.phase !== 'roll') return 'Không thể nộp phạt lúc này';
+    if (p.jailLock) return `Tù Olympia: phải ngồi đủ ${p.jailLock} lượt`;
     if (p.money < JAIL_FINE) return 'Không đủ tiền nộp phạt';
     this.toPot(p, JAIL_FINE);
     p.inJail = false; p.jailTurns = 0;
@@ -481,6 +493,7 @@ class Game {
 
   useJailCard(p) {
     if (!p.inJail || this.turn.phase !== 'roll') return 'Không thể dùng thẻ lúc này';
+    if (p.jailLock) return `Tù Olympia: phải ngồi đủ ${p.jailLock} lượt`;
     if (!p.jailCards.length) return 'Bạn không có thẻ ra tù';
     const deck = p.jailCards.pop();
     const list = deck === 'chance' ? CHANCE : CHEST;
@@ -605,7 +618,7 @@ class Game {
 
   sendToJail(p, reason = 'Gây rối trật tự') {
     this.headline('jail', { player: p.id, reason, from: p.pos });
-    p.pos = JAIL_POS; p.inJail = true; p.jailTurns = 0;
+    p.pos = JAIL_POS; p.inJail = true; p.jailTurns = 0; p.jailLock = 0;
     p.stats.jail++;
     this.turn.extraRoll = false;
     this.addLog(`🚔 ${p.name} vào tù!`);
@@ -758,7 +771,7 @@ class Game {
 
   // ---------- Ô Lễ hội & Du lịch ----------
   // Chọn 1 trong 4 trò ở ô góc
-  cornerPick(p, opt) {
+  cornerPick(p, opt, pack) {
     const pd = this.turn.pending;
     if (!pd || pd.kind !== 'corner') return 'Bạn không ở ô Lễ hội';
     if (opt === 'pot') {
@@ -772,11 +785,9 @@ class Game {
     } else if (opt === 'bet') {
       this.turn.pending = { kind: 'bet', tile: pd.tile };
     } else if (opt === 'quiz') {
-      this.turn.pending = { kind: 'quiz', tile: pd.tile };
-      this.quiz = { player: p.id, step: 0, seq: ++this.quizSeq, used: [], last: null };
-      this.quizNext(0);
-      this.turnDeadline = null;      // đồng hồ lượt tạm dừng, mỗi câu có 10 giây riêng
-      this.addLog(`🧠 ${p.name} chơi Ai là triệu phú!`);
+      if (!PACKS[pack]) return 'Hãy chọn mốc 40, 60 hoặc 80';
+      this.quizStart(p, { mode: 'olympia', pack, total: 3, tile: pd.tile });
+      this.addLog(`🏔️ ${p.name} leo Đường lên đỉnh Olympia, chọn gói ${pack} điểm!`);
     } else if (opt === 'festival') {
       if (!this.tilesOf(p.id).some(i => TILES[i].type === 'property')) return 'Bạn chưa có thành phố nào để tổ chức';
       this.turn.pending = { kind: 'festival', tile: pd.tile };
@@ -785,40 +796,67 @@ class Game {
     return null;
   }
 
-  // ---------- Ai là triệu phú: 3 câu, mỗi câu 10 giây, môn ngẫu nhiên ----------
-  // Sai câu 1: vào tù · đúng 1 hoặc 2 câu rồi sai: +200tr · đúng cả 3: +400tr
+  // ---------- Đường lên đỉnh Olympia (ô Lễ hội) & câu hỏi nâng tầng khách sạn ----------
+  // Olympia: 3 câu, môn ngẫu nhiên, gói 40/60/80 (PACKS). Sai câu 1: tù 2/3/4 lượt, không được nộp tiền ra.
+  // Đúng 1 hoặc 2 câu rồi sai: nhận mốc đã đạt. Đúng cả 3: nhận mốc cao nhất và thu mỗi người tiền mừng quán quân.
+  // Nâng tầng: 1 câu gói BUILD_PACK, đúng mới xây, sai thì lượt này không nâng tầng được (không mất tiền).
+  quizStart(p, o) {
+    this.turn.pending = { kind: 'quiz', tile: o.tile };
+    this.quiz = { ...o, player: p.id, step: 0, seq: ++this.quizSeq, used: [], last: null };
+    this.quizNext(0);
+    this.turnDeadline = null;      // đồng hồ lượt tạm dừng, mỗi câu có giờ riêng
+  }
   quizNext(delay) {
     const z = this.quiz, keys = Object.keys(QUIZ);
     let subj, idx, tries = 0;
-    do { subj = keys[Math.floor(Math.random() * keys.length)]; idx = Math.floor(Math.random() * QUIZ[subj].qs.length); } while (z.used.includes(subj + idx) && ++tries < 50);
+    do { subj = keys[Math.floor(Math.random() * keys.length)]; idx = Math.floor(Math.random() * QUIZ[subj].qs[z.pack].length); } while (z.used.includes(subj + idx) && ++tries < 50);
     z.used.push(subj + idx);
-    const [q, ...opts] = QUIZ[subj].qs[idx];
+    const [q, ...opts] = QUIZ[subj].qs[z.pack][idx];
     const order = shuffle([0, 1, 2, 3]);
     z.cur = { subj, q, a: order.map(k => opts[k]), correct: order.indexOf(0) };
-    z.deadline = this.now() + delay + QUIZ_SECONDS * 1000;
+    z.deadline = this.now() + delay + PACKS[z.pack].seconds * 1000;
   }
   quizAnswer(p, choice) {
     const z = this.quiz, pd = this.turn.pending;
-    if (!z || !pd || pd.kind !== 'quiz' || z.player !== p.id) return 'Bạn không đang chơi Ai là triệu phú';
+    if (!z || !pd || pd.kind !== 'quiz' || z.player !== p.id) return 'Bạn không đang trả lời câu hỏi';
     if (choice != null && (!Number.isInteger(choice) || choice < 0 || choice > 3)) return 'Đáp án không hợp lệ';
-    if (this.now() < z.deadline - QUIZ_SECONDS * 1000) return 'Chờ câu hỏi tiếp theo';
+    if (this.now() < z.deadline - PACKS[z.pack].seconds * 1000) return 'Chờ câu hỏi tiếp theo';
     const ok = choice === z.cur.correct;
     z.last = { seq: z.step + 1, subj: z.cur.subj, q: z.cur.q, a: z.cur.a, correct: z.cur.correct, chosen: choice, ok };
     if (ok) z.step++;
-    if (ok && z.step < 3) { this.quizNext(QUIZ_REVEAL_MS); return null; }
+    if (ok && z.step < z.total) { this.quizNext(QUIZ_REVEAL_MS); return null; }
     // Kết thúc
-    const right = z.step;
+    const right = z.step, P = PACKS[z.pack];
     this.quiz = null; this.turn.pending = null;
-    const res = { player: p.id, right, last: { ...z.last, subj: QUIZ[z.last.subj].name } };
-    if (right === 0) {
-      this.addLog(`🧠 ${p.name} ${choice == null ? 'hết giờ' : 'trả lời sai'} ngay câu 1 Ai là triệu phú.`);
-      this.headline('quiz', { ...res, amount: 0 });
-      this.sendToJail(p, 'Trượt câu 1 Ai là triệu phú');
+    const res = { player: p.id, mode: z.mode, pack: z.pack, right, last: { ...z.last, subj: QUIZ[z.last.subj].name } };
+    if (z.mode === 'build') {
+      this.headline('quiz', { ...res, tile: z.tile, level: z.level });
+      if (ok) {
+        this.addLog(`🧠 ${p.name} trả lời đúng, được nâng tầng ${TILES[z.tile].name}!`);
+        this.quizPass = z.tile;
+        const err = this.buildTo(p, z.tile, z.level);
+        this.quizPass = null;
+        if (err) this.addLog(`${p.name} không nâng tầng được: ${err}`);
+      } else {
+        this.turn.buildQuizFail = z.tile;
+        this.addLog(`🧠 ${p.name} ${choice == null ? 'hết giờ' : 'trả lời sai'}, lượt này không nâng tầng được ${TILES[z.tile].name}.`);
+      }
+    } else if (right === 0) {
+      this.addLog(`🏔️ ${p.name} ${choice == null ? 'hết giờ' : 'trả lời sai'} ngay câu 1 Olympia.`);
+      this.headline('quiz', { ...res, amount: 0, jail: P.jail });
+      this.sendToJail(p, `Trượt câu 1 Đường lên đỉnh Olympia (${P.jail} lượt)`);
+      p.jailLock = P.jail;
     } else {
-      const amount = right === 3 ? 400 : 200;
+      const amount = P.pay[right];
       p.money += amount;
-      this.addLog(`🧠 ${p.name} trả lời đúng ${right}/3 câu Ai là triệu phú, nhận ${amount}tr!`);
-      this.headline('quiz', { ...res, amount });
+      let collect = 0;
+      if (right === 3) {
+        const others = this.active().filter(o => o.id !== p.id);
+        others.forEach(o => this.pay(o, P.collect, p));
+        collect = P.collect;
+        this.addLog(`🏆 ${p.name} chinh phục đỉnh Olympia gói ${z.pack}: +${amount}tr, mỗi người mừng quán quân ${P.collect}tr!`);
+      } else this.addLog(`🏔️ ${p.name} trả lời đúng ${right}/3 câu Olympia, nhận ${amount}tr.`);
+      this.headline('quiz', { ...res, amount, collect });
     }
     this.afterAction();
     this.resetTimer();
@@ -1488,6 +1526,13 @@ class Game {
     if (level > this.buildLimit(idx)) return `Lần này chỉ xây được tới ${this.lvName(idx, this.buildLimit(idx))}`;
     const cost = this.buildCost(idx, level);
     if (p.money < cost) return 'Không đủ tiền';
+    if (t.type === 'property' && level > HOTEL && this.quizPass !== idx) {   // nâng tầng khách sạn: phải trả lời đúng 1 câu
+      if (this.turn.buildQuizFail === idx) return 'Bạn đã trả lời sai, lượt sau mới được thử nâng tầng lại';
+      this.quizStart(p, { mode: 'build', pack: BUILD_PACK, total: 1, tile: idx, level });
+      this.addLog(`🧠 ${p.name} trả lời câu hỏi để nâng tầng ${t.name}...`);
+      this.afterAction();
+      return null;
+    }
     p.money -= cost;
     p.stats.buildSpent += cost;
     s.houses = level;
@@ -1671,7 +1716,7 @@ class Game {
     });
     p.jailCards = [];
     this.returnHeld(p);
-    p.money = 0; p.loan = 0; p.bankLoans = []; p.bankrupt = true; p.inJail = false; p.flat = 0;
+    p.money = 0; p.loan = 0; p.bankLoans = []; p.bankrupt = true; p.inJail = false; p.jailLock = 0; p.flat = 0;
     if (this.trade && (this.trade.from === p.id || this.trade.to === p.id)) this.trade = null;
     if (this.creditReq && (this.creditReq.borrower === p.id || this.creditReq.lender === p.id)) this.creditReq = null;
     this.credits = this.credits.filter(c => c.borrower !== p.id && c.lender !== p.id);
@@ -1723,7 +1768,7 @@ class Game {
       players: this.players.map(p => ({
         id: p.id, name: p.name, color: p.color, zodiac: p.zodiac, money: p.money, pos: p.pos,
         loan: p.loan, bankLoans: p.bankLoans, maxBorrow: this.maxBorrow(p),
-        inJail: p.inJail, jailTurns: p.jailTurns, jailCards: p.jailCards.length, heldCards: p.heldCards.map(h => ({ deck: h.deck, turnsLeft: h.turnsLeft })), badges: p.badges,
+        inJail: p.inJail, jailTurns: p.jailTurns, jailLock: p.jailLock, jailCards: p.jailCards.length, heldCards: p.heldCards.map(h => ({ deck: h.deck, turnsLeft: h.turnsLeft })), badges: p.badges,
         bankrupt: p.bankrupt, flat: p.flat, worth: this.netWorth(p), stats: p.stats,
       })),
       props: this.props,
@@ -1750,7 +1795,8 @@ class Game {
       show: this.show,
       bigDie: this.bigDie,
       collectorFee: COLLECTOR_FEE,
-      quiz: this.quiz ? { seq: this.quiz.seq, player: this.quiz.player, step: this.quiz.step, msLeft: Math.max(0, this.quiz.deadline - now), seconds: QUIZ_SECONDS, revealMs: QUIZ_REVEAL_MS,
+      quiz: this.quiz ? { seq: this.quiz.seq, player: this.quiz.player, step: this.quiz.step, msLeft: Math.max(0, this.quiz.deadline - now), seconds: PACKS[this.quiz.pack].seconds, revealMs: QUIZ_REVEAL_MS,
+        mode: this.quiz.mode, pack: this.quiz.pack, total: this.quiz.total, tile: this.quiz.tile, level: this.quiz.level, rules: PACKS[this.quiz.pack],
         subj: QUIZ[this.quiz.cur.subj].name, icon: QUIZ[this.quiz.cur.subj].icon, q: this.quiz.cur.q, a: this.quiz.cur.a, last: this.quiz.last && { ...this.quiz.last, subj: QUIZ[this.quiz.last.subj].name } } : null,
       wheel: this.wheel ? { seq: this.wheel.seq, player: this.wheel.player, result: this.wheel.result,
         msLeft: this.wheel.until ? Math.max(0, this.wheel.until - now) : null } : null,

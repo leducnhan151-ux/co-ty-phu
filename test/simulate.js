@@ -3,7 +3,7 @@
 // Dùng đồng hồ giả để kiểm tra cả đấu giá, hết giờ lượt và giới hạn thời gian.
 const assert = require('assert');
 const { Game } = require('../game');
-const { TILES, CHANCE, CHEST } = require('../board');
+const { TILES, CHANCE, CHEST, HOTEL } = require('../board');
 const BOARD = require('../board');
 const pledgeAll = (g, p) => Object.keys(g.props).map(Number).filter(i => g.props[i].owner === p.id && !g.props[i].mortgaged && !g.isPledged(i));
 function tryBorrow(g, p, amount) {
@@ -19,7 +19,8 @@ const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 let finished = 0, totalTurns = 0;
 const reasons = {};
-const seen = { corner: 0, wheel: 0, bet: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0, quiz: 0, quizJail: 0, quizWin: 0 };
+const { PACKS } = require('../quiz');
+const seen = { corner: 0, wheel: 0, bet: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0, quiz: 0, quizJail: 0, quizWin: 0, quizChamp: 0, buildQuiz: 0, buildQuizOk: 0, jailLock: 0 };
 
 for (let gi = 0; gi < GAMES; gi++) {
   let clock = 0;
@@ -183,6 +184,15 @@ for (let gi = 0; gi < GAMES; gi++) {
       continue;
     }
     if (ph === 'roll') {
+      if (p.inJail && p.jailLock) {   // tù Olympia: không nộp tiền / dùng thẻ được, tung đôi cũng không ra
+        seen.jailLock++;
+        assert(g.handle(p.id, { type: 'payJail' })); assert(g.handle(p.id, { type: 'useJailCard' }));
+        const t0 = p.jailTurns, lock = p.jailLock;
+        assert.strictEqual(g.handle(p.id, { type: 'roll' }), null);
+        if (t0 + 1 < lock) assert(p.inJail && p.jailTurns === t0 + 1, 'tù Olympia phải ngồi đủ lượt');
+        else assert(!p.inJail || p.jailLock === 0, 'đủ lượt thì ra tù');
+        continue;
+      }
       if (p.inJail && Math.random() < 0.3) g.handle(p.id, { type: p.jailCards.length ? 'useJailCard' : 'payJail' });
       if (Math.random() < 0.05) tryBorrow(g, p, 1 + rnd(Math.max(1, g.maxBorrow(p))));
       if (p.loan && Math.random() < 0.2) g.handle(p.id, { type: 'repay', amount: Math.min(p.loan, Math.max(1, p.money)) });
@@ -227,23 +237,36 @@ for (let gi = 0; gi < GAMES; gi++) {
         const hasCity = Object.keys(g.props).some(i => g.props[i].owner === p.id && TILES[i].type === 'property');
         const ok = o === 'pot' ? g.pot > 0 : o === 'festival' ? hasCity : true;
         const pot0 = g.pot, m0 = p.money;
-        const r = g.handle(p.id, { type: 'corner', opt: o });
+        const r = g.handle(p.id, { type: 'corner', opt: o, pack: pick([40, 60, 80]) });
         if (ok) assert.strictEqual(r, null); else { assert(r); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
         if (ok && o === 'pot') { seen.pot++; const r = g.potRoll; assert(r.pct >= 5 && r.pct <= 30); assert.strictEqual(p.money, m0 + r.amount); assert.strictEqual(g.pot, pot0 - r.amount); }
       }
     } else if (ph === 'quiz') {
-      // Ai là triệu phú: trả lời ngẫu nhiên hoặc để hết giờ; kiểm tra thưởng/phạt
+      // Olympia / nâng tầng: trả lời ngẫu nhiên hoặc để hết giờ; kiểm tra thưởng/phạt
       seen.quiz++;
-      const z = g.quiz, m0 = p.money, step0 = z.step;
+      const z = g.quiz, P = PACKS[z.pack], m0 = p.money, step0 = z.step;
+      const h0 = z.mode === 'build' ? g.props[z.tile].houses : 0;
       assert(z && z.player === p.id && z.cur.a.length === 4, 'quiz state');
-      clock = Math.max(clock, z.deadline - 10000);
+      clock = Math.max(clock, z.deadline - P.seconds * 1000);
       const right = Math.random() < 0.6;
       if (Math.random() < 0.15) { clock = z.deadline; assert(g.tick()); }
       else assert.strictEqual(g.handle(p.id, { type: 'quizAnswer', choice: right ? z.cur.correct : (z.cur.correct + 1) % 4 }), null);
-      if (!g.quiz) {
+      if (!g.quiz && z.mode === 'build') {
+        seen.buildQuiz++;
+        if (z.last.ok) { seen.buildQuizOk++; assert.strictEqual(g.props[z.tile].houses, z.level, 'đúng thì nâng tầng'); }
+        else {
+          assert.strictEqual(g.props[z.tile].houses, h0); assert.strictEqual(p.money, m0, 'sai không mất tiền');
+          assert(g.handle(p.id, { type: 'buildTo', tile: z.tile, level: z.level }), 'sai thì lượt này không thử lại');
+        }
+      } else if (!g.quiz) {
         const ok = z.last.ok, k = z.step;
-        if (k === 0) { seen.quizJail++; assert(p.inJail, 'sai câu 1 phải vào tù'); }
-        else { seen.quizWin++; assert.strictEqual(p.money, m0 + (k === 3 ? 400 : 200), 'thưởng Ai là triệu phú'); }
+        if (k === 0) { seen.quizJail++; assert(p.inJail && p.jailLock === P.jail, 'sai câu 1 phải vào tù N lượt'); assert.strictEqual(p.money, m0); }
+        else if (k < 3) { seen.quizWin++; assert.strictEqual(p.money, m0 + P.pay[k], 'thưởng Olympia'); }
+        else {
+          seen.quizChamp++;
+          // quán quân nhận mốc cao nhất + tiền mừng của từng người
+          assert(p.money >= m0 + P.pay[3], 'thưởng quán quân');
+        }
         assert(k === 3 ? ok : !ok);
       } else assert.strictEqual(g.quiz.step, step0 + 1);
     } else if (ph === 'wheel') {
@@ -277,7 +300,10 @@ for (let gi = 0; gi < GAMES; gi++) {
         assert(lim === h0 + 1 || (lim === 2 && h0 === 0), 'giới hạn cấp xây sai');
         if (lim < g.tileMax(i)) assert(g.handle(p.id, { type: 'buildTo', tile: i, level: lim + 1 }), 'không được vượt giới hạn');
         const lv = h0 + 1 + rnd(lim - h0);
-        if (!g.handle(p.id, { type: 'buildTo', tile: i, level: lv })) assert.strictEqual(g.props[i].houses, lv);
+        if (!g.handle(p.id, { type: 'buildTo', tile: i, level: lv })) {
+          if (TILES[i].type === 'property' && lv > HOTEL) { assert(g.quiz && g.quiz.mode === 'build' && g.turn.phase === 'quiz', 'nâng tầng phải hỏi'); continue; }
+          assert.strictEqual(g.props[i].houses, lv);
+        }
       }
       assert.strictEqual(g.handle(p.id, { type: 'endTurn' }), null);
       totalTurns++;
