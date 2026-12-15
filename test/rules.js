@@ -12,7 +12,7 @@ function setup(opts = {}) {
   return { g, A, B, C, tick: ms => { clock += ms; return g.tick(); } };
 }
 
-// 1. Ô góc 20: 4 trò (Vòng quay, Nổ hũ, Tài Xỉu, Olympia); không còn mua gói Lễ hội
+// 1. Ô góc 20: 4 trò (Vòng quay, Nổ hũ, Xì dách, Olympia); không còn mua gói Lễ hội
 { const { g, A } = setup();
   A.pos = 20; g.land(A, 5); g.afterAction();
   assert.strictEqual(g.turn.phase, 'corner');
@@ -23,8 +23,8 @@ function setup(opts = {}) {
   assert.strictEqual(g.toJSON().festival, undefined);
   console.log('✔ Ô góc: 4 trò, đã bỏ Tổ chức Lễ hội'); }
 
-// 1b. Hũ chung, Tài Xỉu, Vòng quay
-{ const { g, A, B, C } = setup();
+// 1b. Hũ chung, Xì dách, Vòng quay
+{ const { g, A, B, C, tick: t1 } = setup();
   const { WHEEL } = require('../board');
   // tiền thuế/phạt vào hũ
   A.pos = 4; g.land(A, 4);
@@ -37,19 +37,56 @@ function setup(opts = {}) {
     assert.strictEqual(r.amount, Math.round(200 * r.pct / 100));
     assert.strictEqual(A.money, m0 + r.amount); assert.strictEqual(g.pot, 200 - r.amount, 'phần còn lại giữ trong hũ'); }
   g.pot = 0;
-  // Tài Xỉu
+  // Xì dách: tính điểm và so bài
+  { const { xdHand: H, xdCompare: X } = require('../game');
+    assert.deepStrictEqual(H(['A♠', 'A♥']), { pts: 21, kind: 'xiban' });   // 2 lá A: 11+10
+    assert.deepStrictEqual(H(['A♠', 'K♥']), { pts: 21, kind: 'xidach' });
+    assert.deepStrictEqual(H(['A♠', '7♥']), { pts: 18, kind: 'diem' });
+    assert.deepStrictEqual(H(['A♠', '7♥', '5♦']), { pts: 13, kind: 'diem' }, 'từ 3 lá A chỉ 10/1');
+    assert.deepStrictEqual(H(['A♠', '5♥', '6♦']), { pts: 21, kind: 'diem' });
+    assert.deepStrictEqual(H(['K♠', '9♥', '5♦']), { pts: 24, kind: 'quac' });
+    assert.deepStrictEqual(H(['2♠', '3♥', '4♦', '5♣', '6♠']), { pts: 20, kind: 'ngulinh' });
+    assert.strictEqual(X(H(['A♠', 'A♥']), H(['A♣', 'Q♥'])), 3, 'Xì bàng ăn Xì dách ×3');
+    assert.strictEqual(X(H(['9♠', '8♥']), H(['A♣', 'Q♥'])), -2, 'thua Xì dách nhà cái ×2');
+    assert.strictEqual(X(H(['K♠', '9♥', '5♦']), H(['K♣', '9♦', '8♦'])), 0, 'cùng quắc hòa');
+    assert.strictEqual(X(H(['K♠', '9♥', '5♦']), H(['K♣', '8♦'])), -1, 'quắc thua');
+    assert.strictEqual(X(H(['K♠', '8♥']), H(['K♣', '7♦'])), 1);
+    assert.strictEqual(X(H(['K♠', '8♥']), H(['9♣', '9♦'])), 0, 'bằng điểm hòa');
+    assert.strictEqual(X(H(['2♠', '3♥', '4♦', '5♣', '6♠']), H(['K♣', 'Q♦'])), 2, 'Ngũ linh ×2');
+    assert.strictEqual(X(H(['2♠', '3♥', '4♦', '5♣', '6♠']), H(['2♣', '2♦', '3♦', '4♣', 'K♠'])), 2, 'hai Ngũ linh: ít điểm hơn thắng (20 < 21)'); }
+  // Xì dách: một ván
   g.turn = g.newTurn(); g.land(A, 5); g.afterAction();
-  assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'bet' }), null);
-  assert(g.handle(A.id, { type: 'bet', amount: 40, side: 'tai' }), 'tối thiểu 50');
-  assert(g.handle(A.id, { type: 'bet', amount: 600, side: 'tai' }), 'tối đa 500');
-  assert(g.handle(A.id, { type: 'bet', amount: 100, side: 'chan' }), 'chỉ Tài/Xỉu');
+  assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'xidach' }), null);
+  assert.strictEqual(g.turn.phase, 'xidach');
+  assert(g.handle(A.id, { type: 'xdBet', amount: 40 }), 'tối thiểu 50');
+  assert(g.handle(A.id, { type: 'xdBet', amount: 600 }), 'tối đa 500');
+  assert(g.handle(B.id, { type: 'xdBet', amount: 100 }), 'chỉ người ở ô được chơi');
   const m1 = A.money;
-  assert.strictEqual(g.handle(A.id, { type: 'bet', amount: 100, side: 'tai' }), null);
-  const r = g.betResult;
-  assert.strictEqual(r.sum, r.dice[0] + r.dice[1] + r.dice[2]);
-  assert.strictEqual(r.win, r.sum >= 11);
-  assert.strictEqual(A.money, m1 + (r.win ? 100 : -100));
-  assert.strictEqual(g.pot, r.win ? 0 : 100);
+  let ok = false;
+  for (let k = 0; k < 50 && !ok; k++) {   // ván không có Xì dách/Xì bàng ngay từ đầu
+    g.xd = null; assert.strictEqual(g.handle(A.id, { type: 'xdBet', amount: 100 }), null);
+    if (!g.xd.done) ok = true; else { A.money = m1; g.pot = 0; g.turn.pending = { kind: 'xidach', tile: 20 }; }
+  }
+  assert(ok);
+  assert.strictEqual(g.toJSON().xd.dealer[1], null, 'lá thứ 2 nhà cái úp');
+  assert.strictEqual(g.toJSON().turnMsLeft, null, 'đồng hồ lượt dừng');
+  g.xd.me = ['K♠', '5♥']; g.xd.dealer = ['10♣', '6♦']; g.xd.deck = ['9♠', '2♣'];
+  assert(g.handle(A.id, { type: 'xdStand' }), 'non 15 điểm không được dằn');
+  assert(g.handle(A.id, { type: 'skip' }), 'đang chơi không bỏ được');
+  assert.strictEqual(g.handle(A.id, { type: 'xdHit' }), null);   // rút 2 → 17
+  assert.deepStrictEqual(g.xd.me, ['K♠', '5♥', '2♣']);
+  assert.strictEqual(g.handle(A.id, { type: 'xdStand' }), null);   // nhà cái 16 rút 9 → quắc
+  assert(g.xd.done); assert.strictEqual(g.xd.result.k, 1);
+  assert.strictEqual(A.money, m1 + 100); assert.strictEqual(g.turn.phase, 'done');
+  // Xì dách: thua ×2 vào hũ, hết giờ tự rút khi non
+  g.turn = g.newTurn(); g.land(A, 5); g.afterAction(); g.pot = 0;
+  assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'xidach' }), null);
+  for (let k = 0; k < 50; k++) { g.xd = null; A.money = m1; g.pot = 0; g.turn.pending = { kind: 'xidach', tile: 20 }; g.handle(A.id, { type: 'xdBet', amount: 200 }); if (!g.xd.done) break; }
+  g.xd.me = ['2♠', '3♥']; g.xd.dealer = ['K♣', '9♦']; g.xd.deck = ['K♠', '3♣', '2♦', '4♦'];
+  for (let k = 0; k < 3; k++) assert(t1(20001));
+  assert.deepStrictEqual(g.xd.me, ['2♠', '3♥', '4♦', '2♦', '3♣'], 'hết giờ: dưới 16 tự rút');
+  assert(g.xd.done, 'đủ 5 lá tự dằn'); assert.strictEqual(g.xd.result.k, 2, 'Ngũ linh 14 điểm ×2');
+  assert.strictEqual(A.money, m1 + 400);
   // Vòng quay: mọi ô đều chạy được, tự dừng sau 5 giây
   const seen = new Set();
   for (let k = 0; k < 400 && seen.size < WHEEL.length; k++) {
@@ -71,7 +108,7 @@ function setup(opts = {}) {
     if (w.key === 'rob') assert.strictEqual(P.money, 1600);
   }
   assert.strictEqual(seen.size, WHEEL.length, 'quay đủ 8 ô');
-  console.log('✔ Ô góc: Hũ chung, Tài Xỉu, Vòng quay may mắn'); }
+  console.log('✔ Ô góc: Hũ chung, Xì dách, Vòng quay may mắn'); }
 
 // 2. Du lịch: bay qua Bắt đầu nhận 200
 { const { g, A } = setup();

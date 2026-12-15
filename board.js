@@ -215,7 +215,7 @@ const BADGES = {
   ouch: { icon: '🔥', name: 'Cháy túi', desc: 'Trả một lần tiền thuê từ 500tr' },
   jailbird: { icon: '🚔', name: 'Tù nhân gương mẫu', desc: 'Vào tù 3 lần' },
   bigHand: { icon: '🎲', name: 'Tay to', desc: 'Tung ra đôi 2 lần liền' },
-  betKing: { icon: '🃏', name: 'Thánh Tài Xỉu', desc: 'Thắng Tài Xỉu 3 lần liền' },
+  betKing: { icon: '🃏', name: 'Thần bài', desc: 'Thắng Xì dách 3 lần liền' },
   potHunter: { icon: '💰', name: 'Thợ săn hũ', desc: 'Nổ hũ được từ 100tr' },
   pawnshop: { icon: '💼', name: 'Chủ tiệm cầm đồ', desc: 'Cho bạn bè vay tiền' },
   ruthless: { icon: '🏚️', name: 'Siết nợ không thương tiếc', desc: 'Lấy đất của con nợ' },

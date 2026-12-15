@@ -20,7 +20,7 @@ const pick = a => a[rnd(a.length)];
 let finished = 0, totalTurns = 0;
 const reasons = {};
 const { PACKS } = require('../quiz');
-const seen = { corner: 0, wheel: 0, bet: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, travel: 0, buyout: 0, timeout: 0, event: 0, quiz: 0, quizJail: 0, quizWin: 0, quizChamp: 0, buildQuiz: 0, buildQuizOk: 0, jailLock: 0 };
+const seen = { corner: 0, wheel: 0, xidach: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, travel: 0, buyout: 0, timeout: 0, event: 0, quiz: 0, quizJail: 0, quizWin: 0, quizChamp: 0, buildQuiz: 0, buildQuizOk: 0, jailLock: 0 };
 
 for (let gi = 0; gi < GAMES; gi++) {
   let clock = 0;
@@ -221,7 +221,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       else assert.strictEqual(g.handle(p.id, { type: 'cardDraw' }), null);
     } else if (ph === 'corner') {
       seen.corner++;
-      const opts = ['wheel', 'bet', 'pot', 'quiz', 'skip'];
+      const opts = ['wheel', 'xidach', 'pot', 'quiz', 'skip'];
       const o = pick(opts);
       if (o === 'skip') assert.strictEqual(g.handle(p.id, { type: 'skip' }), null);
       else {
@@ -269,15 +269,22 @@ for (let gi = 0; gi < GAMES; gi++) {
       const ok = g.freeBuildTiles(p);
       if (ok.length && Math.random() < 0.8) { const i = pick(ok); const h = g.props[i].houses; assert.strictEqual(g.handle(p.id, { type: 'freeBuild', tile: i }), null); assert.strictEqual(g.props[i].houses, h + 1); }
       else assert.strictEqual(g.handle(p.id, { type: 'skip' }), null);
-    } else if (ph === 'bet') {
-      seen.bet++;
-      const amt = 50 + 10 * rnd(46);
-      if (amt <= p.money) {
-        const m0 = p.money, pot0 = g.pot;
-        assert.strictEqual(g.handle(p.id, { type: 'bet', amount: amt, side: pick(['tai', 'xiu']) }), null);
-        const r = g.betResult;
-        assert.strictEqual(p.money, m0 + (r.win ? amt : -amt)); assert.strictEqual(g.pot, pot0 + (r.win ? 0 : amt));
-      } else { assert(g.handle(p.id, { type: 'bet', amount: amt, side: 'tai' })); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
+    } else if (ph === 'xidach') {
+      if (!g.xd || g.xd.done) {
+        seen.xidach++;
+        const amt = 50 + 10 * rnd(46);
+        if (amt <= p.money) {
+          const m0 = p.money, pot0 = g.pot;
+          assert.strictEqual(g.handle(p.id, { type: 'xdBet', amount: amt }), null);
+          if (g.xd.done) { const r = g.xd.result; assert.strictEqual(p.money - m0 + (g.pot - pot0), r.k > 0 ? r.amount : 0); }
+        } else { assert(g.handle(p.id, { type: 'xdBet', amount: amt })); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
+      } else {
+        const z = g.xd, m0 = p.money, pot0 = g.pot, pts = g.toJSON().xd.meHand.pts;
+        if (Math.random() < 0.15) { clock += 20001; assert(g.tick()); }
+        else if (pts < 16 || (pts < 18 && Math.random() < 0.5)) assert.strictEqual(g.handle(p.id, { type: 'xdHit' }), null);
+        else assert.strictEqual(g.handle(p.id, { type: 'xdStand' }), null);
+        if (z.done) { const r = z.result; assert.strictEqual(p.money - m0, r.k > 0 ? r.amount : r.k < 0 ? -r.amount : 0); assert.strictEqual(g.pot - pot0, r.k < 0 ? r.amount : 0); assert(z.me.length <= 5 && z.dealer.length <= 5); }
+      }
     } else if (ph === 'travel') {
       seen.travel++;
       assert(g.handle(p.id, { type: 'travel', tile: g.turn.pending.tile }), 'không bay tới chính ô đang đứng');

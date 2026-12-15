@@ -233,12 +233,6 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
   background: #fff8e7; border: 4px solid #3b2a00; display: grid; place-items: center; font-size: 22px; }
 #wheelBox .wres { min-height: 26px; margin-top: 8px; font-size: 18px; }
 /* Tài Xỉu */
-#betBox { top: 20%; border: 3px solid #e53935; z-index: 6; }
-#betBox h4 { margin: 0 0 6px; }
-#betBox .bdice { font-size: 64px; line-height: 1; letter-spacing: 6px; }
-#betBox .bres { font-size: 18px; margin-top: 4px; }
-#betBox .win { color: #2e7d32; font-weight: 800; }
-#betBox .lose { color: #c62828; font-weight: 800; }
 #pickBox .chips button { padding: 6px 10px; }
 #pickBox .chips input { width: 90px; flex: 0 0 auto; }
 #pickBox button.big { flex: 1; font-size: 18px; font-weight: 900; }
@@ -372,6 +366,32 @@ body.quakeShake #three { animation: quake .09s 18 alternate; }
 .qzBar span { position: absolute; right: 8px; top: -1px; font: 800 12px system-ui; }
 #quizBox .muted { text-align: center; margin-top: 6px; color: #9fa8da; font-size: 13px; }
 @media (max-width: 520px) { .qzA { grid-template-columns: 1fr; } .qzQ { font-size: 16px; } }
+
+/* Xì dách */
+#xdBox { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 20, 10, .55); padding: 12px; }
+#xdBox.hidden { display: none; }
+#xdBox .xt { width: min(560px, 100%); background: radial-gradient(ellipse at 50% 40%, #2e7d32, #0b3d1a 75%); color: #fff; border: 4px solid #8d6e2f; border-radius: 22px; padding: 14px 18px; box-shadow: 0 0 0 3px #ffd54a inset, 0 10px 40px rgba(0,0,0,.5); }
+.xhead { font: 900 19px system-ui; text-align: center; color: #ffd54a; }
+.xside { margin-top: 10px; }
+.xlab { font-weight: 700; color: #c8e6c9; margin-bottom: 4px; }
+.xlab b { color: #ffd54a; }
+.xhand { display: flex; gap: 8px; min-height: 92px; }
+.xc { width: 62px; height: 88px; border-radius: 8px; background: #fff; color: #222; box-shadow: 0 3px 8px rgba(0,0,0,.45); position: relative; font: 900 22px system-ui; }
+.xc b { position: absolute; left: 7px; top: 4px; }
+.xc i { position: absolute; right: 6px; bottom: 2px; font-style: normal; font-size: 34px; }
+.xc.red { color: #d32f2f; }
+.xc.back { background: repeating-linear-gradient(45deg, #b71c1c 0 6px, #e53935 6px 12px); border: 3px solid #fff; }
+.xc.flip { animation: xcFlip .45s ease-out both; }
+@keyframes xcFlip { from { transform: rotateY(90deg) translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+.xfoot { margin-top: 12px; text-align: center; }
+.xfoot .row { justify-content: center; }
+.xwait { color: #ffd54a; font-weight: 800; }
+.xres { font: 900 22px system-ui; padding: 8px; border-radius: 12px; animation: qzBlink .4s 3; }
+.xres.win { background: #2e7d32; border: 2px solid #ffd54a; }
+.xres.lose { background: #c62828; }
+.xres.draw { background: #455a64; }
+#xdBox .muted { color: #c8e6c9; font-size: 13px; margin-top: 6px; }
+@media (max-width: 520px) { .xc { width: 50px; height: 72px; font-size: 18px; } .xc i { font-size: 26px; } .xhand { min-height: 76px; gap: 5px; } }
 
 /* Menu ô Lễ hội */
 #actions .cornerMenu { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }

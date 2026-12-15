@@ -36,7 +36,36 @@ const DEFAULT_SETTINGS = {
 const AUTO_END_MS = 3000;
 const SPIN_MS = 5000;         // xúc xắc quay tối đa 5 giây rồi tự dừng
 const SEIZE_MS = 30000;
-const BET_MIN = 50, BET_MAX = 500;
+const BET_MIN = 50, BET_MAX = 500, XD_SEC = 20;
+// Xì dách: A tính 11/10/1 khi có 2 lá, 10/1 khi từ 3 lá. Thắng/thua nhân theo bài của bên thắng.
+const XD_MULT = { xiban: 3, xidach: 2, ngulinh: 2, diem: 1, quac: 1 };
+const XD_RANK = { xiban: 4, xidach: 3, ngulinh: 2, diem: 1, quac: 0 };
+function xdHand(cards) {
+  const rk = c => c.slice(0, -1);
+  let sum = 0, aces = 0;
+  for (const c of cards) { const r = rk(c); if (r === 'A') aces++; else sum += 'JQK'.includes(r) ? 10 : Number(r); }
+  const opts = cards.length <= 2 ? [11, 10, 1] : [10, 1];
+  let tot = [sum];
+  for (let k = 0; k < aces; k++) tot = tot.flatMap(t => opts.map(v => t + v));
+  const ok = tot.filter(t => t <= 21), pts = ok.length ? Math.max(...ok) : Math.min(...tot);
+  const ten = c => ['10', 'J', 'Q', 'K'].includes(rk(c));
+  let kind = 'diem';
+  if (cards.length === 2 && aces === 2) kind = 'xiban';
+  else if (cards.length === 2 && aces === 1 && cards.some(ten)) kind = 'xidach';
+  else if (pts > 21) kind = 'quac';
+  else if (cards.length === 5) kind = 'ngulinh';
+  return { pts, kind };
+}
+// Kết quả cho người chơi: số dương = thắng ×n, âm = thua ×n, 0 = hòa
+function xdCompare(me, dl) {
+  if (me.kind === 'quac' && dl.kind === 'quac') return 0;
+  if (me.kind === 'quac') return -XD_MULT[dl.kind];
+  if (dl.kind === 'quac') return XD_MULT[me.kind];
+  if (XD_RANK[me.kind] !== XD_RANK[dl.kind]) return XD_RANK[me.kind] > XD_RANK[dl.kind] ? XD_MULT[me.kind] : -XD_MULT[dl.kind];
+  if (me.kind === 'diem') return Math.sign(me.pts - dl.pts);
+  if (me.kind === 'ngulinh') return Math.sign(dl.pts - me.pts) * 2;   // Ngũ linh gặp nhau: ít điểm hơn thắng
+  return 0;
+}
 const HELD_MAX = 2;            // giữ tối đa 2 thẻ để dành
 const HELD_TURNS = 5;          // sau 5 lượt của mình chưa mở thì tự mở       // chủ nợ có 30 giây để chọn ô đất khi con nợ quá hạn
 // Hành động làm được bất cứ lúc nào (kể cả lúc đang đấu giá, đang tung xúc xắc)
@@ -104,8 +133,8 @@ class Game {
     this.wheel = null;      // vòng quay may mắn { until, result, seq, player }
     this.wheelSeq = 0;
     this.quiz = null; this.quizSeq = 0;
-    this.betResult = null;  // kết quả Tài Xỉu gần nhất
-    this.betSeq = 0;
+    this.xd = null;         // ván Xì dách đang chơi / vừa xong
+    this.xdSeq = 0;
     this.news = [];         // tin nóng cho biểu ngữ giữa màn hình (bị bắt, trả thuê lớn, huy hiệu...)
     this.newsSeq = 0;
     this.event = null;      // sự kiện của vòng hiện tại
@@ -141,7 +170,8 @@ class Game {
   ev(key) { return this.settings.events && this.event && this.event.key === key; }
 
   resetTimer() {
-    this.turnDeadline = this.settings.turnSeconds ? this.now() + this.settings.turnSeconds * 1000 : null;
+    const paused = this.quiz || (this.xd && !this.xd.done);   // câu hỏi / Xì dách có đồng hồ riêng
+    this.turnDeadline = this.settings.turnSeconds && !paused ? this.now() + this.settings.turnSeconds * 1000 : null;
   }
 
   // ---------- Dispatcher ----------
@@ -159,7 +189,7 @@ class Game {
     if (p.bankrupt) return 'Bạn đã phá sản';
     const isCur = this.current().id === pid;
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
-      'buyout', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'bet', 'collectorShow', 'quizAnswer'];
+      'buyout', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'xdBet', 'xdHit', 'xdStand', 'collectorShow', 'quizAnswer'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
     if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt', ...ANYTIME].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.spinUntil && isCur && a.type !== 'roll' && !ANYTIME.includes(a.type)) return 'Đang tung xúc xắc, hãy bấm Dừng';
@@ -199,7 +229,9 @@ class Game {
       case 'wheelStop': err = this.wheelStop(p); break;
       case 'quizAnswer': err = this.quizAnswer(p, a.choice); break;
       case 'freeBuild': err = this.freeBuild(p, idx); break;
-      case 'bet': err = this.placeBet(p, Number(a.amount), a.side); break;
+      case 'xdBet': err = this.xdBet(p, Number(a.amount)); break;
+      case 'xdHit': err = this.xdHit(p); break;
+      case 'xdStand': err = this.xdStand(p); break;
       case 'travel': err = this.travel(p, idx); break;
       case 'bid': err = this.bid(p, Number(a.amount)); break;
       case 'holdTurn':
@@ -248,6 +280,14 @@ class Game {
     // Câu hỏi Olympia / nâng tầng: hết giờ chưa trả lời thì tính là sai
     if (this.quiz && now >= this.quiz.deadline) {
       this.quizAnswer(this.player(this.quiz.player), null);
+      this.trackMoney(); this.checkBadges();
+      return true;
+    }
+    // Xì dách hết giờ: dưới 16 thì tự rút, đủ thì dằn
+    if (this.xd && !this.xd.done && this.xd.deadline && now >= this.xd.deadline) {
+      const p = this.player(this.xd.player);
+      if (this.xdCheck(p)) this.xd = null;            // người chơi đã rời ván (phá sản...)
+      else if (xdHand(this.xd.me).pts < 16) this.xdHit(p); else this.xdStand(p);
       this.trackMoney(); this.checkBadges();
       return true;
     }
@@ -304,7 +344,7 @@ class Game {
       case 'roll': this.roll(p); break;
       case 'buy': case 'buyout': case 'travel': this.skip(p); break;
       case 'card': this.cardDraw(p); break;
-      case 'corner': case 'bet': case 'freeBuild': this.skip(p); break;
+      case 'corner': case 'xidach': case 'freeBuild': this.skip(p); break;
       case 'wheel': this.wheelStop(p); break;
       case 'done': this.endTurn(p); break;
     }
@@ -449,6 +489,7 @@ class Game {
   skip(p) {
     const pd = this.turn.pending;
     if (!pd) return 'Không có gì để bỏ qua';
+    if (pd.kind === 'xidach' && this.xd && !this.xd.done) return 'Đang chơi Xì dách, hãy Rút hoặc Dằn';
     this.turn.pending = null;
     if (pd.kind === 'buy') {
       this.addLog(`${p.name} không mua ${TILES[pd.tile].name}.`);
@@ -456,8 +497,8 @@ class Game {
       this.addLog(`${p.name} không mua lại ${TILES[pd.tile].name}.`);
     } else if (pd.kind === 'corner') {
       this.addLog(`${p.name} không chơi gì ở ô Lễ hội.`);
-    } else if (pd.kind === 'bet') {
-      this.addLog(`${p.name} không cược Tài Xỉu.`);
+    } else if (pd.kind === 'xidach') {
+      this.addLog(`${p.name} không chơi Xì dách.`);
     } else if (pd.kind === 'freeBuild') {
       this.addLog(`${p.name} bỏ lượt xây miễn phí.`);
     } else if (pd.kind === 'quiz') {
@@ -771,8 +812,8 @@ class Game {
       this.turn.pending = { kind: 'wheel', tile: pd.tile };
       this.wheel = { until: this.now() + SPIN_MS, result: null, seq: ++this.wheelSeq, player: p.id };
       this.addLog(`🎡 ${p.name} quay Vòng quay may mắn...`);
-    } else if (opt === 'bet') {
-      this.turn.pending = { kind: 'bet', tile: pd.tile };
+    } else if (opt === 'xidach') {
+      this.turn.pending = { kind: 'xidach', tile: pd.tile };
     } else if (opt === 'quiz') {
       if (!PACKS[pack]) return 'Hãy chọn mốc 40, 60 hoặc 80';
       this.quizStart(p, { mode: 'olympia', pack, total: 3, tile: pd.tile });
@@ -897,24 +938,61 @@ class Game {
     return null;
   }
 
-  // Tài (11–18) / Xỉu (3–10) với 3 xúc xắc. Thắng: ngân hàng trả bằng tiền cược. Thua: tiền vào hũ chung.
-  placeBet(p, amount, side) {
+  // ---------- Xì dách với Nhà cái (ô Lễ hội), chỉ người đứng ở ô chơi ----------
+  // Cược 50–500tr (không quá tiền mặt). Chia mỗi bên 2 lá; có Xì bàng/Xì dách thì lật bài ngay.
+  // Người chơi rút tối đa 5 lá, đủ 16 điểm mới được dằn. Nhà cái rút tới khi đủ 17 (tối đa 5 lá).
+  // Thắng: ngân hàng trả tiền cược × hệ số bài thắng. Thua: mất tiền cược × hệ số bài nhà cái, vào hũ chung.
+  xdBet(p, amount) {
     const pd = this.turn.pending;
-    if (!pd || pd.kind !== 'bet') return 'Bạn không ở bàn Tài Xỉu';
-    if (side !== 'tai' && side !== 'xiu') return 'Hãy chọn Tài hoặc Xỉu';
+    if (!pd || pd.kind !== 'xidach') return 'Bạn không ở bàn Xì dách';
+    if (this.xd && !this.xd.done) return 'Ván đang chơi';
     if (!Number.isInteger(amount) || amount < BET_MIN || amount > BET_MAX) return `Tiền cược từ ${BET_MIN}tr đến ${BET_MAX}tr`;
     if (amount > p.money) return 'Không đủ tiền mặt để cược';
-    const dice = [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6));
-    const sum = dice[0] + dice[1] + dice[2];
-    const win = side === 'tai' ? sum >= 11 : sum <= 10;
+    const deck = shuffle(['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'].flatMap(r => ['♠', '♣', '♥', '♦'].map(su => r + su)));
+    this.xd = { player: p.id, bet: amount, deck, me: [deck.pop(), deck.pop()], dealer: [deck.pop(), deck.pop()], seq: ++this.xdSeq, done: false, result: null };
+    this.turnDeadline = null;      // đồng hồ lượt tạm dừng, mỗi lần bấm có giờ riêng
+    this.addLog(`🃏 ${p.name} ngồi vào bàn Xì dách, cược ${amount}tr.`);
+    const m = xdHand(this.xd.me).kind, d = xdHand(this.xd.dealer).kind;
+    if (['xiban', 'xidach'].includes(m) || ['xiban', 'xidach'].includes(d)) return this.xdFinish(p, false);
+    this.xd.deadline = this.now() + XD_SEC * 1000;
+    return null;
+  }
+  xdCheck(p) {
+    const z = this.xd, pd = this.turn.pending;
+    if (!z || z.done || !pd || pd.kind !== 'xidach' || z.player !== p.id) return 'Bạn không đang chơi Xì dách';
+    return null;
+  }
+  xdHit(p) {
+    const err = this.xdCheck(p); if (err) return err;
+    const z = this.xd;
+    if (z.me.length >= 5) return 'Đã đủ 5 lá';
+    z.me.push(z.deck.pop());
+    const h = xdHand(z.me);
+    if (h.kind === 'quac' || z.me.length === 5 || h.pts === 21) return this.xdFinish(p, true);
+    z.deadline = this.now() + XD_SEC * 1000;
+    return null;
+  }
+  xdStand(p) {
+    const err = this.xdCheck(p); if (err) return err;
+    if (xdHand(this.xd.me).pts < 16) return 'Chưa đủ 16 điểm (non), phải rút thêm';
+    return this.xdFinish(p, true);
+  }
+  xdFinish(p, dealerPlays) {
+    const z = this.xd;
+    if (dealerPlays) while (z.dealer.length < 5 && xdHand(z.dealer).pts < 17) z.dealer.push(z.deck.pop());
+    const me = xdHand(z.me), dl = xdHand(z.dealer), k = xdCompare(me, dl), amount = Math.abs(k) * z.bet;
+    if (k > 0) p.money += amount; else if (k < 0) this.toPot(p, amount);
+    p.betStreak = k > 0 ? p.betStreak + 1 : k < 0 ? 0 : p.betStreak;
+    z.done = true; z.deadline = null; delete z.deck;
+    z.result = { me, dl, k, amount };
     this.turn.pending = null;
-    if (win) p.money += amount; else this.toPot(p, amount);
-    p.betStreak = win ? p.betStreak + 1 : 0;
-    if (amount >= 300) this.headline('bet', { player: p.id, amount, win });
+    const NAME = { xiban: 'Xì bàng', xidach: 'Xì dách', ngulinh: 'Ngũ linh', quac: 'Quắc' };
+    const desc = h => NAME[h.kind] || `${h.pts} điểm`;
+    this.addLog(`🃏 ${p.name} (${desc(me)}) gặp Nhà cái (${desc(dl)}): ${k > 0 ? `thắng ${amount}tr!` : k < 0 ? `thua ${amount}tr vào hũ chung.` : 'hòa.'}`);
+    if (amount >= 300 || Math.abs(k) >= 2) this.headline('xidach', { player: p.id, amount, k, me: me.kind, dl: dl.kind });
     if (p.betStreak >= 3) this.award(p, 'betKing');
-    this.betResult = { player: p.id, dice, sum, side, amount, win, seq: ++this.betSeq };
-    this.addLog(`🎲 ${p.name} cược ${amount}tr cửa ${side === 'tai' ? 'Tài' : 'Xỉu'}: ra ${dice.join('-')} = ${sum} (${sum >= 11 ? 'Tài' : 'Xỉu'}). ${win ? `Thắng ${amount}tr!` : `Thua, ${amount}tr vào hũ chung.`}`);
     this.afterAction();
+    this.resetTimer();
     return null;
   }
 
@@ -1765,7 +1843,9 @@ class Game {
         subj: QUIZ[this.quiz.cur.subj].name, icon: QUIZ[this.quiz.cur.subj].icon, q: this.quiz.cur.q, a: this.quiz.cur.a, last: this.quiz.last && { ...this.quiz.last, subj: QUIZ[this.quiz.last.subj].name } } : null,
       wheel: this.wheel ? { seq: this.wheel.seq, player: this.wheel.player, result: this.wheel.result,
         msLeft: this.wheel.until ? Math.max(0, this.wheel.until - now) : null } : null,
-      betResult: this.betResult,
+      xd: this.xd && (({ deck, deadline, ...z }) => ({ ...z,
+        dealer: z.done ? z.dealer : [z.dealer[0], null],
+        meHand: xdHand(z.me), msLeft: deadline ? Math.max(0, deadline - now) : null, seconds: XD_SEC }))(this.xd),
       news: this.news,
       event: this.settings.events ? this.event : null,
       buyoutPrice: this.turn.pending && this.turn.pending.kind === 'buyout' ? this.buyoutPrice(this.turn.pending.tile) : null,
@@ -1783,4 +1863,4 @@ class Game {
   }
 }
 
-module.exports = { Game, normalizeSettings, DEFAULT_SETTINGS };
+module.exports = { Game, normalizeSettings, DEFAULT_SETTINGS, xdHand, xdCompare };
