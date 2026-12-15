@@ -242,16 +242,6 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 #pickBox .chips button { padding: 6px 10px; }
 #pickBox .chips input { width: 90px; flex: 0 0 auto; }
 #pickBox button.big { flex: 1; font-size: 18px; font-weight: 900; }
-/* Gói Lễ hội giảm giá sốc */
-#pickBox .packs { display: flex; gap: 6px; margin: 8px 0 4px; justify-content: center; flex-wrap: wrap; }
-#pickBox .pack { position: relative; display: flex; flex-direction: column; align-items: center; padding: 18px 10px 6px; min-width: 104px;
-  background: #fff; border: 2px solid #e0d7bf; border-radius: 10px; }
-#pickBox .pack.sel { border-color: #e53935; background: #fff3f0; box-shadow: 0 0 0 2px #e53935; }
-#pickBox .pack .sale { position: absolute; top: -9px; left: 50%; transform: translateX(-50%) rotate(-3deg); white-space: nowrap; background: #e53935; color: #fff;
-  font-size: 10px; font-weight: 900; padding: 2px 6px; border-radius: 4px; animation: saleFlash .6s infinite alternate; }
-@keyframes saleFlash { from { background: #e53935; } to { background: #ff9800; } }
-#pickBox .pack s { color: #8a8a8a; font-size: 13px; }
-#pickBox .pack .now { color: #e53935; font-weight: 900; font-size: 20px; }
 
 /* Tin nóng: biểu ngữ giữa màn hình */
 #newsBanner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(.6); opacity: 0; z-index: 8; pointer-events: none;
@@ -382,3 +372,33 @@ body.quakeShake #three { animation: quake .09s 18 alternate; }
 .qzBar span { position: absolute; right: 8px; top: -1px; font: 800 12px system-ui; }
 #quizBox .muted { text-align: center; margin-top: 6px; color: #9fa8da; font-size: 13px; }
 @media (max-width: 520px) { .qzA { grid-template-columns: 1fr; } .qzQ { font-size: 16px; } }
+
+/* Menu ô Lễ hội */
+#actions .cornerMenu { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#actions .cornerMenu .cc { width: 112px; padding: 10px 6px 9px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: linear-gradient(180deg, #fff8e1, #ffe082); border: 2px solid #e0a800; border-radius: 14px; color: #3b2a00; transition: transform .12s; }
+#actions .cornerMenu .cc:not(:disabled):hover { transform: translateY(-3px); }
+#actions .cornerMenu .cc:disabled { opacity: 1; background: #e8e3d6; border-color: #b9b19c; color: #8a8270; filter: grayscale(1); }
+#actions .cornerMenu .cc:disabled small { color: #8a8270; }
+#actions button.ghost { background: rgba(20, 40, 30, .78); color: #fff; border: 1px solid rgba(255,255,255,.35); font-size: 14px; padding: 7px 16px; }
+#actions .cornerMenu .cc i { font-style: normal; font-size: 28px; line-height: 1.1; }
+#actions .cornerMenu .cc b { font-size: 15px; }
+#actions .cornerMenu .cc small { font-size: 12px; color: #7a5a00; }
+#actions .cornerMenu .cc.oly { background: linear-gradient(180deg, #e3f2fd, #90caf9); border-color: #1e63c4; color: #0d2b5c; }
+#actions .cornerMenu .cc.oly small { color: #1e4f99; }
+#actions .cornerMenu .ccHead { width: 100%; text-align: center; color: #fff; font-weight: 800; font-size: 16px; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+#actions .cornerMenu .cc.pack { width: 120px; color: #fff; border-color: rgba(255,255,255,.6); }
+#actions .cornerMenu .cc.pack small { color: rgba(255,255,255,.9); }
+#actions .cornerMenu .cc.p40 { background: linear-gradient(180deg, #43a047, #1b5e20); }
+#actions .cornerMenu .cc.p60 { background: linear-gradient(180deg, #fb8c00, #e65100); }
+#actions .cornerMenu .cc.p80 { background: linear-gradient(180deg, #e53935, #8e0000); }
+#actions .cornerMenu .cc .pk { font-size: 30px; font-weight: 900; }
+@media (max-width: 600px) {
+  #actions .cornerMenu { gap: 6px; }
+  #actions .cornerMenu .cc { width: 23%; min-width: 0; padding: 7px 2px; }
+  #actions .cornerMenu .cc.pack { width: 30%; }
+  #actions .cornerMenu .cc small { font-size: 11px; }
+  #actions .cornerMenu .cc .pk { font-size: 24px; }
+  #actions .cornerMenu .cc i { font-size: 22px; }
+  #actions .cornerMenu .cc b { font-size: 13px; }
+}

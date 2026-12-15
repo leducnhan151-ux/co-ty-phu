@@ -43,7 +43,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Ngân hàng cho vay** (nút 🏦) và **vay tiền bạn bè** (nút 🤲).
 - **Trao đổi** đất/tiền giữa người chơi (nút 🤝), **đấu giá** đất của mình, **tặng tiền** (nút 🎁), **biểu cảm nhanh** (😂😡😭💸👏🔥🙏😎).
 - **Ô mới:** 🎉 Lễ hội (ô 20) và 🔥 Nhà máy Gas (ô 38, công ty thứ 3 cùng Điện lực và Cấp nước).
-- **🏅 Huy hiệu thành tích** (17 loại, chỉ để khoe): Tậu đất đầu tiên, Địa chủ, Trùm khu phố, Ông trùm khách sạn, Đại gia Sài Gòn, Chủ nhà khó tính, Cháy túi, Tù nhân gương mẫu, Tay to, Thánh Tài Xỉu, Thợ săn hũ, Chủ tiệm cầm đồ, Siết nợ không thương tiếc, Mạnh thường quân, Ông bầu lễ hội, Siêu trộm, Cướp đất. Hiện ở thẻ người chơi và bảng thống kê.
+- **🏅 Huy hiệu thành tích** (16 loại, chỉ để khoe): Tậu đất đầu tiên, Địa chủ, Trùm khu phố, Ông trùm khách sạn, Đại gia Sài Gòn, Chủ nhà khó tính, Cháy túi, Tù nhân gương mẫu, Tay to, Thánh Tài Xỉu, Thợ săn hũ, Chủ tiệm cầm đồ, Siết nợ không thương tiếc, Mạnh thường quân, Siêu trộm, Cướp đất. Hiện ở thẻ người chơi và bảng thống kê.
 - **📣 Tin nóng:** biểu ngữ lớn giữa màn hình cho cả bàn khi có chuyện lớn (trả thuê từ 300tr, bị siết đất, bị mua lại đất, thắng/thua Tài Xỉu từ 300tr, phá sản, đạt huy hiệu), câu chữ đổi ngẫu nhiên.
 - **🚨 Bị bắt vào tù:** còi hú, màn hình nhấp nháy đèn xanh đỏ, biểu ngữ "BỊ BẮT!" kèm tội danh, xe công an 3D chạy tới chở quân cờ tới cổng trại giam, quản giáo đẩy vào buồng rồi cửa đóng sầm.
 - **🚔 Trại giam ở ô Tù:** buồng giam 3D có tường gạch, song sắt, cửa khóa đồng, đèn treo đung đưa, bảng hiệu "TRẠI GIAM" và bảng đen điểm danh vạch lượt 1/3, 2/3, 3/3. Ngoài mép bàn có tháp canh với đèn pha quét và đèn báo động, cùng hàng rào kẽm gai. Quản giáo đi tuần, thỉnh thoảng nhắc nhở. Tù nhân đội mũ sọc, đeo bảng số, chân kéo quả tạ xích; lúc rảnh thì lắc song sắt kêu oan (bị quản giáo thổi còi "Trật tự!"), thở dài nhớ nhà, ăn cơm tù hoặc lấy muỗng đục tường (lỗ to dần). Người ghé ô Thăm tù thì tới cửa sổ đưa cơm cho tù nhân. Ra tù mỗi cách một cảnh: tung đôi thì đào hầm chui ra ngoài hàng rào, quản giáo hô "Vượt ngục!"; nộp phạt thì tiền bay vào tay quản giáo rồi được mở cửa; thẻ ra tù thì giấy ân xá bay xuống; ở đủ 3 lượt thì cửa kẽo kẹt mở, bước ra than "3 lượt dài như 3 năm...".
@@ -89,11 +89,10 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **🎉 Thẻ Cơ hội "Đi dự Lễ hội":** đi tới ô Lễ hội (đi ngang Bắt đầu nhận 200tr) và được chọn trò ở đó.
 - **🎲 Xúc xắc khổng lồ** (khi bật Sự kiện mỗi vòng): đầu mỗi vòng có 10% xúc xắc khổng lồ rơi xuống, lăn dọc một cạnh bàn (ưu tiên cạnh có người). Ai đứng ở ô thường trên cạnh đó bị đè bẹp dí và mất 1 lượt.
 - **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.
-- **🎉 Ô góc Lễ hội (ô 20):** dừng ở đây được chọn 1 trong 5 trò (hoặc bỏ qua):
+- **🎉 Ô góc Lễ hội (ô 20):** dừng ở đây được chọn 1 trong 4 trò (hoặc bỏ qua):
   - **🎡 Vòng quay may mắn:** 8 ô đều nhau: +300tr · −200tr (vào hũ) · Xây miễn phí 1 cấp · Lấy 100tr của người giàu nhất · Bay tới ô bất kỳ · Vào tù · Thẻ ra tù · Nổ hũ. Bấm Dừng (hoặc tự dừng sau 5 giây), cả bàn cùng xem.
   - **💥 Nổ hũ:** hũ gom tiền thuế, phạt ra tù, thẻ phạt, sự kiện Thanh tra thuế và tiền thua cược. Nổ hũ thì đổ 2 xúc xắc, được nhận (tổng × 2,5%) số tiền trong hũ: thấp nhất 5% (1+1), cao nhất 30% (6+6). Phần còn lại vẫn để trong hũ.
   - **🎲 Cược Tài Xỉu:** cược 50–500tr (không quá tiền mặt), chọn Tài (11–18) hoặc Xỉu (3–10), tung 3 xúc xắc. Đúng thắng bằng tiền cược, sai thì tiền vào hũ.
-  - **🎉 Lễ hội:** mua gói giá "giảm sốc": x2 tiền thuê ~~1.000tr~~ 100tr, x3 ~~2.000tr~~ 240tr, x4 ~~3.500tr~~ 420tr, cho 1 thành phố của mình trong 3 vòng. Cả bàn chỉ có 1 lễ hội; tổ chức lễ hội mới thì lễ hội cũ mất.
   - **🏔️ Đường lên đỉnh Olympia:** chọn gói 40, 60 hoặc 80; 3 câu trắc nghiệm 4 đáp án mức lớp 12, môn ngẫu nhiên mỗi câu (Toán, Lý, Hóa, Văn, Sử; 10 câu/môn/gói, gói cao khó hơn), mỗi câu 15/20/25 giây. Cả bàn cùng xem.
 
     | Gói | Sai câu 1 | Đúng 1 rồi sai | Đúng 2 rồi sai | Đúng cả 3 |
@@ -138,5 +137,5 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | `public/fx.js` | Pháo hoa khi thắng |
 | `public/money.js` | Tiền giấy: mệnh giá 1 → 2000, màu và hình tờ tiền |
 | `public/` | Giao diện: phòng chờ, nút hành động, ngân hàng, trao đổi, đấu giá, thống kê, nhật ký, chat |
-| `test/rules.js` | Kiểm tra từng luật mới (lễ hội, du lịch, mua lại, đấu giá, trao đổi, thắng nhanh, hết giờ, giới hạn, sự kiện, thống kê) |
+| `test/rules.js` | Kiểm tra từng luật mới (ô Lễ hội, Olympia, du lịch, mua lại, đấu giá, trao đổi, thắng nhanh, hết giờ, giới hạn, sự kiện, thống kê) |
 | `test/simulate.js` | Mô phỏng nhiều ván với lựa chọn ngẫu nhiên để kiểm tra logic (`npm test`) |

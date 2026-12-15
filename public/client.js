@@ -47,7 +47,7 @@ function resetGameView() {
   prevGame = null; shownWinner = null;
   if (board3d) { board3d.renderer.setAnimationLoop(null); board3d.renderer.domElement.remove(); board3d = null; }
   lastCardSeq = -1; logKey = ''; actionsKey = '';
-  wheelUI.seq = null; wheelUI.target = null; wheelUI.done = false; newsSeen = null; newsQueue.length = 0; betSeqShown = null; festPick = null;
+  wheelUI.seq = null; wheelUI.target = null; wheelUI.done = false; newsSeen = null; newsQueue.length = 0; betSeqShown = null;
   $('wheelBox').classList.add('hidden'); $('betBox').classList.add('hidden');
   if (modal) closeModal();
   $('cardBox').classList.add('hidden');
@@ -90,12 +90,6 @@ function onTileClick(i) {
       if (confirm(`Bay tới ${BOARD.tiles[i].name}?`)) act('travel', { tile: i });
       return;
     }
-    if (pd && pd.kind === 'festival' && g.props[i] && g.props[i].owner === me.id && BOARD.tiles[i].type === 'property') {
-      const pk = BOARD.festPacks.find(x => x.mult === festPick);
-      if (!pk) { toast('Hãy chọn gói Lễ hội trước'); return; }
-      if (confirm(`Mua gói Lễ hội x${pk.mult} (${pk.price}tr) ở ${BOARD.tiles[i].name}?`)) act('festival', { tile: i, mult: pk.mult });
-      return;
-    }
     if (pd && pd.kind === 'freeBuild' && freeBuildTiles().includes(i)) {
       if (confirm(`Xây miễn phí 1 cấp ở ${BOARD.tiles[i].name}?`)) act('freeBuild', { tile: i });
       return;
@@ -109,7 +103,6 @@ function pickableTiles() {
   if (!g || !isMyTurn() || !g.turn.pending) return null;
   const pd = g.turn.pending;
   if (pd.kind === 'travel') return BOARD.tiles.map((_, i) => i).filter(i => i !== pd.tile);
-  if (pd.kind === 'festival') return myCities();
   if (pd.kind === 'freeBuild') return freeBuildTiles();
   return null;
 }
@@ -138,7 +131,6 @@ function reactToChanges(prev, g) {
   else if (!g.auction && prev.auction) play('hammer');
   if (g.trade && (!prev.trade || prev.trade.id !== g.trade.id)) play('trade');
   if (g.round !== prev.round && g.event) play('event');
-  if (g.festival !== prev.festival && g.festival != null) play('event');
 }
 
 function celebrate(g) {
@@ -335,19 +327,28 @@ function renderHud() {
         else btn(g.turn.doubles ? again : '🎲 Tung xúc xắc', () => act('rollStart'), 'primary', cur.money < 0);
       }
     } else if (ph === 'corner') {
-      btn('🎡 Vòng quay may mắn', () => act('corner', { opt: 'wheel' }), 'gold');
-      btn(`💥 Nổ hũ ${money(g.pot)} (đổ xúc xắc ăn 5–30%)`, () => act('corner', { opt: 'pot' }), 'gold', !g.pot);
-      btn('🎲 Cược Tài Xỉu', () => act('corner', { opt: 'bet' }), 'gold', cur.money < 50);
-      btn('🎉 Tổ chức Lễ hội', () => act('corner', { opt: 'festival' }), 'gold', !myCities().length);
-      if (!olyOpen) btn('🏔️ Đường lên đỉnh Olympia ▸', () => { olyOpen = true; render(); }, 'gold');
-      else {
-        for (const k of [40, 60, 80]) {
-          const P = BOARD.quizPacks[k];
-          btn(`🏔️ Gói ${k} · ${P.seconds}s/câu · tối đa ${money(P.pay[3])} + ${money(P.collect)}/người · sai câu 1 tù ${P.jail} lượt`, () => { olyOpen = false; act('corner', { opt: 'quiz', pack: k }); }, 'gold');
-        }
-        btn('‹ Quay lại', () => { olyOpen = false; render(); });
+      // Menu ô Lễ hội: lưới thẻ chọn trò; Olympia mở ra 3 gói riêng
+      const grid = document.createElement('div'); grid.className = 'cornerMenu';
+      const card = (icon, title, sub, onClick, disabled = false, cls = '') => {
+        const b = document.createElement('button');
+        b.className = 'cc ' + cls; b.disabled = disabled;
+        b.innerHTML = `<i>${icon}</i><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}`;
+        b.addEventListener('click', onClick); grid.appendChild(b);
+      };
+      if (!olyOpen) {
+        card('🎡', 'Vòng quay', 'may mắn', () => act('corner', { opt: 'wheel' }));
+        card('💥', 'Nổ hũ', money(g.pot), () => act('corner', { opt: 'pot' }), !g.pot);
+        card('🎲', 'Tài Xỉu', 'cược 50–500tr', () => act('corner', { opt: 'bet' }), cur.money < 50);
+        card('🏔️', 'Olympia', '3 câu hỏi ▸', () => { olyOpen = true; render(); }, false, 'oly');
+      } else {
+        const head = document.createElement('div'); head.className = 'ccHead'; head.textContent = '🏔️ Đường lên đỉnh Olympia · chọn gói';
+        grid.appendChild(head);
+        [[40, 'Dễ'], [60, 'Vừa'], [80, 'Khó']].forEach(([k, lv]) => card(`<span class="pk">${k}</span>`, lv, `tối đa ${money(BOARD.quizPacks[k].pay[3])}`,
+          () => { olyOpen = false; act('corner', { opt: 'quiz', pack: k }); }, false, 'pack p' + k));
       }
-      btn('Bỏ qua', () => { olyOpen = false; act('skip'); });
+      A.appendChild(grid);
+      if (olyOpen) btn('‹ Quay lại', () => { olyOpen = false; render(); }, 'ghost');
+      btn('Bỏ qua', () => { olyOpen = false; act('skip'); }, 'ghost');
     } else if (ph === 'wheel') {
       btn('⏹ Dừng vòng quay', () => act('wheelStop'), 'primary spin').id = 'wheelBtn';
     } else if (ph === 'card') {
@@ -414,7 +415,6 @@ function tickClocks() {
   let rt = `Vòng ${g.round}${st.limitRounds ? '/' + st.limitRounds : ''}`;
   if (st.limitMinutes) rt += ` · còn ${mmss(st.limitMinutes * 60000 - (g.elapsedMs + (now - stateAt)))}`;
   if (g.pot) rt += ` · 💰 Hũ ${money(g.pot)}`;
-  if (g.festival != null) rt += ` · 🎉 x${g.festivalMult} đến vòng ${g.festivalUntil}`;
   $('roundText').textContent = g.winner ? '' : rt;
   const sc = document.querySelector('#creditBox .seizeClock');
   if (sc && seizeDeadline) sc.textContent = `Còn ${Math.max(0, Math.ceil((seizeDeadline - now) / 1000))} giây, hết giờ sẽ ${seizeStage === 'choose' ? 'tự đòi tiền nếu con nợ đủ tiền mặt, không thì tự siết đất' : 'tự siết ô tương xứng nhất'}.`;
@@ -536,35 +536,27 @@ function lvName(i, h) { const ty = BOARD.tiles[i].type; return ty === 'airport' 
 const isPledged = i => (S.game.pledged || []).includes(+i);
 
 // Chọn ô cho Du lịch / Lễ hội / Xây miễn phí, và bàn cược Tài Xỉu
-let festPick = null;
 function renderPickBox(g, cur, mine) {
   const box = $('pickBox');
   const pd = g.turn.pending;
-  if (!mine || g.winner || !pd || !['travel', 'festival', 'freeBuild', 'bet'].includes(pd.kind)) { box.classList.add('hidden'); festPick = null; return; }
+  if (!mine || g.winner || !pd || !['travel', 'freeBuild', 'bet'].includes(pd.kind)) { box.classList.add('hidden'); return; }
   if (pd.kind === 'bet') return renderBetForm(box, cur);
   const kind = pd.kind;
   const opts = kind === 'travel' ? BOARD.tiles.map((t, i) => [i, t]).filter(([i]) => i !== pd.tile)
-    : (kind === 'festival' ? myCities() : freeBuildTiles()).map(i => [i, BOARD.tiles[i]]);
+    : freeBuildTiles().map(i => [i, BOARD.tiles[i]]);
   const prev = $('pickSel') ? $('pickSel').value : '';
-  const title = { travel: '✈️ Chọn nơi muốn bay tới', festival: '🎉 Lễ hội 3 vòng: chọn gói rồi chọn thành phố', freeBuild: '🏗️ Xây miễn phí 1 cấp: chọn thành phố' }[kind];
-  const packs = kind === 'festival' ? `<div class="packs">${BOARD.festPacks.map(pk => {
-    const off = Math.round((1 - pk.price / pk.was) * 100);
-    return `<button class="pack ${festPick === pk.mult ? 'sel' : ''}" data-mult="${pk.mult}" ${cur.money < pk.price ? 'disabled' : ''}>
-      <span class="sale">🔥 GIẢM GIÁ SỐC -${off}%</span><b>Tiền thuê x${pk.mult}</b>
-      <s>${money(pk.was)}</s><span class="now">${money(pk.price)}</span></button>`;
-  }).join('')}</div>` : '';
-  box.innerHTML = `<b>${title}</b>${packs}
+  const title = { travel: '✈️ Chọn nơi muốn bay tới', freeBuild: '🏗️ Xây miễn phí 1 cấp: chọn thành phố' }[kind];
+  box.innerHTML = `<b>${title}</b>
     <div class="muted">Hoặc bấm trực tiếp vào ô sáng xanh trên bàn cờ</div>
     <div class="row"><select id="pickSel">${opts.map(([i, t]) => {
       const s = g.props[i];
       const who = kind !== 'travel' ? (s.houses ? ` · ${lvName(i, s.houses)}` : '') : s && s.owner ? ` · ${playerById(s.owner).name}` : (s ? ' · chưa có chủ' : '');
       return `<option value="${i}">${esc(t.name)}${who}</option>`;
     }).join('')}</select>
-    <button class="gold" id="pickGo" ${kind === 'festival' && !festPick ? 'disabled' : ''}>${{ travel: 'Bay ✈️', festival: 'Tổ chức 🎉', freeBuild: 'Xây 🏗️' }[kind]}</button>
+    <button class="gold" id="pickGo">${{ travel: 'Bay ✈️', freeBuild: 'Xây 🏗️' }[kind]}</button>
     <button id="pickSkip">${kind === 'travel' ? 'Ở lại' : 'Bỏ qua'}</button></div>`;
   if (prev && opts.some(([i]) => String(i) === prev)) $('pickSel').value = prev;
-  box.querySelectorAll('[data-mult]').forEach(b => b.addEventListener('click', () => { festPick = Number(b.dataset.mult); renderPickBox(S.game, cur, true); }));
-  $('pickGo').addEventListener('click', () => act(kind, { tile: Number($('pickSel').value), ...(kind === 'festival' ? { mult: festPick } : {}) }));
+  $('pickGo').addEventListener('click', () => act(kind, { tile: Number($('pickSel').value) }));
   $('pickSkip').addEventListener('click', () => act('skip'));
   box.classList.remove('hidden');
 }
@@ -914,7 +906,7 @@ function tileModal(i) {
   const g = S.game;
   const s = g.props[i];
   const head = t.type === 'property' ? BOARD.groups[t.group].color : '#1d2a24';
-  let html = `<div class="mhead" style="background:${head}">${esc(t.name)}${g.festival === i ? ' 🎉' : ''}</div><div class="mcontent">`;
+  let html = `<div class="mhead" style="background:${head}">${esc(t.name)}</div><div class="mcontent">`;
 
   if (t.type === 'property') {
     html += `<div class="muted">Nhóm: ${esc(BOARD.groups[t.group].name)}</div><table>`;
@@ -925,7 +917,6 @@ function tileModal(i) {
     });
     html += `</table><div>Giá đất: <b>${money(t.price)}</b> · Mỗi cấp xây: <b>${money(t.houseCost)}</b></div>
       <div class="muted">Sở hữu cả nhóm màu, chưa xây: tiền thuê x2</div>`;
-    if (g.festival === i) html += `<div style="color:var(--accent);font-weight:700">🎉 Đang có Lễ hội: tiền thuê x${g.festivalMult} đến hết vòng ${g.festivalUntil - 1}</div>`;
   } else if (t.type === 'airport') {
     html += `<table>${[25, 50, 100, 200].map((r, k) => `<tr><td>Sở hữu ${k + 1} bến xe</td><td>${money(r)}</td></tr>`).join('')}</table>
       <div style="margin-top:4px"><b>Nâng cấp bến</b> (khi sở hữu từ 2 bến, dừng ở bến của mình được nâng 1 cấp):</div>
@@ -942,7 +933,7 @@ function tileModal(i) {
       chest: 'Rút một thẻ Khí vận.', chance: 'Rút một thẻ Cơ hội.',
       tax: `Nộp ${money(t.amount || 0)} cho ngân hàng.`,
       jail: 'Chỉ thăm tù nếu đi ngang qua. Ở tù: nộp 50tr, dùng thẻ, hoặc tung ra đôi (1 xúc xắc: ra 6).',
-      festival: 'Chọn 1 trong 4 trò: 🎡 Vòng quay may mắn · 💰 Ôm hũ chung (tiền thuế, phạt, thua cược dồn vào) · 🎲 Cược Tài Xỉu 50–500tr · 🎉 Mua gói Lễ hội giảm giá sốc (tiền thuê x2/x3/x4 trong 3 vòng ở 1 thành phố của bạn).',
+      festival: 'Chọn 1 trong 4 trò: 🎡 Vòng quay may mắn · 💥 Nổ hũ chung (tiền thuế, phạt, thua cược dồn vào) · 🎲 Cược Tài Xỉu 50–500tr · 🏔️ Đường lên đỉnh Olympia (3 câu hỏi, gói 40/60/80).',
       travel: 'Bay tới bất kỳ ô nào trên bàn cờ (đi qua Bắt đầu vẫn nhận 200tr).',
       gotojail: 'Vào tù ngay lập tức, không được nhận 200tr.',
     };

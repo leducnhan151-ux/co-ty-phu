@@ -12,28 +12,16 @@ function setup(opts = {}) {
   return { g, A, B, C, tick: ms => { clock += ms; return g.tick(); } };
 }
 
-// 1. Ô góc 20: chọn 1 trong 4 trò. Lễ hội mua gói x2/x3/x4 giá giảm sốc, kéo dài 3 vòng
-{ const { g, A, B } = setup();
-  const { FEST_PACKS } = require('../board');
+// 1. Ô góc 20: 4 trò (Vòng quay, Nổ hũ, Tài Xỉu, Olympia); không còn mua gói Lễ hội
+{ const { g, A } = setup();
   A.pos = 20; g.land(A, 5); g.afterAction();
   assert.strictEqual(g.turn.phase, 'corner');
-  assert(g.handle(A.id, { type: 'corner', opt: 'festival' }), 'chưa có thành phố thì không tổ chức được');
-  assert(g.handle(A.id, { type: 'corner', opt: 'pot' }), 'hũ trống thì không ôm được');
   g.props[39].owner = A.id;
-  assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'festival' }), null);
-  assert.strictEqual(g.turn.phase, 'festival');
-  assert(g.handle(A.id, { type: 'festival', tile: 37, mult: 3 }), 'không tổ chức ở đất người khác');
-  assert(g.handle(A.id, { type: 'festival', tile: 39, mult: 5 }), 'không có gói x5');
-  const m0 = A.money;
-  assert.strictEqual(g.handle(A.id, { type: 'festival', tile: 39, mult: 3 }), null);
-  assert.strictEqual(A.money, m0 - FEST_PACKS[1].price);
-  assert(FEST_PACKS.every(x => x.was >= x.price * 5), 'giá gốc phải cao vọt để giảm sốc');
-  assert.strictEqual(g.rentFor(39, 7), 150); // 50 x3
-  assert.strictEqual(g.festivalUntil, g.round + 3);
-  g.round = g.festivalUntil - 1; g.startRound(); assert.strictEqual(g.festival, 39, 'còn hạn');
-  g.round = g.festivalUntil; g.startRound(); assert.strictEqual(g.festival, null, 'hết 3 vòng thì tắt');
-  assert.strictEqual(g.rentFor(39, 7), 50);
-  console.log('✔ Ô góc: Lễ hội mua gói giảm sốc, x3 tiền thuê, hết 3 vòng'); }
+  assert(g.handle(A.id, { type: 'corner', opt: 'festival' }), 'đã bỏ Tổ chức Lễ hội');
+  assert(g.handle(A.id, { type: 'corner', opt: 'pot' }), 'hũ trống thì không ôm được');
+  assert(g.handle(A.id, { type: 'festival', tile: 39, mult: 2 }), 'không còn hành động mua gói Lễ hội');
+  assert.strictEqual(g.toJSON().festival, undefined);
+  console.log('✔ Ô góc: 4 trò, đã bỏ Tổ chức Lễ hội'); }
 
 // 1b. Hũ chung, Tài Xỉu, Vòng quay
 { const { g, A, B, C } = setup();

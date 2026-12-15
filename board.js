@@ -150,13 +150,6 @@ const WHEEL = [
   { key: 'jailCard', short: 'Ra tù', icon: '🔓', label: 'Thẻ ra tù', color: '#00897b' },
   { key: 'pot', short: 'Nổ hũ', icon: '💥', label: 'Nổ hũ chung (đổ xúc xắc ăn 5–30%)', color: '#fdd835' },
 ];
-// Gói Lễ hội: giá gốc "nổ" thật cao rồi giảm giá sốc
-const FEST_PACKS = [
-  { mult: 2, was: 1000, price: 100 },
-  { mult: 3, was: 2000, price: 240 },
-  { mult: 4, was: 3500, price: 420 },
-];
-
 // Người đòi nợ thuê: đi theo con nợ, cuối mỗi vòng tự thu 10% tổng nợ.
 // lines: câu đòi nợ khi con nợ mua đất, xây nhà hoặc nhận tiền (chỉ để vui)
 // jail: câu chửi giọng Bắc khi con nợ bị bắt vào tù; whine: than vãn khi đứng chờ ngoài tù
@@ -227,9 +220,8 @@ const BADGES = {
   pawnshop: { icon: '💼', name: 'Chủ tiệm cầm đồ', desc: 'Cho bạn bè vay tiền' },
   ruthless: { icon: '🏚️', name: 'Siết nợ không thương tiếc', desc: 'Lấy đất của con nợ' },
   generous: { icon: '🎁', name: 'Mạnh thường quân', desc: 'Tặng bạn bè tổng cộng 300tr' },
-  festivalBoss: { icon: '🎉', name: 'Ông bầu lễ hội', desc: 'Mua gói Lễ hội x4' },
   thief: { icon: '🦹', name: 'Siêu trộm', desc: 'Vòng quay cho lấy tiền người giàu nhất' },
   raider: { icon: '🔁', name: 'Cướp đất', desc: 'Mua lại đất của người khác' },
 };
 
-module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS };
+module.exports = { TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, BADGES, COLLECTORS, SHOW_LEVELS };

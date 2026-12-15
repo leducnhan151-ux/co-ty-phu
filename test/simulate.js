@@ -20,7 +20,7 @@ const pick = a => a[rnd(a.length)];
 let finished = 0, totalTurns = 0;
 const reasons = {};
 const { PACKS } = require('../quiz');
-const seen = { corner: 0, wheel: 0, bet: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, festival: 0, travel: 0, buyout: 0, timeout: 0, event: 0, quiz: 0, quizJail: 0, quizWin: 0, quizChamp: 0, buildQuiz: 0, buildQuizOk: 0, jailLock: 0 };
+const seen = { corner: 0, wheel: 0, bet: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, travel: 0, buyout: 0, timeout: 0, event: 0, quiz: 0, quizJail: 0, quizWin: 0, quizChamp: 0, buildQuiz: 0, buildQuizOk: 0, jailLock: 0 };
 
 for (let gi = 0; gi < GAMES; gi++) {
   let clock = 0;
@@ -219,23 +219,13 @@ for (let gi = 0; gi < GAMES; gi++) {
       if (p.heldCards.length >= 2) assert(g.handle(p.id, { type: 'cardKeep' }), 'giữ tối đa 2 thẻ');
       if (p.heldCards.length < 2 && Math.random() < 0.4) { assert.strictEqual(g.handle(p.id, { type: 'cardKeep' }), null); seen.kept++; }
       else assert.strictEqual(g.handle(p.id, { type: 'cardDraw' }), null);
-    } else if (ph === 'festival') {
-      seen.festival++;
-      const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id && TILES[i].type === 'property');
-      assert(mine.length, 'lễ hội chỉ hỏi khi có thành phố');
-      assert(g.handle(p.id, { type: 'festival', tile: 5 }), 'bến xe không tổ chức lễ hội được');
-      const pack = pick([2, 3, 4]);
-      const price = { 2: 100, 3: 240, 4: 420 }[pack];
-      if (p.money >= price) { assert.strictEqual(g.handle(p.id, { type: 'festival', tile: pick(mine), mult: pack }), null); assert.strictEqual(g.festivalMult, pack); }
-      else { assert(g.handle(p.id, { type: 'festival', tile: pick(mine), mult: pack }), 'không đủ tiền'); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
     } else if (ph === 'corner') {
       seen.corner++;
-      const opts = ['wheel', 'bet', 'festival', 'pot', 'quiz', 'skip'];
+      const opts = ['wheel', 'bet', 'pot', 'quiz', 'skip'];
       const o = pick(opts);
       if (o === 'skip') assert.strictEqual(g.handle(p.id, { type: 'skip' }), null);
       else {
-        const hasCity = Object.keys(g.props).some(i => g.props[i].owner === p.id && TILES[i].type === 'property');
-        const ok = o === 'pot' ? g.pot > 0 : o === 'festival' ? hasCity : true;
+        const ok = o === 'pot' ? g.pot > 0 : true;
         const pot0 = g.pot, m0 = p.money;
         const r = g.handle(p.id, { type: 'corner', opt: o, pack: pick([40, 60, 80]) });
         if (ok) assert.strictEqual(r, null); else { assert(r); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }

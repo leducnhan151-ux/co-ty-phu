@@ -1223,7 +1223,6 @@ export class Board3D {
     this.updateBuildings(game);
     this.updateDice(game);
     this.moneyEffects(game);
-    this.updateFestival(game);
     this.updatePot(game);
     this.bankFx.onGame(game);
     this.jailFx.onGame(game);
@@ -1438,26 +1437,6 @@ export class Board3D {
     group.quaternion.copy(q0);
     this.scene.add(group);
     this.cardAnim = { group, t: 0, start: performance.now(), from, lift, q0, to: new THREE.Vector3() };
-  }
-
-  updateFestival(game) {
-    if (!this.festivalMark) {
-      const g = new THREE.Group();
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 40), mat('#ffd54a', { emissive: '#8a6a00' }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🎉') }));
-      sp.scale.set(0.6, 0.6, 0.6); sp.position.y = 1.5;
-      g.add(ring, sp);
-      g.userData.sprite = sp;
-      this.scene.add(g);
-      this.festivalMark = g;
-    }
-    const f = game.festival;
-    this.festivalMark.visible = f != null && !!game.props[f] && !!game.props[f].owner;
-    if (this.festivalMark.visible) {
-      const g = tileGeom(f);
-      this.festivalMark.position.set(g.cx + g.n[0] * 0.58, 0, g.cz + g.n[1] * 0.58);
-    }
   }
 
   // ---------- Bị bắt: xe công an chạy tới, chở quân cờ vào tù, song sắt sập xuống ----------
@@ -1864,10 +1843,6 @@ export class Board3D {
       if (k >= 1) { this.scene.remove(f.obj); return false; }
       return true;
     });
-    if (this.festivalMark && this.festivalMark.visible) {
-      this.festivalMark.userData.sprite.position.y = 1.4 + Math.sin(time * 3) * 0.12;
-      this.festivalMark.rotation.y += dt;
-    }
 
     // Camera theo quân cờ đang di chuyển
     if (this.follow && !this.userMovedCamera && this.home) {

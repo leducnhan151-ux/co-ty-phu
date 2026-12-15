@@ -1,5 +1,5 @@
 'use strict';
-const { TILES, GROUPS, CHANCE, CHEST, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, FEST_PACKS, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
+const { TILES, GROUPS, CHANCE, CHEST, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
 const { QUIZ, PACKS, BUILD_PACK, QUIZ_REVEAL_MS } = require('./quiz');
 
 const START_MONEY = 1500;
@@ -36,7 +36,6 @@ const DEFAULT_SETTINGS = {
 const AUTO_END_MS = 3000;
 const SPIN_MS = 5000;         // xúc xắc quay tối đa 5 giây rồi tự dừng
 const SEIZE_MS = 30000;
-const FEST_ROUNDS = 3;          // Lễ hội kéo dài 3 vòng
 const BET_MIN = 50, BET_MAX = 500;
 const HELD_MAX = 2;            // giữ tối đa 2 thẻ để dành
 const HELD_TURNS = 5;          // sau 5 lượt của mình chưa mở thì tự mở       // chủ nợ có 30 giây để chọn ô đất khi con nợ quá hạn
@@ -101,9 +100,6 @@ class Game {
     this.log = [];
     this.winner = null;
     this.winReason = '';
-    this.festival = null;   // ô đang có lễ hội
-    this.festivalMult = 2;  // tiền thuê x2/x3/x4 theo gói đã mua
-    this.festivalUntil = null; // hết hạn đầu vòng này
     this.pot = 0;           // hũ tiền chung (thuế, phạt, thẻ phạt, thua cược)
     this.wheel = null;      // vòng quay may mắn { until, result, seq, player }
     this.wheelSeq = 0;
@@ -163,7 +159,7 @@ class Game {
     if (p.bankrupt) return 'Bạn đã phá sản';
     const isCur = this.current().id === pid;
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
-      'buyout', 'festival', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'bet', 'collectorShow', 'quizAnswer'];
+      'buyout', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'bet', 'collectorShow', 'quizAnswer'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
     if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt', ...ANYTIME].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.spinUntil && isCur && a.type !== 'roll' && !ANYTIME.includes(a.type)) return 'Đang tung xúc xắc, hãy bấm Dừng';
@@ -199,7 +195,6 @@ class Game {
       case 'repay': err = this.repay(p, Number(a.amount)); break;
       case 'bankrupt': err = this.declareBankrupt(p); break;
       case 'buyout': err = this.doBuyout(p); break;
-      case 'festival': err = this.holdFestival(p, idx, Number(a.mult)); break;
       case 'corner': err = this.cornerPick(p, a.opt, Number(a.pack)); break;
       case 'wheelStop': err = this.wheelStop(p); break;
       case 'quizAnswer': err = this.quizAnswer(p, a.choice); break;
@@ -307,7 +302,7 @@ class Game {
     if (p.money < 0) { this.declareBankrupt(p); this.resetTimer(); return; }
     switch (this.turn.phase) {
       case 'roll': this.roll(p); break;
-      case 'buy': case 'buyout': case 'festival': case 'travel': this.skip(p); break;
+      case 'buy': case 'buyout': case 'travel': this.skip(p); break;
       case 'card': this.cardDraw(p); break;
       case 'corner': case 'bet': case 'freeBuild': this.skip(p); break;
       case 'wheel': this.wheelStop(p); break;
@@ -459,8 +454,6 @@ class Game {
       this.addLog(`${p.name} không mua ${TILES[pd.tile].name}.`);
     } else if (pd.kind === 'buyout') {
       this.addLog(`${p.name} không mua lại ${TILES[pd.tile].name}.`);
-    } else if (pd.kind === 'festival') {
-      this.addLog(`${p.name} không tổ chức lễ hội.`);
     } else if (pd.kind === 'corner') {
       this.addLog(`${p.name} không chơi gì ở ô Lễ hội.`);
     } else if (pd.kind === 'bet') {
@@ -563,10 +556,6 @@ class Game {
     this.runCollectors();
     this.collectDueCredits();
     this.collectBankLoans();
-    if (this.festival != null && this.festivalUntil != null && this.round >= this.festivalUntil) {
-      this.addLog(`🎉 Lễ hội ở ${TILES[this.festival].name} đã kết thúc.`);
-      this.festival = null; this.festivalUntil = null;
-    }
     if (!this.settings.events) { this.event = null; return; }
     if (Math.random() < BIG_DIE_CHANCE) this.rollBigDie();
     let def;
@@ -644,7 +633,7 @@ class Game {
         if (s.mortgaged) { this.addLog(`${t.name} đang thế chấp, không phải trả tiền thuê.`); return; }
         const owner = this.player(s.owner);
         const rent = this.rentFor(p.pos, dice);
-        this.addLog(`💸 ${p.name} trả ${rent}tr tiền thuê ${t.name} cho ${owner.name}${this.festival === p.pos ? ` (đang có lễ hội x${this.festivalMult})` : ''}.`);
+        this.addLog(`💸 ${p.name} trả ${rent}tr tiền thuê ${t.name} cho ${owner.name}.`);
         this.pay(p, rent, owner);
         p.stats.rentPaid += rent;
         owner.stats.rentGot += rent;
@@ -671,7 +660,7 @@ class Game {
         this.sendToJail(p, 'Lảng vảng gần đồn công an');
         return;
       case 'festival':
-        // Ô góc giải trí: chọn Vòng quay / Ôm hũ / Tài Xỉu / Lễ hội
+        // Ô góc giải trí: chọn Vòng quay / Nổ hũ / Tài Xỉu / Olympia
         this.turn.pending = { kind: 'corner', tile: p.pos };
         return;
       case 'travel':
@@ -788,9 +777,6 @@ class Game {
       if (!PACKS[pack]) return 'Hãy chọn mốc 40, 60 hoặc 80';
       this.quizStart(p, { mode: 'olympia', pack, total: 3, tile: pd.tile });
       this.addLog(`🏔️ ${p.name} leo Đường lên đỉnh Olympia, chọn gói ${pack} điểm!`);
-    } else if (opt === 'festival') {
-      if (!this.tilesOf(p.id).some(i => TILES[i].type === 'property')) return 'Bạn chưa có thành phố nào để tổ chức';
-      this.turn.pending = { kind: 'festival', tile: pd.tile };
     } else return 'Lựa chọn không hợp lệ';
     this.afterAction();
     return null;
@@ -927,23 +913,6 @@ class Game {
     if (p.betStreak >= 3) this.award(p, 'betKing');
     this.betResult = { player: p.id, dice, sum, side, amount, win, seq: ++this.betSeq };
     this.addLog(`🎲 ${p.name} cược ${amount}tr cửa ${side === 'tai' ? 'Tài' : 'Xỉu'}: ra ${dice.join('-')} = ${sum} (${sum >= 11 ? 'Tài' : 'Xỉu'}). ${win ? `Thắng ${amount}tr!` : `Thua, ${amount}tr vào hũ chung.`}`);
-    this.afterAction();
-    return null;
-  }
-
-  holdFestival(p, idx, mult) {
-    const pd = this.turn.pending;
-    if (!pd || pd.kind !== 'festival') return 'Bạn không ở ô Lễ hội';
-    const pack = FEST_PACKS.find(x => x.mult === (mult || 2));
-    if (!pack) return 'Gói lễ hội không hợp lệ';
-    const s = this.props[idx];
-    if (!s || TILES[idx].type !== 'property' || s.owner !== p.id) return 'Hãy chọn một thành phố của bạn';
-    if (p.money < pack.price) return 'Không đủ tiền mua gói lễ hội này';
-    p.money -= pack.price;
-    if (pack.mult === 4) this.award(p, 'festivalBoss');
-    this.festival = idx; this.festivalMult = pack.mult; this.festivalUntil = this.round + FEST_ROUNDS;
-    this.turn.pending = null;
-    this.addLog(`🎉 ${p.name} mua gói Lễ hội x${pack.mult} (giá gốc ${pack.was}tr, 🔥 giảm sốc còn ${pack.price}tr) ở ${TILES[idx].name}: tiền thuê x${pack.mult} trong ${FEST_ROUNDS} vòng!`);
     this.afterAction();
     return null;
   }
@@ -1347,7 +1316,6 @@ class Game {
     if (!pd) return;
     const cur = this.current();
     const stale = (pd.kind === 'buyout' && (!this.props[pd.tile] || this.props[pd.tile].owner === cur.id)) ||
-      (pd.kind === 'festival' && !this.tilesOf(cur.id).some(i => TILES[i].type === 'property')) ||
       (pd.kind === 'freeBuild' && !this.freeBuildTiles(cur).length);
     if (!stale) return;
     this.turn.pending = null;
@@ -1490,7 +1458,6 @@ class Game {
     } else {
       rent = [4, 10, 20][this.utilCount(s.owner) - 1] * dice * UTIL_MULT[s.houses || 0];   // có 1/2/3 công ty
     }
-    if (this.festival === idx) rent *= this.festivalMult;
     return Math.round(rent);
   }
 
@@ -1786,9 +1753,6 @@ class Game {
       credits: this.credits,
       creditReq: this.creditReq,
       seizures: this.seizures.map(z => ({ ...z, msLeft: Math.max(0, z.endsAt - now) })),
-      festival: this.festival,
-      festivalMult: this.festivalMult,
-      festivalUntil: this.festivalUntil,
       pot: this.pot,
       potRoll: this.potRoll,
       quake: this.quake,
