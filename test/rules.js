@@ -578,8 +578,9 @@ function setup(opts = {}) {
 { const { QUIZ, PACKS } = require('../quiz');
   for (const k of ['toan', 'ly', 'hoa', 'van', 'su']) for (const pk of [40, 60, 80])
     assert(QUIZ[k].qs[pk].length >= 10 && QUIZ[k].qs[pk].every(q => q.length === 5 && new Set(q.slice(1)).size === 4), `đề ${k} ${pk}`);
-  assert.deepStrictEqual([40, 60, 80].map(k => PACKS[k].pay[3]), [450, 650, 850]);
-  assert.deepStrictEqual([40, 60, 80].map(k => PACKS[k].collect), [100, 200, 400]);
+  assert.deepStrictEqual([40, 60, 80].map(k => PACKS[k].pay[3]), [450, 650, 700]);
+  assert.deepStrictEqual([40, 60, 80].map(k => PACKS[k].collect), [100, 200, 300]);
+  assert.deepStrictEqual([40, 60, 80].map(k => PACKS[k].fine), [0, 0, 150]);
   assert.deepStrictEqual([40, 60, 80].map(k => PACKS[k].jail), [2, 3, 4]);
   const play = (pack, answers) => {
     const t = setup(), { g, A, B, C } = t;
@@ -610,11 +611,12 @@ function setup(opts = {}) {
     assert.strictEqual(g.handle(A.id, { type: 'roll' }), null); Math.random = orig;
     assert(!A.inJail && A.jailLock === 0 && A.money >= m, 'ngồi đủ 2 lượt thì ra, không mất tiền'); }
   r = play(80, ['time']); assert(r.A.inJail && r.A.jailLock === 4, 'hết giờ câu 1 gói 80: tù 4 lượt');
+  assert.strictEqual(r.gain, -150, 'gói 80 sai câu 1 mất thêm 150tr'); assert.strictEqual(r.g.pot, 150, 'tiền phạt vào hũ');
   r = play(40, [true, false]); assert(!r.A.inJail); assert.strictEqual(r.gain, 100);
   r = play(60, [true, true, 'time']); assert.strictEqual(r.gain, 300, 'đúng 2 câu gói 60: 300tr'); assert(!r.A.inJail);
-  r = play(80, [true, true, true]); assert.strictEqual(r.gain, 850 + 2 * 400); assert.strictEqual(r.lostB, 400); assert.strictEqual(r.lostC, 400);
+  r = play(80, [true, true, true]); assert.strictEqual(r.gain, 700 + 2 * 300); assert.strictEqual(r.lostB, 300); assert.strictEqual(r.lostC, 300);
   assert(!r.g.quiz && r.g.turn.phase !== 'quiz');
-  assert(r.g.news.some(n => n.kind === 'quiz' && n.right === 3 && n.amount === 850 && n.collect === 400));
+  assert(r.g.news.some(n => n.kind === 'quiz' && n.right === 3 && n.amount === 700 && n.collect === 300));
   console.log('✔ Đường lên đỉnh Olympia: gói 40/60/80, tù N lượt, mốc tiền, thu tiền quán quân'); }
 
 // 25. Nâng tầng khách sạn (từ vòng 100) phải trả lời đúng 1 câu; sai thì không xây, không mất tiền, lượt này không thử lại

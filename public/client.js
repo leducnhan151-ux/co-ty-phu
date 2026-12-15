@@ -694,7 +694,7 @@ function newsText(n) {
       const L = n.last, ans = L ? `Câu ${L.seq} (${esc(L.subj)}): đáp án đúng là <b>${'ABCD'[L.correct]}. ${esc(L.a[L.correct])}</b>` : '';
       if (n.mode === 'build') return L.ok ? { cls: 'good', big: `🧠 ${p} trả lời đúng, nâng tầng ${esc(BOARD.tiles[n.tile].name)}! 🏗️`, small: ans }
         : { cls: 'bad', big: `🧠 ${p} trả lời sai, chưa được nâng tầng ${esc(BOARD.tiles[n.tile].name)}`, small: ans };
-      if (n.right === 0) return { cls: 'jail', big: `🏔️ ${p} trượt câu 1 Olympia gói ${n.pack} → tù ${n.jail} lượt! 🚔`, small: ans };
+      if (n.right === 0) return { cls: 'jail', big: `🏔️ ${p} trượt câu 1 Olympia gói ${n.pack} → tù ${n.jail} lượt${n.fine ? ` + phạt ${money(n.fine)}` : ''}! 🚔`, small: ans };
       if (n.right === 3) return { cls: 'good', big: `🏆 ${p} chinh phục đỉnh Olympia gói ${n.pack}! +${money(n.amount)}`, small: `Mỗi người mừng quán quân ${money(n.collect)} 🎉` };
       return { cls: 'good', big: `🏔️ ${p} đúng ${n.right}/3 câu Olympia gói ${n.pack} · +${money(n.amount)}`, small: ans };
     }
@@ -1338,7 +1338,7 @@ function renderQuiz(g) {
     const no = reveal ? z.last.seq : z.step + 1;
     const P = z.rules, build = z.mode === 'build';
     const rungs = build ? [['1 câu hỏi', `đúng → nâng ${esc(lvName(z.tile, z.level))}`]]
-      : [['Câu 1', `đúng: ${money(P.pay[1])} · sai: 🚔 tù ${P.jail} lượt`], ['Câu 2', `đúng: ${money(P.pay[2])}`], ['Câu 3', `đúng: ${money(P.pay[3])} + ${money(P.collect)}/người`]];
+      : [['Câu 1', `đúng: ${money(P.pay[1])} · sai: 🚔 tù ${P.jail} lượt${P.fine ? ` −${money(P.fine)}` : ''}`], ['Câu 2', `đúng: ${money(P.pay[2])}`], ['Câu 3', `đúng: ${money(P.pay[3])} + ${money(P.collect)}/người`]];
     const ladder = rungs
       .map(([a, b], k) => `<div class="${k + 1 === no ? 'on' : k + 1 < no ? 'done' : ''}"><b>${a}</b><span>${b}</span></div>`).join('');
     box.innerHTML = `<div class="qz">

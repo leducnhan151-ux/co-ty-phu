@@ -99,7 +99,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
     |---|---|---|---|---|
     | 40 | tù 2 lượt | +100tr | +200tr | +450tr, mỗi người mừng 100tr |
     | 60 | tù 3 lượt | +150tr | +300tr | +650tr, mỗi người mừng 200tr |
-    | 80 | tù 4 lượt | +200tr | +400tr | +850tr, mỗi người mừng 400tr |
+    | 80 | tù 4 lượt, mất 150tr | +200tr | +400tr | +700tr, mỗi người mừng 300tr |
 
     Tù Olympia phải ngồi đủ lượt: không nộp tiền, không dùng thẻ ra tù, tung đôi cũng không ra; đủ lượt thì ra miễn phí.
 - **✈️ Bay (từ Vòng quay may mắn):** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.

@@ -829,7 +829,8 @@ class Game {
       }
     } else if (right === 0) {
       this.addLog(`🏔️ ${p.name} ${choice == null ? 'hết giờ' : 'trả lời sai'} ngay câu 1 Olympia.`);
-      this.headline('quiz', { ...res, amount: 0, jail: P.jail });
+      this.headline('quiz', { ...res, amount: 0, jail: P.jail, fine: P.fine });
+      if (P.fine) { this.addLog(`${p.name} nộp phạt ${P.fine}tr vào hũ.`); this.toPot(p, P.fine); }
       this.sendToJail(p, `Trượt câu 1 Đường lên đỉnh Olympia (${P.jail} lượt)`);
       p.jailLock = P.jail;
     } else {

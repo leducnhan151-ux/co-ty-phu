@@ -250,7 +250,7 @@ for (let gi = 0; gi < GAMES; gi++) {
         }
       } else if (!g.quiz) {
         const ok = z.last.ok, k = z.step;
-        if (k === 0) { seen.quizJail++; assert(p.inJail && p.jailLock === P.jail, 'sai câu 1 phải vào tù N lượt'); assert.strictEqual(p.money, m0); }
+        if (k === 0) { seen.quizJail++; assert(p.inJail && p.jailLock === P.jail, 'sai câu 1 phải vào tù N lượt'); assert.strictEqual(p.money, m0 - P.fine); }
         else if (k < 3) { seen.quizWin++; assert.strictEqual(p.money, m0 + P.pay[k], 'thưởng Olympia'); }
         else {
           seen.quizChamp++;

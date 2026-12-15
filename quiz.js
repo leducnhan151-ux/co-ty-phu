@@ -194,11 +194,12 @@ const QUIZ = {
   } },
 };
 
-// 3 mốc Olympia: thời gian mỗi câu, tiền theo số câu đúng [0, 1, 2, 3], tiền thu mỗi người khi đúng cả 3, số lượt ngồi tù khi sai câu 1
+// 3 mốc Olympia: thời gian mỗi câu, tiền theo số câu đúng [0, 1, 2, 3], tiền thu mỗi người khi đúng cả 3,
+// số lượt ngồi tù khi sai câu 1, tiền phạt thêm khi sai câu 1 (vào hũ chung)
 const PACKS = {
-  40: { seconds: 15, pay: [0, 100, 200, 450], collect: 100, jail: 2 },
-  60: { seconds: 20, pay: [0, 150, 300, 650], collect: 200, jail: 3 },
-  80: { seconds: 25, pay: [0, 200, 400, 850], collect: 400, jail: 4 },
+  40: { seconds: 15, pay: [0, 100, 200, 450], collect: 100, jail: 2, fine: 0 },
+  60: { seconds: 20, pay: [0, 150, 300, 650], collect: 200, jail: 3, fine: 0 },
+  80: { seconds: 25, pay: [0, 200, 400, 700], collect: 300, jail: 4, fine: 150 },
 };
 const BUILD_PACK = 60;         // câu hỏi khi nâng tầng khách sạn
 const QUIZ_REVEAL_MS = 1800;   // hiện đáp án câu trước trước khi sang câu sau
