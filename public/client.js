@@ -539,7 +539,7 @@ const isPledged = i => (S.game.pledged || []).includes(+i);
 function renderPickBox(g, cur, mine) {
   const box = $('pickBox');
   const pd = g.turn.pending;
-  if (!mine || g.winner || !pd || !['travel', 'freeBuild', 'xidach'].includes(pd.kind) || (pd.kind === 'xidach' && g.xd && !g.xd.done)) { box.classList.add('hidden'); return; }
+  if (!mine || g.winner || !pd || !['travel', 'freeBuild', 'xidach'].includes(pd.kind) || (pd.kind === 'xidach' && g.xd && g.xd.stage !== 'done')) { box.classList.add('hidden'); return; }
   if (pd.kind === 'xidach') return renderBetForm(box, cur);
   const kind = pd.kind;
   const opts = kind === 'travel' ? BOARD.tiles.map((t, i) => [i, t]).filter(([i]) => i !== pd.tile)
@@ -564,11 +564,11 @@ function renderPickBox(g, cur, mine) {
 function renderBetForm(box, cur) {
   const prev = $('betAmt') ? $('betAmt').value : '100';
   const max = Math.min(500, cur.money);
-  box.innerHTML = `<b>🃏 Xì dách với Nhà cái: cược 50–500tr</b>
-    <div class="muted">Xì bàng ×3 · Xì dách ×2 · Ngũ linh ×2 · thường ×1. Nhà cái thắng cũng ăn theo hệ số bài nhà cái.</div>
+  box.innerHTML = `<b>🃏 Mở sới Xì dách: cược 50–500tr</b>
+    <div class="muted">Cả bàn được mời vào, ai cao điểm nhất ăn hết tiền cược. Không ai vào thì đánh với Nhà cái (Xì bàng ×3 · Xì dách ×2 · Ngũ linh ×2).</div>
     <div class="row chips">${[50, 100, 200, 500].map(v => `<button data-v="${v}" ${v > cur.money ? 'disabled' : ''}>${v}tr</button>`).join('')}
       <input id="betAmt" type="number" min="50" max="${max}" step="10" value="${prev}"></div>
-    <div class="row"><button class="gold big" id="betGo">🃏 Chia bài</button><button id="pickSkip">Bỏ qua</button></div>`;
+    <div class="row"><button class="gold big" id="betGo">🃏 Mở sới</button><button id="pickSkip">Bỏ qua</button></div>`;
   box.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => { $('betAmt').value = b.dataset.v; }));
   $('betGo').addEventListener('click', () => act('xdBet', { amount: Math.floor(Number($('betAmt').value)) }));
   $('pickSkip').addEventListener('click', () => act('skip'));
@@ -644,6 +644,7 @@ function processNews(g) {
   const maxSeq = g.news.length ? g.news[g.news.length - 1].seq : 0;
   if (newsSeen === null || !prevGame) { newsSeen = maxSeq; return; } // vừa vào trang: không chiếu lại tin cũ
   for (const n of g.news) if (n.seq > newsSeen) {
+    if (n.kind === 'xidach') { setTimeout(() => { newsQueue.push(n); if (!processNews.busy) showNextNews(); }, 4000); continue; }   // chờ lật bài xong, không lộ kết quả
     newsQueue.push(n);
     if (n.kind === 'jail' && board3d) board3d.arrest(n.player, n.from);
     if (n.kind === 'eat' && board3d) board3d.eatRent(n.tile, n.player);
@@ -667,6 +668,7 @@ function newsText(n) {
     case 'bankCollect': return { cls: n.short ? 'bad' : 'bank', big: `🚐 Xe ngân hàng tới thu nợ ${p}: ${a}`, small: n.short ? `Tiền mặt chỉ có ${money(n.cash)} · thiếu ${money(n.short)} → SIẾT ĐẤT!` : 'Trả đủ sòng phẳng · cảm ơn quý khách!' };
     case 'bankSeize': return { cls: 'bad', big: `🏦 Ngân hàng siết ${t} của ${p}`, small: '' };
     case 'xidach': { const N = { xiban: 'Xì bàng', xidach: 'Xì dách', ngulinh: 'Ngũ linh', quac: 'Quắc', diem: 'bài thường' };
+      if (n.solo) return { cls: 'good', big: `🃏 ${n.winners.map(id => pName(playerById(id))).join(' & ')} ăn sới Xì dách ${a}!`, small: `Solo ${n.n} người · ${N[n.me]}` };
       return n.k > 0 ? { cls: 'good', big: `🃏 ${p} ăn Nhà cái ${a}!`, small: `${N[n.me]}${n.k > 1 ? ` ×${n.k}` : ''} · Nhà cái khóc ròng` }
         : { cls: 'bad', big: `🃏 ${p} thua Nhà cái ${a}`, small: `Nhà cái ${N[n.dl]}${n.k < -1 ? ` ×${-n.k}` : ''} · hũ chung xin cảm ơn` }; }
     case 'buyout': return { cls: 'bad', big: pick([`🔁 ${p} cướp ${t} từ tay ${o}!`, `😤 ${o} mất ${t} vào tay ${p}`]), small: `Giá ${a}` };
@@ -764,70 +766,93 @@ function seizeCard(n) {
   seizeCard.h = setTimeout(() => { box.className = 'hidden'; }, 5000);
 }
 
-// Xì dách: cả bàn cùng xem, chỉ người ở ô được bấm. Xong ván: lật bài nhà cái từng lá rồi báo kết quả.
-const xdUI = { key: '', seq: null, deadline: null, timer: null, hide: null };
+// Xì dách: mời cả bàn → solo (bài úp, lật cuối ván) hoặc đánh với Nhà cái. Cả bàn cùng xem.
+const xdUI = { key: '', seq: null, shown: {}, deadline: null, timer: null, hide: null };
 const XD_NAME = { xiban: 'XÌ BÀNG', xidach: 'XÌ DÁCH', ngulinh: 'NGŨ LINH', quac: 'QUẮC' };
-const xdDesc = h => XD_NAME[h.kind] || `${h.pts} điểm`;
-function xdCard(c, k, flip) {
+const xdDesc = h => (h ? XD_NAME[h.kind] || `${h.pts} điểm` : '?');
+function xdCard(c, delay) {
   if (!c) return '<div class="xc back"></div>';
   const su = c.slice(-1), red = su === '♥' || su === '♦';
-  return `<div class="xc${red ? ' red' : ''}${flip ? ' flip' : ''}" style="animation-delay:${flip ? k * 0.45 : 0}s"><b>${c.slice(0, -1)}</b><i>${su}</i></div>`;
+  return `<div class="xc${red ? ' red' : ''}${delay != null ? ' flip' : ''}" style="animation-delay:${delay || 0}s"><b>${c.slice(0, -1)}</b><i>${su}</i></div>`;
 }
 function renderXd(g) {
   let box = $('xdBox');
   if (!box) { box = document.createElement('div'); box.id = 'xdBox'; box.className = 'hidden'; document.body.appendChild(box); }
   const z = g && g.xd;
   if (!z) { box.classList.add('hidden'); return; }
-  if (z.done && z.seq !== xdUI.seq && !prevGame) { xdUI.seq = z.seq; xdUI.key = `${z.seq}:-:d`; return; }   // vừa vào lại trang: không chiếu lại ván cũ
-  if (z.done && xdUI.seq === z.seq && xdUI.key.endsWith(':d')) return;     // đã chiếu kết quả ván này
-  xdUI.deadline = z.msLeft != null ? stateAt + z.msLeft : null;
-  const key = `${z.seq}:${z.me.length}:${z.done ? 'd' : 'p'}`;
+  if (z.stage === 'done' && z.seq !== xdUI.seq && !prevGame) { xdUI.seq = z.seq; xdUI.key = `${z.seq}:done`; return; }   // vừa vào lại trang: không chiếu lại ván cũ
+  const key = z.stage === 'done' ? `${z.seq}:done` : JSON.stringify([z.seq, z.stage, z.answers, z.hands.map(h => [h.n, h.done])]);
+  const mh = z.hands.find(h => h.id === me.id);
+  xdUI.deadline = z.stage === 'invite' ? stateAt + z.inviteMsLeft : mh && mh.msLeft != null ? stateAt + mh.msLeft : null;
   if (key === xdUI.key) return;
-  const fresh = xdUI.seq !== z.seq;
+  if (xdUI.seq !== z.seq) xdUI.shown = {};
   xdUI.key = key; xdUI.seq = z.seq;
-  const p = playerById(z.player), mine = z.player === me.id, r = z.result;
-  const nShown = fresh ? 0 : (box.querySelectorAll('.xme .xc').length || 0);
-  const meCards = z.me.map((c, k) => xdCard(c, k - nShown, k >= nShown)).join('');
-  const dlCards = z.done ? z.dealer.map((c, k) => xdCard(c, k, k >= 1)).join('') : z.dealer.map((c, k) => xdCard(c, k, fresh && k === 0)).join('');
-  const revealMs = z.done ? z.dealer.length * 450 + 300 : 0;
-  const res = !r ? '' : r.k > 0 ? `<div class="xres win">🎉 ${esc(p ? p.name : '?')} THẮNG +${money(r.amount)}${r.k > 1 ? ` (×${r.k})` : ''}</div>`
-    : r.k < 0 ? `<div class="xres lose">💸 Nhà cái ăn −${money(r.amount)}${r.k < -1 ? ` (×${-r.k})` : ''} · vào hũ</div>` : '<div class="xres draw">🤝 HÒA · hoàn tiền cược</div>';
-  box.innerHTML = `<div class="xt">
-    <div class="xhead">🃏 XÌ DÁCH · <span style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</span> cược <b>${money(z.bet)}</b></div>
-    <div class="xside"><div class="xlab">🎩 Nhà cái ${z.done ? `· <b>${xdDesc(r.dl)}</b>` : ''}</div><div class="xhand xdl">${dlCards}</div></div>
-    <div class="xside"><div class="xlab">${esc(p ? p.name : '?')} · <b>${xdDesc(z.done ? r.me : z.meHand)}</b></div><div class="xhand xme">${meCards}</div></div>
-    <div class="xfoot">${z.done ? '<div class="xwait">Nhà cái lật bài…</div>' : mine
-      ? `<div class="row"><button class="gold big" id="xdHit" ${z.me.length >= 5 ? 'disabled' : ''}>🂠 Rút</button><button class="primary big" id="xdStand" ${z.meHand.pts < 16 ? 'disabled title="Chưa đủ 16 điểm"' : ''}>✋ Dằn</button></div>`
-      : '<div class="muted">Đang xem người khác chơi…</div>'}
-      ${z.done ? '' : '<div class="qzBar"><i></i><span></span></div>'}
-      ${!z.done && mine && z.meHand.pts < 16 ? '<div class="muted">Dưới 16 điểm (non) phải rút thêm</div>' : ''}</div>
-  </div>`;
+  const host = playerById(z.host), nm = p => `<span style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</span>`;
+  let body = '', foot = '', bar = false, flips = 0;
+  // hiện bài, lá mới (hoặc vừa lật) có hiệu ứng lật lần lượt
+  const hand = (id, cards) => {
+    const was = xdUI.shown[id] || 0;
+    const html = cards.map((c, k) => xdCard(c, c && k >= was ? 0.35 * flips++ : null)).join('');
+    xdUI.shown[id] = cards.filter(Boolean).length;
+    return html;
+  };
+  if (z.stage === 'invite') {
+    const invited = z.invited.map(playerById);
+    body = `<div class="xinv">${nm(host)} mở sới, mỗi người cược <b>${money(z.bet)}</b><br>Ai cao điểm nhất ăn hết · không ai vào thì đánh với Nhà cái</div>
+      <div class="xwho">${[host, ...invited].map((p, k) => { const a = k ? z.answers[p.id] : true;
+        return `<span class="${a === true ? 'yes' : a === false ? 'no' : ''}">${a === true ? '✅' : a === false ? '❌' : '⏳'} ${esc(p.name)}</span>`; }).join('')}</div>`;
+    foot = z.invited.includes(me.id) && z.answers[me.id] == null
+      ? `<div class="row"><button class="gold big" id="xdYes">🃏 Vào chơi (${money(z.bet)})</button><button class="big" id="xdNo">Không</button></div>`
+      : `<div class="muted">${z.host === me.id ? 'Đang chờ mọi người trả lời…' : 'Đang chờ…'}</div>`;
+    bar = true;
+  } else {
+    const r = z.result, done = z.stage === 'done';
+    if (z.mode === 'dealer') body += `<div class="xside"><div class="xlab">🎩 Nhà cái · <b>${done ? xdDesc(r.dl) : '?'}</b></div><div class="xhand">${hand('dealer', z.dealer)}</div></div>`;
+    for (const h of z.hands) {
+      const p = playerById(h.id), win = done && z.mode === 'solo' && r.winners.includes(h.id);
+      const st = done ? xdDesc(h.hand) : h.hand ? xdDesc(h.hand) + (h.done ? ' · đã dằn' : '') : h.done ? 'đã dằn' : 'đang rút…';
+      body += `<div class="xside${win ? ' xwin' : ''}"><div class="xlab">${nm(p)}${p && p.id === me.id ? ' (bạn)' : ''} · <b>${st}</b>${win ? ' 🏆' : ''}</div><div class="xhand">${hand(h.id, h.cards)}</div></div>`;
+    }
+    if (done) {
+      const res = z.mode === 'dealer'
+        ? (r.k > 0 ? `<div class="xres win">🎉 ${esc(host.name)} THẮNG +${money(r.amount)}${r.k > 1 ? ` (×${r.k})` : ''}</div>`
+          : r.k < 0 ? `<div class="xres lose">💸 Nhà cái ăn −${money(r.amount)}${r.k < -1 ? ` (×${-r.k})` : ''} · vào hũ</div>` : '<div class="xres draw">🤝 HÒA · hoàn tiền cược</div>')
+        : (r.winners.length ? `<div class="xres win">🏆 ${r.winners.map(id => esc(playerById(id).name)).join(' & ')} ăn ${money(r.share)}${r.winners.length > 1 ? ' mỗi người' : ''}</div>`
+          : '<div class="xres draw">💥 Tất cả quắc · hoàn tiền cược</div>');
+      foot = '<div class="xwait">Lật bài…</div>';
+      clearTimeout(xdUI.hide); clearInterval(xdUI.timer);
+      const meIn = z.hands.some(h => h.id === me.id), iWon = z.mode === 'solo' ? r.winners.includes(me.id) : r.k > 0;
+      xdUI.hide = setTimeout(() => {
+        const f = box.querySelector('.xfoot'); if (f) f.innerHTML = res;
+        play(!meIn ? 'card' : iWon ? 'coin' : 'pay');
+        xdUI.hide = setTimeout(() => box.classList.add('hidden'), 4000);
+      }, flips * 350 + 500);
+    } else if (mh && !mh.done) {
+      foot = `<div class="row"><button class="gold big" id="xdHit" ${mh.n >= 5 ? 'disabled' : ''}>🂠 Rút</button><button class="primary big" id="xdStand" ${mh.hand.pts < 16 ? 'disabled' : ''}>✋ Dằn</button></div>
+        ${mh.hand.pts < 16 ? '<div class="muted">Dưới 16 điểm (non) phải rút thêm</div>' : ''}`;
+      bar = true;
+    } else foot = `<div class="muted">${mh ? 'Chờ người khác…' : 'Đang xem…'}</div>`;
+  }
+  const title = z.stage === 'invite' ? 'MỜI VÀO SỚI' : z.mode === 'solo' ? `SOLO ${z.hands.length} NGƯỜI · ${money(z.pot)}` : `${esc(host.name)} vs NHÀ CÁI · ${money(z.bet)}`;
+  box.innerHTML = `<div class="xt"><div class="xhead">🃏 XÌ DÁCH · ${title}</div>${body}
+    <div class="xfoot">${foot}${bar ? '<div class="qzBar"><i></i><span></span></div>' : ''}</div></div>`;
   box.classList.remove('hidden');
-  play('card');
-  if (mine && !z.done) {
-    $('xdHit').addEventListener('click', e => { e.target.disabled = true; act('xdHit'); });
-    $('xdStand').addEventListener('click', e => { e.target.disabled = true; act('xdStand'); });
-  }
+  if (flips) play('card');
+  const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', e => { e.target.disabled = true; f(); }); };
+  on('xdYes', () => act('xdJoin', { yes: true })); on('xdNo', () => act('xdJoin', { yes: false }));
+  on('xdHit', () => act('xdHit')); on('xdStand', () => act('xdStand'));
+  if (z.stage === 'done') return;
   clearTimeout(xdUI.hide); clearInterval(xdUI.timer);
-  if (z.done) {
-    xdUI.hide = setTimeout(() => {
-      const f = box.querySelector('.xfoot'); if (f) f.innerHTML = res;
-      const lab = box.querySelectorAll('.xlab b'); if (lab[0]) lab[0].textContent = xdDesc(r.dl);
-      play(r.k > 0 ? 'coin' : r.k < 0 ? 'pay' : 'card');
-      xdUI.hide = setTimeout(() => box.classList.add('hidden'), 3500);
-    }, revealMs);
-    const lab = box.querySelector('.xdl').previousElementSibling.querySelector('b'); if (lab) lab.textContent = '?';
-    return;
-  }
+  const total = (z.stage === 'invite' ? z.inviteSeconds : z.seconds) * 1000;
   let lastSec = null;
   xdUI.timer = setInterval(() => {
-    const bar = box.querySelector('.qzBar');
-    if (!bar || xdUI.deadline == null) return;
-    const left = Math.max(0, xdUI.deadline - performance.now()), total = z.seconds * 1000, sec = Math.ceil(left / 1000);
-    bar.querySelector('i').style.width = `${(left / total) * 100}%`;
-    bar.classList.toggle('hurry', sec <= 3);
-    bar.querySelector('span').textContent = `${sec}s`;
-    if (mine && sec <= 3 && sec > 0 && sec !== lastSec) play('tick');
+    const b = box.querySelector('.qzBar');
+    if (!b || xdUI.deadline == null) return;
+    const left = Math.max(0, xdUI.deadline - performance.now()), sec = Math.ceil(left / 1000);
+    b.querySelector('i').style.width = `${(left / total) * 100}%`;
+    b.classList.toggle('hurry', sec <= 3);
+    b.querySelector('span').textContent = `${sec}s`;
+    if (box.querySelector('#xdHit, #xdYes') && sec <= 3 && sec > 0 && sec !== lastSec) play('tick');
     lastSec = sec;
   }, 100);
 }
@@ -973,7 +998,7 @@ function tileModal(i) {
       chest: 'Rút một thẻ Khí vận.', chance: 'Rút một thẻ Cơ hội.',
       tax: `Nộp ${money(t.amount || 0)} cho ngân hàng.`,
       jail: 'Chỉ thăm tù nếu đi ngang qua. Ở tù: nộp 50tr, dùng thẻ, hoặc tung ra đôi (1 xúc xắc: ra 6).',
-      festival: 'Chọn 1 trong 4 trò: 🎡 Vòng quay may mắn · 💥 Nổ hũ chung (tiền thuế, phạt, thua cược dồn vào) · 🃏 Xì dách với Nhà cái, cược 50–500tr · 🏔️ Đường lên đỉnh Olympia (3 câu hỏi, gói 40/60/80).',
+      festival: 'Chọn 1 trong 4 trò: 🎡 Vòng quay may mắn · 💥 Nổ hũ chung (tiền thuế, phạt, thua cược dồn vào) · 🃏 Xì dách: mở sới cả bàn (không ai vào thì đánh với Nhà cái), cược 50–500tr · 🏔️ Đường lên đỉnh Olympia (3 câu hỏi, gói 40/60/80).',
       travel: 'Bay tới bất kỳ ô nào trên bàn cờ (đi qua Bắt đầu vẫn nhận 200tr).',
       gotojail: 'Vào tù ngay lập tức, không được nhận 200tr.',
     };

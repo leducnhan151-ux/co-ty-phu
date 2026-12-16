@@ -54,39 +54,77 @@ function setup(opts = {}) {
     assert.strictEqual(X(H(['K♠', '8♥']), H(['9♣', '9♦'])), 0, 'bằng điểm hòa');
     assert.strictEqual(X(H(['2♠', '3♥', '4♦', '5♣', '6♠']), H(['K♣', 'Q♦'])), 2, 'Ngũ linh ×2');
     assert.strictEqual(X(H(['2♠', '3♥', '4♦', '5♣', '6♠']), H(['2♣', '2♦', '3♦', '4♣', 'K♠'])), 2, 'hai Ngũ linh: ít điểm hơn thắng (20 < 21)'); }
-  // Xì dách: một ván
+  // Xì dách: mời cả bàn, không ai vào → đánh với Nhà cái
+  const m1 = A.money;
+  const xdOpen = (amt = 100) => { g.xd = null; g.turn = g.newTurn(); g.turn.pending = { kind: 'xidach', tile: 20 }; g.afterAction(); return g.handle(A.id, { type: 'xdBet', amount: amt }); };
   g.turn = g.newTurn(); g.land(A, 5); g.afterAction();
   assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'xidach' }), null);
   assert.strictEqual(g.turn.phase, 'xidach');
   assert(g.handle(A.id, { type: 'xdBet', amount: 40 }), 'tối thiểu 50');
   assert(g.handle(A.id, { type: 'xdBet', amount: 600 }), 'tối đa 500');
-  assert(g.handle(B.id, { type: 'xdBet', amount: 100 }), 'chỉ người ở ô được chơi');
-  const m1 = A.money;
-  let ok = false;
-  for (let k = 0; k < 50 && !ok; k++) {   // ván không có Xì dách/Xì bàng ngay từ đầu
-    g.xd = null; assert.strictEqual(g.handle(A.id, { type: 'xdBet', amount: 100 }), null);
-    if (!g.xd.done) ok = true; else { A.money = m1; g.pot = 0; g.turn.pending = { kind: 'xidach', tile: 20 }; }
-  }
-  assert(ok);
-  assert.strictEqual(g.toJSON().xd.dealer[1], null, 'lá thứ 2 nhà cái úp');
+  assert(g.handle(B.id, { type: 'xdBet', amount: 100 }), 'chỉ người ở ô được mở sới');
+  assert.strictEqual(xdOpen(), null);
+  assert.strictEqual(g.xd.stage, 'invite'); assert.deepStrictEqual(g.xd.invited, [B.id, C.id]);
   assert.strictEqual(g.toJSON().turnMsLeft, null, 'đồng hồ lượt dừng');
-  g.xd.me = ['K♠', '5♥']; g.xd.dealer = ['10♣', '6♦']; g.xd.deck = ['9♠', '2♣'];
+  assert(g.handle(A.id, { type: 'skip' }), 'đang mời không bỏ được');
+  assert(g.handle(A.id, { type: 'xdJoin', yes: true }), 'chủ sới không tự trả lời');
+  assert.strictEqual(g.handle(B.id, { type: 'xdJoin', yes: false }), null);
+  assert(g.handle(B.id, { type: 'xdJoin', yes: true }), 'trả lời 1 lần');
+  assert.strictEqual(g.xd.stage, 'invite');
+  assert(t1(10001), 'hết 10 giây: người chưa trả lời tính là không chơi');
+  assert.strictEqual(g.xd.mode, 'dealer');
+  for (let k = 0; k < 50 && g.xd.stage === 'done'; k++) { A.money = m1; g.pot = 0; xdOpen(); g.handle(B.id, { type: 'xdJoin', yes: false }); g.handle(C.id, { type: 'xdJoin', yes: false }); }
+  assert.strictEqual(g.xd.stage, 'play'); assert.strictEqual(g.xd.mode, 'dealer');
+  assert.strictEqual(g.toJSON().xd.dealer[1], null, 'lá thứ 2 nhà cái úp');
+  g.xd.hands[0].cards = ['K♠', '5♥']; g.xd.dealer = ['10♣', '6♦']; g.xd.deck = ['9♠', '2♣'];
   assert(g.handle(A.id, { type: 'xdStand' }), 'non 15 điểm không được dằn');
-  assert(g.handle(A.id, { type: 'skip' }), 'đang chơi không bỏ được');
+  assert(g.handle(B.id, { type: 'xdHit' }), 'người ngoài sới không rút được');
   assert.strictEqual(g.handle(A.id, { type: 'xdHit' }), null);   // rút 2 → 17
-  assert.deepStrictEqual(g.xd.me, ['K♠', '5♥', '2♣']);
   assert.strictEqual(g.handle(A.id, { type: 'xdStand' }), null);   // nhà cái 16 rút 9 → quắc
-  assert(g.xd.done); assert.strictEqual(g.xd.result.k, 1);
+  assert.strictEqual(g.xd.stage, 'done'); assert.strictEqual(g.xd.result.k, 1);
   assert.strictEqual(A.money, m1 + 100); assert.strictEqual(g.turn.phase, 'done');
-  // Xì dách: thua ×2 vào hũ, hết giờ tự rút khi non
-  g.turn = g.newTurn(); g.land(A, 5); g.afterAction(); g.pot = 0;
-  assert.strictEqual(g.handle(A.id, { type: 'corner', opt: 'xidach' }), null);
-  for (let k = 0; k < 50; k++) { g.xd = null; A.money = m1; g.pot = 0; g.turn.pending = { kind: 'xidach', tile: 20 }; g.handle(A.id, { type: 'xdBet', amount: 200 }); if (!g.xd.done) break; }
-  g.xd.me = ['2♠', '3♥']; g.xd.dealer = ['K♣', '9♦']; g.xd.deck = ['K♠', '3♣', '2♦', '4♦'];
+  // Nhà cái: hết giờ tự rút khi non, Ngũ linh ×2
+  for (let k = 0; k < 50; k++) { A.money = m1; g.pot = 0; xdOpen(200); g.handle(B.id, { type: 'xdJoin', yes: false }); g.handle(C.id, { type: 'xdJoin', yes: false }); if (g.xd.stage === 'play') break; }
+  g.xd.hands[0].cards = ['2♠', '3♥']; g.xd.dealer = ['K♣', '9♦']; g.xd.deck = ['K♠', '3♣', '2♦', '4♦'];
   for (let k = 0; k < 3; k++) assert(t1(20001));
-  assert.deepStrictEqual(g.xd.me, ['2♠', '3♥', '4♦', '2♦', '3♣'], 'hết giờ: dưới 16 tự rút');
-  assert(g.xd.done, 'đủ 5 lá tự dằn'); assert.strictEqual(g.xd.result.k, 2, 'Ngũ linh 14 điểm ×2');
+  assert.deepStrictEqual(g.xd.hands[0].cards, ['2♠', '3♥', '4♦', '2♦', '3♣'], 'hết giờ: dưới 16 tự rút');
+  assert.strictEqual(g.xd.stage, 'done', 'đủ 5 lá tự dằn'); assert.strictEqual(g.xd.result.k, 2, 'Ngũ linh 14 điểm ×2');
   assert.strictEqual(A.money, m1 + 400);
+  // Solo 3 người: bài úp, cao nhất ăn cả
+  const solo = () => { for (let k = 0; k < 50; k++) { A.money = B.money = C.money = 1000; g.pot = 0; xdOpen(100); g.handle(B.id, { type: 'xdJoin', yes: true }); g.handle(C.id, { type: 'xdJoin', yes: true }); if (g.xd.hands.every(h => !h.done)) return; } assert.fail('không chia được bài thường'); };
+  solo();
+  assert.strictEqual(g.xd.mode, 'solo'); assert.strictEqual(g.xd.pot, 300);
+  assert.deepStrictEqual([A.money, B.money, C.money], [900, 900, 900], 'cược trừ ngay khi vào sới');
+  assert(g.xdHidden());
+  { const vb = g.xdView(B.id); assert(vb.hands.find(h => h.id === B.id).cards.every(Boolean), 'thấy bài mình');
+    assert(vb.hands.find(h => h.id === A.id).cards.every(c => c === null), 'bài người khác úp'); assert.strictEqual(vb.dealer, undefined); }
+  g.xd.hands[0].cards = ['K♠', '7♥']; g.xd.hands[1].cards = ['9♠', '9♥']; g.xd.hands[2].cards = ['5♠', '6♥']; g.xd.deck = ['K♦', '7♣'];
+  assert.strictEqual(g.handle(B.id, { type: 'xdStand' }), null, 'người được mời tự dằn dù không phải lượt mình');
+  assert.strictEqual(g.handle(C.id, { type: 'xdHit' }), null);   // 11 + 7 = 18
+  assert.strictEqual(g.handle(C.id, { type: 'xdHit' }), null);   // 18 + K → quắc
+  assert.strictEqual(g.xd.stage, 'play', 'A chưa dằn');
+  assert.strictEqual(g.handle(A.id, { type: 'xdStand' }), null);
+  assert.strictEqual(g.xd.stage, 'done'); assert.deepStrictEqual(g.xd.result.winners, [B.id]);
+  assert.deepStrictEqual([A.money, B.money, C.money], [900, 1200, 900], '18 điểm ăn cả 300tr');
+  assert.strictEqual(g.turn.phase, 'done'); assert(!g.xdHidden());
+  // Solo: bằng điểm chia đều, phần lẻ vào hũ
+  solo(); g.xd.hands[0].cards = ['K♠', '9♥']; g.xd.hands[1].cards = ['9♠', 'J♥']; g.xd.hands[2].cards = ['8♠', '9♣'];
+  ['xdStand'].forEach(t => [A, B, C].forEach(P => g.handle(P.id, { type: t })));
+  assert.deepStrictEqual(g.xd.result, { winners: [A.id, B.id], share: 150 });
+  assert.deepStrictEqual([A.money, B.money, C.money], [1050, 1050, 900]);
+  // Solo: tất cả quắc → hoàn tiền
+  solo(); g.xd.hands.forEach(h => { h.cards = ['K♠', '6♥']; }); g.xd.deck = ['9♦', '8♦', '7♦'];
+  [A, B, C].forEach(P => g.handle(P.id, { type: 'xdHit' }));
+  assert.deepStrictEqual(g.xd.result.winners, []); assert.deepStrictEqual([A.money, B.money, C.money], [1000, 1000, 1000]);
+  // Solo: hết giờ thì tự chơi; chủ sới phá sản giữa chừng → hoàn tiền
+  solo(); g.xd.hands.forEach(h => { h.cards = ['K♠', '7♥']; });
+  assert(t1(20001)); g.tick(); g.tick(); assert.strictEqual(g.xd.stage, 'done', 'hết giờ: đủ 16 tự dằn');
+  assert.deepStrictEqual(g.xd.result.winners.length, 3); assert.strictEqual(g.pot, 0);
+  solo(); A.money = -10; assert.strictEqual(g.declareBankrupt(A), null);
+  assert.strictEqual(g.xd, null); assert.deepStrictEqual([B.money, C.money], [1000, 1000], 'hoàn tiền khi sới bị hủy');
+  // Người không đủ tiền không được mời
+  { const t = setup(); t.B.money = 30; t.A.pos = 20; t.g.turn.pending = { kind: 'xidach', tile: 20 }; t.g.afterAction();
+    assert.strictEqual(t.g.handle(t.A.id, { type: 'xdBet', amount: 100 }), null); assert.deepStrictEqual(t.g.xd.invited, [t.C.id]); }
   // Vòng quay: mọi ô đều chạy được, tự dừng sau 5 giây
   const seen = new Set();
   for (let k = 0; k < 400 && seen.size < WHEEL.length; k++) {

@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = {
 const AUTO_END_MS = 3000;
 const SPIN_MS = 5000;         // xúc xắc quay tối đa 5 giây rồi tự dừng
 const SEIZE_MS = 30000;
-const BET_MIN = 50, BET_MAX = 500, XD_SEC = 20;
+const BET_MIN = 50, BET_MAX = 500, XD_SEC = 20, XD_INVITE = 10;
 // Xì dách: A tính 11/10/1 khi có 2 lá, 10/1 khi từ 3 lá. Thắng/thua nhân theo bài của bên thắng.
 const XD_MULT = { xiban: 3, xidach: 2, ngulinh: 2, diem: 1, quac: 1 };
 const XD_RANK = { xiban: 4, xidach: 3, ngulinh: 2, diem: 1, quac: 0 };
@@ -56,6 +56,8 @@ function xdHand(cards) {
   else if (cards.length === 5) kind = 'ngulinh';
   return { pts, kind };
 }
+// Điểm xếp hạng khi solo: Xì bàng > Xì dách > Ngũ linh (ít điểm hơn thắng) > điểm cao; quắc = -1
+function xdScore(h) { return h.kind === 'quac' ? -1 : XD_RANK[h.kind] * 100 + (h.kind === 'diem' ? h.pts : h.kind === 'ngulinh' ? 30 - h.pts : 0); }
 // Kết quả cho người chơi: số dương = thắng ×n, âm = thua ×n, 0 = hòa
 function xdCompare(me, dl) {
   if (me.kind === 'quac' && dl.kind === 'quac') return 0;
@@ -170,7 +172,7 @@ class Game {
   ev(key) { return this.settings.events && this.event && this.event.key === key; }
 
   resetTimer() {
-    const paused = this.quiz || (this.xd && !this.xd.done);   // câu hỏi / Xì dách có đồng hồ riêng
+    const paused = this.quiz || (this.xd && this.xd.stage !== 'done');   // câu hỏi / Xì dách có đồng hồ riêng
     this.turnDeadline = this.settings.turnSeconds && !paused ? this.now() + this.settings.turnSeconds * 1000 : null;
   }
 
@@ -189,7 +191,7 @@ class Game {
     if (p.bankrupt) return 'Bạn đã phá sản';
     const isCur = this.current().id === pid;
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
-      'buyout', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'xdBet', 'xdHit', 'xdStand', 'collectorShow', 'quizAnswer'];
+      'buyout', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'xdBet', 'collectorShow', 'quizAnswer'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
     if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt', ...ANYTIME].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.spinUntil && isCur && a.type !== 'roll' && !ANYTIME.includes(a.type)) return 'Đang tung xúc xắc, hãy bấm Dừng';
@@ -232,6 +234,7 @@ class Game {
       case 'xdBet': err = this.xdBet(p, Number(a.amount)); break;
       case 'xdHit': err = this.xdHit(p); break;
       case 'xdStand': err = this.xdStand(p); break;
+      case 'xdJoin': err = this.xdJoin(p, !!a.yes); break;
       case 'travel': err = this.travel(p, idx); break;
       case 'bid': err = this.bid(p, Number(a.amount)); break;
       case 'holdTurn':
@@ -284,12 +287,16 @@ class Game {
       return true;
     }
     // Xì dách hết giờ: dưới 16 thì tự rút, đủ thì dằn
-    if (this.xd && !this.xd.done && this.xd.deadline && now >= this.xd.deadline) {
-      const p = this.player(this.xd.player);
-      if (this.xdCheck(p)) this.xd = null;            // người chơi đã rời ván (phá sản...)
-      else if (xdHand(this.xd.me).pts < 16) this.xdHit(p); else this.xdStand(p);
-      this.trackMoney(); this.checkBadges();
-      return true;
+    if (this.xd && this.xd.stage !== 'done') {
+      const z = this.xd, pd = this.turn.pending;
+      let hit = false;
+      if (this.player(z.host).bankrupt || !pd || pd.kind !== 'xidach') { this.xdAbort(); hit = true; }   // chủ bàn đã rời ván
+      else if (z.stage === 'invite' && now >= z.inviteUntil) { this.xdStart(); hit = true; }
+      else if (z.stage === 'play') {
+        const h = z.hands.find(x => !x.done && now >= x.deadline);
+        if (h) { const p = this.player(h.id); if (xdHand(h.cards).pts < 16) this.xdHit(p); else this.xdStand(p); hit = true; }
+      }
+      if (hit) { this.trackMoney(); this.checkBadges(); return true; }
     }
     // Vòng quay quá 5 giây: tự dừng
     if (this.wheel && this.wheel.until && now >= this.wheel.until) {
@@ -489,7 +496,7 @@ class Game {
   skip(p) {
     const pd = this.turn.pending;
     if (!pd) return 'Không có gì để bỏ qua';
-    if (pd.kind === 'xidach' && this.xd && !this.xd.done) return 'Đang chơi Xì dách, hãy Rút hoặc Dằn';
+    if (pd.kind === 'xidach' && this.xd && this.xd.stage !== 'done') return 'Đang chơi Xì dách';
     this.turn.pending = null;
     if (pd.kind === 'buy') {
       this.addLog(`${p.name} không mua ${TILES[pd.tile].name}.`);
@@ -938,63 +945,139 @@ class Game {
     return null;
   }
 
-  // ---------- Xì dách với Nhà cái (ô Lễ hội), chỉ người đứng ở ô chơi ----------
-  // Cược 50–500tr (không quá tiền mặt). Chia mỗi bên 2 lá; có Xì bàng/Xì dách thì lật bài ngay.
-  // Người chơi rút tối đa 5 lá, đủ 16 điểm mới được dằn. Nhà cái rút tới khi đủ 17 (tối đa 5 lá).
-  // Thắng: ngân hàng trả tiền cược × hệ số bài thắng. Thua: mất tiền cược × hệ số bài nhà cái, vào hũ chung.
+  // ---------- Xì dách (ô Lễ hội) ----------
+  // Người đứng ở ô đặt cược 50–500tr, cả bàn được mời vào trong 10 giây (phải đủ tiền mặt bằng mức cược).
+  // Không ai vào: chơi với Nhà cái (Xì bàng ×3, Xì dách ×2, Ngũ linh ×2; thua vào hũ chung; nhà cái rút tới 17).
+  // Từ 2 người: solo, bài úp, mỗi người tự rút/dằn (đủ 16 mới dằn, tối đa 5 lá). Cao nhất ăn cả tiền cược trên bàn,
+  // bằng nhau chia đều (phần lẻ vào hũ), tất cả quắc thì hoàn tiền.
   xdBet(p, amount) {
     const pd = this.turn.pending;
     if (!pd || pd.kind !== 'xidach') return 'Bạn không ở bàn Xì dách';
-    if (this.xd && !this.xd.done) return 'Ván đang chơi';
+    if (this.xd && this.xd.stage !== 'done') return 'Ván đang chơi';
     if (!Number.isInteger(amount) || amount < BET_MIN || amount > BET_MAX) return `Tiền cược từ ${BET_MIN}tr đến ${BET_MAX}tr`;
     if (amount > p.money) return 'Không đủ tiền mặt để cược';
-    const deck = shuffle(['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'].flatMap(r => ['♠', '♣', '♥', '♦'].map(su => r + su)));
-    this.xd = { player: p.id, bet: amount, deck, me: [deck.pop(), deck.pop()], dealer: [deck.pop(), deck.pop()], seq: ++this.xdSeq, done: false, result: null };
-    this.turnDeadline = null;      // đồng hồ lượt tạm dừng, mỗi lần bấm có giờ riêng
-    this.addLog(`🃏 ${p.name} ngồi vào bàn Xì dách, cược ${amount}tr.`);
-    const m = xdHand(this.xd.me).kind, d = xdHand(this.xd.dealer).kind;
-    if (['xiban', 'xidach'].includes(m) || ['xiban', 'xidach'].includes(d)) return this.xdFinish(p, false);
-    this.xd.deadline = this.now() + XD_SEC * 1000;
+    const invited = this.active().filter(o => o.id !== p.id && o.money >= amount).map(o => o.id);
+    this.xd = { seq: ++this.xdSeq, host: p.id, bet: amount, stage: 'invite', invited, answers: {}, inviteUntil: this.now() + XD_INVITE * 1000, hands: [], result: null };
+    this.turnDeadline = null;      // đồng hồ lượt tạm dừng, Xì dách có giờ riêng
+    this.addLog(`🃏 ${p.name} mở sới Xì dách, cược ${amount}tr.${invited.length ? ' Mời cả bàn vào chơi!' : ''}`);
+    if (!invited.length) this.xdStart();
     return null;
   }
-  xdCheck(p) {
-    const z = this.xd, pd = this.turn.pending;
-    if (!z || z.done || !pd || pd.kind !== 'xidach' || z.player !== p.id) return 'Bạn không đang chơi Xì dách';
+  xdJoin(p, yes) {
+    const z = this.xd;
+    if (!z || z.stage !== 'invite' || !z.invited.includes(p.id)) return 'Không có lời mời Xì dách nào';
+    if (z.answers[p.id] != null) return 'Bạn đã trả lời rồi';
+    if (yes && p.money < z.bet) return 'Không đủ tiền mặt để vào chơi';
+    z.answers[p.id] = yes;
+    this.addLog(`🃏 ${p.name} ${yes ? 'vào sới Xì dách!' : 'không chơi Xì dách.'}`);
+    if (z.invited.every(id => z.answers[id] != null)) this.xdStart();
     return null;
+  }
+  xdStart() {
+    const z = this.xd;
+    const ids = [z.host, ...z.invited.filter(id => z.answers[id] && !this.player(id).bankrupt && this.player(id).money >= z.bet)];
+    const deck = shuffle(['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'].flatMap(r => ['♠', '♣', '♥', '♦'].map(su => r + su)));
+    const dl = this.now() + XD_SEC * 1000;
+    z.deck = deck; z.stage = 'play'; z.mode = ids.length > 1 ? 'solo' : 'dealer';
+    z.hands = ids.map(id => ({ id, cards: [deck.pop(), deck.pop()], done: false, deadline: dl }));
+    const special = h => ['xiban', 'xidach'].includes(xdHand(h).kind);
+    if (z.mode === 'dealer') {
+      z.dealer = [deck.pop(), deck.pop()];
+      this.addLog(`🃏 Không ai vào sới, ${this.player(z.host).name} đánh với Nhà cái.`);
+      if (special(z.hands[0].cards) || special(z.dealer)) return this.xdFinish(false);
+      return null;
+    }
+    z.pot = z.bet * ids.length;
+    ids.forEach(id => { this.player(id).money -= z.bet; });
+    this.addLog(`🃏 Sới Xì dách ${ids.length} người, tổng cược ${z.pot}tr!`);
+    z.hands.forEach(h => { if (special(h.cards)) h.done = true; });
+    if (z.hands.every(h => h.done)) return this.xdFinish(false);
+    return null;
+  }
+  xdHandOf(p) {
+    const z = this.xd;
+    if (!z || z.stage !== 'play') return null;
+    const h = z.hands.find(x => x.id === p.id);
+    return h && !h.done ? h : null;
   }
   xdHit(p) {
-    const err = this.xdCheck(p); if (err) return err;
-    const z = this.xd;
-    if (z.me.length >= 5) return 'Đã đủ 5 lá';
-    z.me.push(z.deck.pop());
-    const h = xdHand(z.me);
-    if (h.kind === 'quac' || z.me.length === 5 || h.pts === 21) return this.xdFinish(p, true);
-    z.deadline = this.now() + XD_SEC * 1000;
+    const h = this.xdHandOf(p);
+    if (!h) return 'Bạn không đang chơi Xì dách';
+    if (h.cards.length >= 5) return 'Đã đủ 5 lá';
+    h.cards.push(this.xd.deck.pop());
+    const x = xdHand(h.cards);
+    if (x.kind === 'quac' || h.cards.length === 5 || x.pts === 21) return this.xdDone(h);
+    h.deadline = this.now() + XD_SEC * 1000;
     return null;
   }
   xdStand(p) {
-    const err = this.xdCheck(p); if (err) return err;
-    if (xdHand(this.xd.me).pts < 16) return 'Chưa đủ 16 điểm (non), phải rút thêm';
-    return this.xdFinish(p, true);
+    const h = this.xdHandOf(p);
+    if (!h) return 'Bạn không đang chơi Xì dách';
+    if (xdHand(h.cards).pts < 16) return 'Chưa đủ 16 điểm (non), phải rút thêm';
+    return this.xdDone(h);
   }
-  xdFinish(p, dealerPlays) {
+  xdDone(h) {
+    h.done = true;
+    if (this.xd.hands.every(x => x.done)) return this.xdFinish(true);
+    return null;
+  }
+  // Chủ bàn rời ván giữa chừng: hoàn tiền cược cho mọi người
+  xdAbort() {
     const z = this.xd;
-    if (dealerPlays) while (z.dealer.length < 5 && xdHand(z.dealer).pts < 17) z.dealer.push(z.deck.pop());
-    const me = xdHand(z.me), dl = xdHand(z.dealer), k = xdCompare(me, dl), amount = Math.abs(k) * z.bet;
-    if (k > 0) p.money += amount; else if (k < 0) this.toPot(p, amount);
-    p.betStreak = k > 0 ? p.betStreak + 1 : k < 0 ? 0 : p.betStreak;
-    z.done = true; z.deadline = null; delete z.deck;
-    z.result = { me, dl, k, amount };
-    this.turn.pending = null;
+    if (z.stage === 'play' && z.mode === 'solo') z.hands.forEach(h => { this.player(h.id).money += z.bet; });
+    this.xd = null;
+  }
+  xdFinish(dealerPlays) {
+    const z = this.xd, host = this.player(z.host);
     const NAME = { xiban: 'Xì bàng', xidach: 'Xì dách', ngulinh: 'Ngũ linh', quac: 'Quắc' };
     const desc = h => NAME[h.kind] || `${h.pts} điểm`;
-    this.addLog(`🃏 ${p.name} (${desc(me)}) gặp Nhà cái (${desc(dl)}): ${k > 0 ? `thắng ${amount}tr!` : k < 0 ? `thua ${amount}tr vào hũ chung.` : 'hòa.'}`);
-    if (amount >= 300 || Math.abs(k) >= 2) this.headline('xidach', { player: p.id, amount, k, me: me.kind, dl: dl.kind });
-    if (p.betStreak >= 3) this.award(p, 'betKing');
+    if (z.mode === 'dealer' && dealerPlays) while (z.dealer.length < 5 && xdHand(z.dealer).pts < 17) z.dealer.push(z.deck.pop());
+    z.stage = 'done'; delete z.deck;
+    z.hands.forEach(h => { h.done = true; h.hand = xdHand(h.cards); delete h.deadline; });
+    if (z.mode === 'dealer') {
+      const me = z.hands[0].hand, dl = xdHand(z.dealer), k = xdCompare(me, dl), amount = Math.abs(k) * z.bet;
+      if (k > 0) host.money += amount; else if (k < 0) this.toPot(host, amount);
+      host.betStreak = k > 0 ? host.betStreak + 1 : k < 0 ? 0 : host.betStreak;
+      z.result = { me, dl, k, amount };
+      this.addLog(`🃏 ${host.name} (${desc(me)}) gặp Nhà cái (${desc(dl)}): ${k > 0 ? `thắng ${amount}tr!` : k < 0 ? `thua ${amount}tr vào hũ chung.` : 'hòa.'}`);
+      if (amount >= 300 || Math.abs(k) >= 2) this.headline('xidach', { player: host.id, amount, k, me: me.kind, dl: dl.kind });
+      if (host.betStreak >= 3) this.award(host, 'betKing');
+    } else {
+      const best = Math.max(...z.hands.map(h => xdScore(h.hand)));
+      const winners = best < 0 ? [] : z.hands.filter(h => xdScore(h.hand) === best).map(h => h.id);
+      const share = winners.length ? Math.floor(z.pot / winners.length) : 0;
+      if (!winners.length) z.hands.forEach(h => { this.player(h.id).money += z.bet; });
+      else {
+        winners.forEach(id => { this.player(id).money += share; });
+        const rest = z.pot - share * winners.length;
+        if (rest) this.pot += rest;
+      }
+      z.hands.forEach(h => { const o = this.player(h.id); o.betStreak = winners.includes(h.id) ? o.betStreak + 1 : winners.length ? 0 : o.betStreak; });
+      z.result = { winners, share };
+      this.addLog(`🃏 Lật bài: ${z.hands.map(h => `${this.player(h.id).name} ${desc(h.hand)}`).join(', ')}. ${!winners.length ? 'Tất cả quắc, hoàn tiền cược.' : `${winners.map(id => this.player(id).name).join(', ')} ăn ${share}tr!`}`);
+      if (winners.length) this.headline('xidach', { solo: true, player: winners[0], winners, amount: share, n: z.hands.length, me: z.hands.find(h => h.id === winners[0]).hand.kind });
+      winners.forEach(id => { if (this.player(id).betStreak >= 3) this.award(this.player(id), 'betKing'); });
+    }
+    this.turn.pending = null;
     this.afterAction();
     this.resetTimer();
     return null;
   }
+  // Bản xem Xì dách cho từng người: khi solo đang chơi, bài người khác bị úp
+  xdView(viewer) {
+    const z = this.xd, now = this.now();
+    if (!z) return null;
+    const hide = z.stage === 'play' && z.mode === 'solo';
+    return { seq: z.seq, host: z.host, bet: z.bet, stage: z.stage, mode: z.mode, invited: z.invited, answers: z.answers, pot: z.pot, result: z.result,
+      seconds: XD_SEC, inviteSeconds: XD_INVITE, inviteMsLeft: z.stage === 'invite' ? Math.max(0, z.inviteUntil - now) : null,
+      dealer: z.dealer && (z.stage === 'done' ? z.dealer : [z.dealer[0], null]),
+      hands: z.hands.map(h => {
+        const open = !hide || h.id === viewer;
+        return { id: h.id, done: h.done, n: h.cards.length, cards: open ? h.cards : h.cards.map(() => null), hand: open ? xdHand(h.cards) : null,
+          msLeft: h.deadline && !h.done ? Math.max(0, h.deadline - now) : null };
+      }) };
+  }
+  xdHidden() { return !!(this.xd && this.xd.stage === 'play' && this.xd.mode === 'solo'); }
 
   travel(p, idx) {
     const pd = this.turn.pending;
@@ -1734,6 +1817,7 @@ class Game {
   // ---------- Bankruptcy & end ----------
   declareBankrupt(p) {
     if (p.money >= 0) return 'Bạn chưa nợ nên không thể phá sản';
+    if (this.xd && this.xd.stage !== 'done' && this.xd.host === p.id) this.xdAbort();   // chủ sới phá sản: hủy sới, hoàn tiền
     this.headline('bankrupt', { player: p.id });
     const creditor = p.debtTo ? this.player(p.debtTo) : null;
     const wasCurrent = this.current().id === p.id;
@@ -1843,9 +1927,7 @@ class Game {
         subj: QUIZ[this.quiz.cur.subj].name, icon: QUIZ[this.quiz.cur.subj].icon, q: this.quiz.cur.q, a: this.quiz.cur.a, last: this.quiz.last && { ...this.quiz.last, subj: QUIZ[this.quiz.last.subj].name } } : null,
       wheel: this.wheel ? { seq: this.wheel.seq, player: this.wheel.player, result: this.wheel.result,
         msLeft: this.wheel.until ? Math.max(0, this.wheel.until - now) : null } : null,
-      xd: this.xd && (({ deck, deadline, ...z }) => ({ ...z,
-        dealer: z.done ? z.dealer : [z.dealer[0], null],
-        meHand: xdHand(z.me), msLeft: deadline ? Math.max(0, deadline - now) : null, seconds: XD_SEC }))(this.xd),
+      xd: this.xdView(null),
       news: this.news,
       event: this.settings.events ? this.event : null,
       buyoutPrice: this.turn.pending && this.turn.pending.kind === 'buyout' ? this.buyoutPrice(this.turn.pending.tile) : null,

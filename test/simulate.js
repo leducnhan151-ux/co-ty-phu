@@ -20,7 +20,7 @@ const pick = a => a[rnd(a.length)];
 let finished = 0, totalTurns = 0;
 const reasons = {};
 const { PACKS } = require('../quiz');
-const seen = { corner: 0, wheel: 0, xidach: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, travel: 0, buyout: 0, timeout: 0, event: 0, quiz: 0, quizJail: 0, quizWin: 0, quizChamp: 0, buildQuiz: 0, buildQuizOk: 0, jailLock: 0 };
+const seen = { corner: 0, wheel: 0, xidach: 0, xdSolo: 0, pot: 0, freeBuild: 0, card: 0, kept: 0, opened: 0, auction: 0, trade: 0, travel: 0, buyout: 0, timeout: 0, event: 0, quiz: 0, quizJail: 0, quizWin: 0, quizChamp: 0, buildQuiz: 0, buildQuizOk: 0, jailLock: 0 };
 
 for (let gi = 0; gi < GAMES; gi++) {
   let clock = 0;
@@ -270,20 +270,24 @@ for (let gi = 0; gi < GAMES; gi++) {
       if (ok.length && Math.random() < 0.8) { const i = pick(ok); const h = g.props[i].houses; assert.strictEqual(g.handle(p.id, { type: 'freeBuild', tile: i }), null); assert.strictEqual(g.props[i].houses, h + 1); }
       else assert.strictEqual(g.handle(p.id, { type: 'skip' }), null);
     } else if (ph === 'xidach') {
-      if (!g.xd || g.xd.done) {
+      const z = g.xd, sum = () => g.players.reduce((t, o) => t + o.money, 0) + g.pot + (g.xd && g.xd.stage === 'play' && g.xd.mode === 'solo' ? g.xd.pot : 0);
+      if (!z || z.stage === 'done') {
         seen.xidach++;
         const amt = 50 + 10 * rnd(46);
-        if (amt <= p.money) {
-          const m0 = p.money, pot0 = g.pot;
-          assert.strictEqual(g.handle(p.id, { type: 'xdBet', amount: amt }), null);
-          if (g.xd.done) { const r = g.xd.result; assert.strictEqual(p.money - m0 + (g.pot - pot0), r.k > 0 ? r.amount : 0); }
-        } else { assert(g.handle(p.id, { type: 'xdBet', amount: amt })); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
+        if (amt <= p.money) assert.strictEqual(g.handle(p.id, { type: 'xdBet', amount: amt }), null);
+        else { assert(g.handle(p.id, { type: 'xdBet', amount: amt })); assert.strictEqual(g.handle(p.id, { type: 'skip' }), null); }
+      } else if (z.stage === 'invite') {
+        const id = z.invited.find(i => z.answers[i] == null);
+        if (Math.random() < 0.15) { clock += 10001; assert(g.tick()); }
+        else assert.strictEqual(g.handle(id, { type: 'xdJoin', yes: Math.random() < 0.6 }), null);
+        if (g.xd.stage !== 'invite' && g.xd.mode === 'solo') seen.xdSolo++;
       } else {
-        const z = g.xd, m0 = p.money, pot0 = g.pot, pts = g.toJSON().xd.meHand.pts;
-        if (Math.random() < 0.15) { clock += 20001; assert(g.tick()); }
-        else if (pts < 16 || (pts < 18 && Math.random() < 0.5)) assert.strictEqual(g.handle(p.id, { type: 'xdHit' }), null);
-        else assert.strictEqual(g.handle(p.id, { type: 'xdStand' }), null);
-        if (z.done) { const r = z.result; assert.strictEqual(p.money - m0, r.k > 0 ? r.amount : r.k < 0 ? -r.amount : 0); assert.strictEqual(g.pot - pot0, r.k < 0 ? r.amount : 0); assert(z.me.length <= 5 && z.dealer.length <= 5); }
+        const h = z.hands.find(x => !x.done), o = g.player(h.id), s0 = sum(), solo = z.mode === 'solo', pts = g.xdView(h.id).hands.find(x => x.id === h.id).hand.pts;
+        if (Math.random() < 0.15) { clock = Math.max(clock, h.deadline) + 1; assert(g.tick()); }
+        else if (pts < 16 || (pts < 18 && Math.random() < 0.5)) assert.strictEqual(g.handle(o.id, { type: 'xdHit' }), null);
+        else assert.strictEqual(g.handle(o.id, { type: 'xdStand' }), null);
+        if (solo) assert.strictEqual(sum(), s0, 'solo không sinh/mất tiền');
+        assert(z.hands.every(x => x.cards.length <= 5));
       }
     } else if (ph === 'travel') {
       seen.travel++;

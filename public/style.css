@@ -391,7 +391,15 @@ body.quakeShake #three { animation: quake .09s 18 alternate; }
 .xres.lose { background: #c62828; }
 .xres.draw { background: #455a64; }
 #xdBox .muted { color: #c8e6c9; font-size: 13px; margin-top: 6px; }
-@media (max-width: 520px) { .xc { width: 50px; height: 72px; font-size: 18px; } .xc i { font-size: 26px; } .xhand { min-height: 76px; gap: 5px; } }
+#xdBox .xt { max-height: 94vh; overflow-y: auto; }
+.xinv { text-align: center; margin: 10px 0; font-size: 16px; line-height: 1.5; }
+.xinv b { color: #ffd54a; }
+.xwho { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 6px; }
+.xwho span { background: rgba(0,0,0,.3); border-radius: 14px; padding: 4px 10px; font-weight: 700; }
+.xwho span.yes { background: #2e7d32; }
+.xwho span.no { opacity: .55; }
+.xside.xwin { background: rgba(255, 213, 74, .18); border-radius: 10px; padding: 4px 6px; box-shadow: 0 0 0 2px #ffd54a; }
+@media (max-width: 520px) { .xc { width: 46px; height: 66px; font-size: 17px; } .xc i { font-size: 24px; } .xhand { min-height: 70px; gap: 5px; } }
 
 /* Menu ô Lễ hội */
 #actions .cornerMenu { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }

@@ -45,7 +45,14 @@ function publicRoom(room) {
   };
 }
 
-function broadcast(room) { io.to(room.code).emit('state', publicRoom(room)); }
+function broadcast(room) {
+  const base = publicRoom(room);
+  if (!room.game || !room.game.xdHidden()) return io.to(room.code).emit('state', base);
+  // Xì dách solo đang chơi: mỗi người chỉ thấy bài mình
+  for (const m of room.members) {
+    if (m.connected && m.socketId) io.to(m.socketId).emit('state', { ...base, game: { ...base.game, xd: room.game.xdView(m.id) } });
+  }
+}
 
 function scheduleCleanup(room) {
   clearTimeout(room.cleanupTimer);
