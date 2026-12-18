@@ -63,6 +63,13 @@ const pName = (p) => `${zEmoji(p.zodiac)} ${esc(p.name)}`;
 const isMyTurn = () => S && S.game && S.game.players[S.game.cur].id === me.id && !S.game.winner;
 const tileColor = (t) => (t.type === 'property' ? BOARD.groups[t.group].color : t.type === 'airport' ? '#555' : '#9ad');
 
+// Bàn cờ theo số ô của ván (40/60/80/100): đổi dữ liệu ô; bàn 3D cũ khác cỡ thì dựng lại
+function useBoardSize(n) {
+  if (!BOARD || !BOARD.boards || !BOARD.boards[n] || BOARD.size === n) return;
+  Object.assign(BOARD, BOARD.boards[n]);
+  if (board3d) { board3d.renderer.setAnimationLoop(null); board3d.renderer.domElement.remove(); board3d = null; }
+}
+
 // ---------------- 3D ----------------
 function ensureBoard3D() {
   if (board3d || board3dLoading) return;
@@ -149,6 +156,7 @@ function render() {
     return renderLobby();
   }
   show('game');
+  useBoardSize(S.game.settings.boardSize || 40);
   ensureBoard3D();
   if (board3d) { board3d.update(S.game, me.id); board3d.setEventFx(S.game.winner ? null : S.game.event); }
   processNews(S.game);

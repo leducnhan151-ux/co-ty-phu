@@ -3,7 +3,7 @@
 // Dùng đồng hồ giả để kiểm tra cả đấu giá, hết giờ lượt và giới hạn thời gian.
 const assert = require('assert');
 const { Game } = require('../game');
-const { TILES, CHANCE, CHEST, HOTEL } = require('../board');
+const { CHANCE, CHEST, HOTEL } = require('../board');
 const BOARD = require('../board');
 const pledgeAll = (g, p) => Object.keys(g.props).map(Number).filter(i => g.props[i].owner === p.id && !g.props[i].mortgaged && !g.isPledged(i));
 function tryBorrow(g, p, amount) {
@@ -15,6 +15,7 @@ function tryBorrow(g, p, amount) {
 }
 
 const GAMES = Number(process.argv[2] || 200);
+const SIZES = process.argv[3] ? process.argv[3].split(',').map(Number) : BOARD.BOARD_SIZES;
 const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 let finished = 0, totalTurns = 0;
@@ -39,6 +40,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     limitRounds: gi % 7 === 0 ? 10 : 0,
     limitMinutes: gi % 11 === 0 ? 30 : 0,
     turnSeconds: 60,
+    boardSize: SIZES[gi % SIZES.length],
   });
   let steps = 0;
   while (!g.winner && steps < 6000) {
@@ -170,7 +172,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       const mine = Object.keys(g.props).filter(i => g.props[i].owner === p.id && !g.props[i].mortgaged && !g.isPledged(i)).map(Number);
       if (mine.length) {
         const i = pick(mine);
-        const err = g.handle(p.id, { type: 'auctionStart', tile: i, floor: 10 + rnd(TILES[i].price) });
+        const err = g.handle(p.id, { type: 'auctionStart', tile: i, floor: 10 + rnd(g.B.T[i].price) });
         if (g.settings.auction) assert.strictEqual(err, null); else assert(err);
         continue;
       }
@@ -204,7 +206,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       }
       assert.strictEqual(g.handle(p.id, { type: 'roll' }), null);
     } else if (ph === 'buy') {
-      const t = TILES[g.turn.pending.tile];
+      const t = g.B.T[g.turn.pending.tile];
       assert.strictEqual(p.money >= t.price && Math.random() < 0.6 ? g.handle(p.id, { type: 'buy' }) : g.handle(p.id, { type: 'skip' }), null);
     } else if (ph === 'buyout') {
       seen.buyout++;
@@ -292,7 +294,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     } else if (ph === 'travel') {
       seen.travel++;
       assert(g.handle(p.id, { type: 'travel', tile: g.turn.pending.tile }), 'không bay tới chính ô đang đứng');
-      { let t; do t = rnd(40); while (t === g.turn.pending.tile); assert.strictEqual(g.handle(p.id, { type: 'travel', tile: t }), null); }
+      { let t; do t = rnd(g.B.size); while (t === g.turn.pending.tile); assert.strictEqual(g.handle(p.id, { type: 'travel', tile: t }), null); }
     } else if (ph === 'done') {
       if (g.turn.buildTile != null && Math.random() < 0.6) {
         const i = g.turn.buildTile;
@@ -302,7 +304,7 @@ for (let gi = 0; gi < GAMES; gi++) {
         if (lim < g.tileMax(i)) assert(g.handle(p.id, { type: 'buildTo', tile: i, level: lim + 1 }), 'không được vượt giới hạn');
         const lv = h0 + 1 + rnd(lim - h0);
         if (!g.handle(p.id, { type: 'buildTo', tile: i, level: lv })) {
-          if (TILES[i].type === 'property' && lv > HOTEL) { assert(g.quiz && g.quiz.mode === 'build' && g.turn.phase === 'quiz', 'nâng tầng phải hỏi'); continue; }
+          if (g.B.T[i].type === 'property' && lv > HOTEL) { assert(g.quiz && g.quiz.mode === 'build' && g.turn.phase === 'quiz', 'nâng tầng phải hỏi'); continue; }
           assert.strictEqual(g.props[i].houses, lv);
         }
       }
@@ -318,7 +320,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     }
     for (const pl of g.players) assert(pl.heldCards.length <= 2 && pl.heldCards.every(h => h.turnsLeft >= 0), 'thẻ để dành sai');
     for (const pl of g.players) {
-      assert(pl.pos >= 0 && pl.pos < 40, 'vị trí sai');
+      assert(pl.pos >= 0 && pl.pos < g.B.size, 'vị trí sai');
       assert(pl.loan >= 0 && Number.isFinite(pl.money));
       assert.strictEqual(pl.loan, pl.bankLoans.reduce((x, l) => x + l.amount, 0), 'tổng nợ ngân hàng khớp các khoản');
       if (pl.bankrupt) {
@@ -327,7 +329,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       }
     }
     for (const [i, s] of Object.entries(g.props)) {
-      const ty = BOARD.TILES[i].type;
+      const ty = g.B.T[i].type;
       assert(s.houses >= 0 && s.houses <= (ty === 'airport' || ty === 'utility' ? 3 : g.round >= BOARD.TOWER_ROUND ? 9 : 5), 'cấp công trình sai');
       if (s.houses > 5) seen.tower = (seen.tower || 0) + 1;
       if (ty === 'airport' && s.houses) seen.bus = (seen.bus || 0) + 1;

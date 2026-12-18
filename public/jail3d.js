@@ -2,7 +2,7 @@
 // tù nhân áo sọc kéo quả tạ (lắc song sắt, thở dài, ăn cơm tù, đục tường), bảng điểm danh,
 // cảnh ra tù theo từng cách (đào hầm / nộp phạt / giấy ân xá / mãn hạn) và người thăm tù đưa cơm.
 import * as THREE from 'three';
-import { mat, tileGeom } from './board3d.js';
+import { mat, tileGeom, Q } from './board3d.js';
 import { canvasTex, boxM, bubble, emo } from './bank3d.js';
 
 const FONT = 'system-ui,"Segoe UI",Roboto,Arial,sans-serif';
@@ -12,7 +12,6 @@ const ease = x => { x = clamp(x, 0, 1); return x < 0.5 ? 2 * x * x : 1 - Math.po
 const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const JAIL = 10;
 
 function makeGuard() {
   const g = new THREE.Group();
@@ -40,7 +39,7 @@ function makeGuard() {
 export class JailFx {
   constructor(B) {
     this.B = B;
-    const g = this.g = tileGeom(JAIL);
+    const g = this.g = tileGeom(Q);
     const C = g.x1 - g.x0;
     this.b = 0.62 * C; this.h = this.b / 2; this.w = C - this.b;
     this.cx = g.x1 - this.h; this.cz = g.z0 + this.h;
@@ -226,7 +225,7 @@ export class JailFx {
     const first = !Object.keys(this.prev).length;
     game.players.forEach(p => {
       const pv = this.prev[p.id];
-      if (!first && pv && !p.bankrupt && !p.inJail && !pv.inJail && p.pos === JAIL && pv.pos !== JAIL) this.visit(p.id);
+      if (!first && pv && !p.bankrupt && !p.inJail && !pv.inJail && p.pos === Q && pv.pos !== Q) this.visit(p.id);
       this.prev[p.id] = { pos: p.pos, inJail: p.inJail };
     });
   }

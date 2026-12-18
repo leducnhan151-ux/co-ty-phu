@@ -456,7 +456,10 @@ const GROUP_FX = {
 };
 
 // Khách sạn: level 5 = Khách sạn, 6..9 = thêm 1..4 tầng (mỗi tầng thêm 1 chi tiết sang)
+// Nhóm màu mới (bàn 60–100 ô) mượn kiểu nhà của nhóm cùng tầm giá
+const ALIAS = { grey: 'brown', purple: 'lightblue', bronze: 'lightblue', coral: 'pink', teal: 'orange', olive: 'orange', lime: 'red', sky: 'red', maroon: 'yellow', cream: 'yellow', indigo: 'green', gold: 'darkblue' };
 export function makeHotel(group, level) {
+  group = ALIAS[group] || group;
   const g = new THREE.Group();
   const tier = TIER[group] ?? 4;
   const extra = Math.max(0, level - 5);
@@ -546,6 +549,7 @@ const HOUSE = {
 };
 const HOUSE_FLOORS = [0, 1, 2, 2, 4];
 export function makeHouse(group, level) {
+  group = ALIAS[group] || group;
   const S = HOUSE[group] || HOUSE.red, tier = TIER[group] ?? 4;
   const g = new THREE.Group();
   const kind = { g: group in HOUSE ? group : 'red', r: S.r };

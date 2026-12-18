@@ -38,6 +38,14 @@
       <div id="zodiacGrid"></div>
       <fieldset id="settingsBox">
         <legend>⚙️ Luật chơi <span id="settingsNote" class="muted"></span></legend>
+        <label class="row2">Số ô bàn cờ
+          <select data-set="boardSize">
+            <option value="40">40 ô (ván nhanh)</option>
+            <option value="60">60 ô · 12 nhóm màu</option>
+            <option value="80">80 ô · 15 nhóm màu</option>
+            <option value="100">100 ô · 20 nhóm màu (ván dài)</option>
+          </select>
+        </label>
         <label class="row2">Số xúc xắc
           <select data-set="diceCount">
             <option value="2">🎲🎲 2 xúc xắc (tung đôi được đi tiếp)</option>
@@ -130,7 +138,7 @@
       <details class="panel rules">
         <summary>📖 Luật chơi</summary>
         <ul>
-          <li>Mỗi người bắt đầu với <b>1.500tr</b>. Đi qua Bắt đầu nhận <b>200tr</b>.</li>
+          <li>Mỗi người bắt đầu với <b>1.500tr</b>. Đi qua Bắt đầu nhận <b>200tr</b> (bàn 40 ô). Bàn lớn hơn có thêm nhóm màu, bến xe, công ty; tiền khởi đầu / lương: 60 ô 1.800/250tr · 80 ô 2.100/300tr · 100 ô 2.400/350tr.</li>
           <li>2 xúc xắc: tung đôi được đi tiếp, đôi 3 lần liên tiếp thì vào tù. 1 xúc xắc: tung ra 6 tương tự.</li>
           <li>Dừng ở đất trống: mua hoặc bỏ qua. Dừng ở đất người khác: trả tiền thuê, rồi có thể <b>mua lại</b> với giá gấp đôi (đất + công trình, trừ Khách sạn).</li>
           <li><b>Xây dần từng cấp:</b> mua đất xong được xây Nhà cấp 4 hoặc lên thẳng Nhà phố; mỗi lần sau dừng ở đất của mình được nâng thêm 1 cấp: Biệt thự → Cao ốc → Khách sạn.</li>

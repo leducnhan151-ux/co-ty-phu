@@ -69,7 +69,16 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 ## Luật đã cài
 
-- Tiền khởi đầu 1.500tr. Đi qua Bắt đầu nhận 200tr.
+- **Số ô bàn cờ** (chủ phòng chọn ở phòng chờ): ô giữ nguyên cỡ, bàn to ra, camera lùi xa. Ngoài 22 đường gốc, bàn lớn thêm nhóm màu mới (Tím, Xanh ngọc, Đỏ đô, Tím than, Xám, San hô, Xanh chanh, Đồng, Xanh rêu, Xanh biển, Kem, Vàng kim; mỗi nhóm 3 đường Sài Gòn), thêm bến xe, công ty, thuế, Cơ hội, Khí vận theo tỉ lệ. 4 ô góc luôn ở 4 góc.
+
+  | Số ô | Nhóm màu | Bến xe | Công ty | Tiền khởi đầu | Qua Bắt đầu |
+  |---|---|---|---|---|---|
+  | 40 (ván nhanh) | 8 | 4 | 3 | 1.500tr | 200tr |
+  | 60 | 12 | 4 | 4 | 1.800tr | 250tr |
+  | 80 | 15 | 8 | 5 | 2.100tr | 300tr |
+  | 100 (ván dài) | 20 | 8 | 6 | 2.400tr | 350tr |
+
+  Thuê bến xe/công ty tính theo tỉ lệ số đang sở hữu trên tổng số của bàn. Thẻ "đi tới ô" trỏ tới ô cùng tên trên bàn đang chơi.
 - Chủ phòng chọn chơi **2 xúc xắc** hoặc **1 xúc xắc** ở phòng chờ.
 - 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.
 - 1 xúc xắc: tung ra 6 được đi tiếp, ra 6 ba lần liên tiếp thì vào tù. Ở tù tung ra 6 thì được ra tù và tung thêm.
@@ -86,7 +95,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
   - 👵 Bà Sáu: bấm đốt ngón tay tính lãi · gõ dép tổ ong · đạp xe chở bàn tính · ăn vạ cùng hội hàng xóm
   - 🧒 Bé Bi: dậm chân phồng má · lăn đùng ra khóc · gọi mẹ tới · cả họ kéo tới
 - **🌋 Động đất** (1 thẻ Cơ hội, 1 thẻ Khí vận): bàn cờ rung lắc, quân của mọi người (trừ người đang ở tù) trượt tới hoặc lùi ngẫu nhiên 1–3 ô. Ô mới tới không tính gì (không trả thuê, không mua, không nhận lương qua Bắt đầu).
-- **🎉 Thẻ Cơ hội "Đi dự Lễ hội":** đi tới ô Lễ hội (đi ngang Bắt đầu nhận 200tr) và được chọn trò ở đó.
+- **🎉 Thẻ Cơ hội "Đi dự Lễ hội":** đi tới ô Lễ hội (đi ngang Bắt đầu nhận lương) và được chọn trò ở đó.
 - **🎲 Xúc xắc khổng lồ** (khi bật Sự kiện mỗi vòng): đầu mỗi vòng có 10% xúc xắc khổng lồ rơi xuống, lăn dọc một cạnh bàn (ưu tiên cạnh có người). Ai đứng ở ô thường trên cạnh đó bị đè bẹp dí và mất 1 lượt.
 - **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.
 - **🎉 Ô góc Lễ hội (ô 20):** dừng ở đây được chọn 1 trong 4 trò (hoặc bỏ qua):
@@ -102,7 +111,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
     | 80 | tù 4 lượt, mất 150tr | +200tr | +400tr | +700tr, mỗi người mừng 300tr |
 
     Tù Olympia phải ngồi đủ lượt: không nộp tiền, không dùng thẻ ra tù, tung đôi cũng không ra; đủ lượt thì ra miễn phí.
-- **✈️ Bay (từ Vòng quay may mắn):** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận 200tr.
+- **✈️ Bay (từ Vòng quay may mắn):** bay tới bất kỳ ô nào. Đi qua Bắt đầu vẫn nhận lương.
 - **Sự kiện đầu mỗi vòng:** 🧧 Tết (mỗi người +100tr), 🌧️ Triều cường (thuê nhóm Hồng và Cam giảm 50%), 📈 Sốt đất (thuê 1 nhóm +50%), 🏦 Ngân hàng thắt chặt (lãi 20%), 🚌 Cao điểm về quê (thuê bến xe x2), 🧱 Vật liệu giảm giá (xây -50%), 🧾 Thanh tra thuế (mỗi người -50tr).
 - **Thắng nhanh:** độc quyền 3 nhóm màu, hoặc sở hữu tất cả thành phố trên 1 cạnh bàn cờ.
 - **Giới hạn ván:** hết số vòng hoặc hết giờ thì người có tổng tài sản cao nhất thắng.
@@ -126,7 +135,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 | File | Nội dung |
 |---|---|
-| `board.js` | 40 ô đường Sài Gòn, giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
+| `board.js` | Bàn 40 ô đường Sài Gòn và bộ sinh bàn 60/80/100 ô (`makeBoard`), giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
 | `quiz.js` | Câu hỏi Olympia & nâng tầng (Toán, Lý, Hóa, Văn, Sử lớp 12; gói 40/60/80) và bảng thưởng |
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |

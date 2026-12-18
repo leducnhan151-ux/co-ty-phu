@@ -728,4 +728,31 @@ function setup(opts = {}) {
   assert.strictEqual(g.turn.phase, 'corner', 'tới ô Lễ hội thì được chọn trò');
   console.log('✔ Thẻ Cơ hội: đi tới ô Lễ hội'); }
 
+// Cỡ bàn 40/60/80/100: góc, tiền khởi đầu, đi qua Bắt đầu, vào tù, thẻ đi tới ô, giá thuê bến xe
+{ const { BOARD_SIZES, CHANCE, CHEST, TILES } = require('../board');
+  for (const size of BOARD_SIZES) {
+    const { g, A } = setup({ boardSize: size });
+    const B = g.B, q = size / 4;
+    assert.strictEqual(B.T.length, size);
+    assert.deepStrictEqual([0, q, 2 * q, 3 * q].map(i => B.T[i].type), ['start', 'jail', 'festival', 'gotojail']);
+    assert.strictEqual(B.jail, q);
+    assert(g.players.every(p => p.money === B.startMoney));
+    // đi vòng qua Bắt đầu nhận lương theo cỡ bàn
+    A.pos = size - 2; const m0 = A.money; g.moveTo(A, 1, 3);
+    assert.strictEqual(A.pos, 1); assert(A.money >= m0 + B.go - 400, 'qua Bắt đầu');
+    // thẻ "đi tới" trỏ đúng ô cùng tên
+    for (const c of [...CHANCE, ...CHEST]) if (c.kind === 'moveTo') assert.strictEqual(B.T[B.posOf(c.pos)].name, TILES[c.pos].name, size + ': ' + TILES[c.pos].name);
+    // giá đất tăng dần theo chiều đi
+    const pr = B.T.filter(t => t.type === 'property').map(t => t.price);
+    assert(pr.every((v, i) => !i || v >= pr[i - 1]), 'giá tăng dần');
+    // ô Vào tù đưa về đúng ô tù
+    const { g: g2, A: A2 } = setup({ boardSize: size });
+    A2.pos = 3 * q - 2; g2.land(A2, 2); g2.moveTo(A2, 3 * q, 2); g2.afterAction && g2.afterAction();
+    assert(A2.inJail && A2.pos === q, size + ': vào tù');
+  }
+  const { g } = setup({ boardSize: 100 });
+  assert.strictEqual(g.toJSON().settings.boardSize, 100);
+  assert.strictEqual(setup({ boardSize: 55 }).g.B.size, 40, 'cỡ lạ thì về 40');
+  console.log('✔ Bàn 40/60/80/100 ô'); }
+
 console.log('Tất cả luật OK');
