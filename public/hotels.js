@@ -1,6 +1,7 @@
 // Khách sạn 3D theo nhóm màu (mỗi nhóm một phong cách) + tầng nâng thêm (cấp 6-9) + bến xe nâng cấp.
 // Mặt tiền hướng +z, đáy ở y = 0. Chiều ngang ~0.8, sâu ~0.4 (đặt ở mép trong của ô).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FLOOR = 0.2;                      // chiều cao 1 tầng
 const texCache = new Map(), matCache = new Map();
@@ -120,7 +121,7 @@ export function animateHotels(time, dt) {
 }
 // Vật thể chuyển động riêng của từng toà (tự bỏ khi toà bị gỡ khỏi scene)
 const anims = new Set();
-function anim(o, fn, ph = Math.random() * 10) { anims.add({ o, fn, ph }); return o; }
+function anim(o, fn, ph = Math.random() * 10) { o.userData.dyn = true; anims.add({ o, fn, ph }); return o; }
 const TICKER = (() => {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 48;
   const x = c.getContext('2d'); x.fillStyle = '#050a1f'; x.fillRect(0, 0, 1024, 48);
@@ -168,7 +169,7 @@ function crown(g, y, r = 0.17) {
 }
 function spire(g, y, beamsOnly) {
   if (!beamsOnly) { cyl(g, 0.006, 0.03, 0.2, M('#eceff1', { metalness: 0.9, roughness: 0.15 }), 0, y, 0, 8); beacon(g, y + 0.21); }
-  const s = new THREE.Group(); s.position.y = y + 0.02; g.add(s); spinners.add(s);
+  const s = new THREE.Group(); s.position.y = y + 0.02; g.add(s); s.userData.dyn = true; spinners.add(s);
   for (const a of [0, Math.PI]) {      // 2 chùm đèn rọi chéo lên trời
     const b = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.5, 12, 1, true), FX.beam);
     b.geometry.translate(0, -0.25, 0); b.rotation.set(0, a, 2.6); s.add(b);
@@ -760,4 +761,47 @@ export function makeBusStation(level) {
     ['#e53935', '#fbc02d', '#43a047'].forEach((c, k) => { const bus = makeBus(c, 0.24); bus.position.set(-0.27 + k * 0.27, 0, 0.21); g.add(bus); });
   }
   return g;
+}
+
+// Gộp các mảnh tĩnh của một toà nhà theo vật liệu: vài chục mảnh → vài mảnh, giảm mạnh số lệnh vẽ (đỡ giật).
+// Phần chuyển động (userData.dyn: khói, đèn xoay, đài phun...) giữ nguyên.
+const KEEP = ['position', 'normal', 'uv'];
+function flipWinding(geo) {   // ma trận lật (scale âm) làm mặt quay ngược: đảo thứ tự đỉnh mỗi tam giác
+  for (const k of KEEP) {
+    const a = geo.attributes[k].array, n = geo.attributes[k].itemSize;
+    for (let t = 0; t < a.length; t += 3 * n) for (let j = 0; j < n; j++) { const x = a[t + n + j]; a[t + n + j] = a[t + 2 * n + j]; a[t + 2 * n + j] = x; }
+  }
+}
+export function bakeBuilding(root) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), buckets = new Map(), drop = [];
+  root.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.visible || !o.geometry.attributes.position) return;
+    for (let q = o; q && q !== root; q = q.parent) if (q.userData.dyn) return;
+    if (o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length) return;
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(geo.attributes)) if (!KEEP.includes(k)) geo.deleteAttribute(k);
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    geo.clearGroups();
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    geo.applyMatrix4(m);
+    if (m.determinant() < 0) flipWinding(geo);
+    const key = o.material.uuid + (o.castShadow ? 's' : '') + (o.receiveShadow ? 'r' : '');
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, cs: o.castShadow, rs: o.receiveShadow, geos: [] });
+    buckets.get(key).geos.push(geo);
+    drop.push(o);
+  });
+  root.traverse(o => { if (o.userData.dyn) o.traverse(c => { c.castShadow = false; }); });   // hạt chuyển động nhỏ (khói, nước...) không cần đổ bóng
+  for (const o of drop) {
+    [...o.children].forEach(c => o.parent.attach(c));   // con chuyển động gắn trên mảnh tĩnh: chuyển lên cha, giữ vị trí
+    o.parent.remove(o);
+  }
+  for (const b of buckets.values()) {
+    const geo = b.geos.length === 1 ? b.geos[0] : mergeGeometries(b.geos);
+    if (!geo) continue;
+    const mesh = new THREE.Mesh(geo, b.mat); mesh.castShadow = b.cs; mesh.receiveShadow = b.rs; mesh.userData.baked = true;
+    root.add(mesh);
+  }
+  return root;
 }

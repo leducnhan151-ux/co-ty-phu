@@ -5,7 +5,7 @@ import { LivingJar } from './jar.js';
 import { BankFx } from './bank3d.js';
 import { JailFx } from './jail3d.js';
 import { makeFigure } from './figures.js';
-import { makeHotel, makeHouse, makeBusStation, makeUtility, animateHotels } from './hotels.js';
+import { makeHotel, makeHouse, makeBusStation, makeUtility, animateHotels, bakeBuilding } from './hotels.js';
 const FIG_S = 1.2;   // cỡ tượng quân cờ
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
@@ -450,10 +450,14 @@ export class Board3D {
     this.lastSeq = null;
     this.clock = new THREE.Clock();
 
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Chế độ nhẹ cho điện thoại/máy bảng: độ phân giải tối đa 1,5, bóng đổ 1024px, bóng cứng
+    const lite = this.lite = window.matchMedia('(pointer: coarse)').matches;
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(window.devicePixelRatio, lite ? 1.5 : 2));
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    r.shadowMap.autoUpdate = false;     // bóng chỉ vẽ lại liên tục khi có thứ chuyển động (xem frame)
+    this.shadowHot = 2; this.shadowTick = 0;
     container.appendChild(r.domElement);
 
     const scene = this.scene = new THREE.Scene();
@@ -476,7 +480,7 @@ export class Board3D {
     const sun = this.sun = new THREE.DirectionalLight('#fff6e0', 2.2);
     sun.position.set(6, 16, 9);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048);
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
     sun.shadow.bias = -0.0005;
     scene.add(sun);
@@ -1180,7 +1184,7 @@ export class Board3D {
       const g = tileGeom(i);
       const bus = t.type === 'airport';
       const util = t.type === 'utility' ? t.kind : null;
-      const obj = makeBuilding(level, bus || util ? '#1e88e5' : groups[t.group].color, t.group, bus, util);
+      const obj = bakeBuilding(makeBuilding(level, bus || util ? '#1e88e5' : groups[t.group].color, t.group, bus, util));
       obj.position.set(g.cx + g.n[0] * 0.58, 0, g.cz + g.n[1] * 0.58);
       obj.rotation.y = -g.angle;
       obj.scale.setScalar(cur ? 0.2 : 1);
@@ -1214,6 +1218,7 @@ export class Board3D {
   }
 
   update(game, meId) {
+    this.shadowHot = Math.max(this.shadowHot, 1.5);   // có state mới: vẽ bóng liên tục một lúc
     this.updateTileOverlays(game);
     this.updateQuake(game);
     this.updateBigDie(game);
@@ -1768,6 +1773,7 @@ export class Board3D {
         if (this.onStep) this.onStep();
       }
       if (tk.anim) {
+        this.shadowHot = Math.max(this.shadowHot, 0.3);
         const a = tk.anim;
         a.t += dt;
         const k = Math.min(a.t / a.dur, 1);
@@ -1796,6 +1802,7 @@ export class Board3D {
 
     for (const b of this.buildings.values()) {
       if (b.obj.userData.grow < 1) {
+        this.shadowHot = Math.max(this.shadowHot, 0.2);
         b.obj.userData.grow = Math.min(1, b.obj.userData.grow + dt * 2.5);
         const s = 1 - Math.pow(1 - b.obj.userData.grow, 3);
         b.obj.scale.set(1, Math.max(0.05, s), 1);
@@ -1896,6 +1903,9 @@ export class Board3D {
       }
     }
 
+    // Bóng đổ: vẽ lại mỗi khung khi đang có chuyển động, lúc yên chỉ ~10 lần/giây
+    this.shadowHot = Math.max(0, this.shadowHot - dt);
+    if (this.shadowHot > 0 || ++this.shadowTick % 6 === 0) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
   }
 }
