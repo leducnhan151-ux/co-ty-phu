@@ -242,24 +242,25 @@ const NEW_GROUPS = [   // [khoá, tên, màu, [giá 2 đường đầu, giá đ�
   ['gold', 'Vàng kim', '#c9a227', [340, 345], ['Hàm Nghi', 'Mai Chí Thọ', 'Thảo Điền']],
 ];
 NEW_GROUPS.forEach(([k, name, color]) => { GROUPS[k] = { name, color }; });
-const EXTRA_BUS = ['Bến xe An Sương', 'Bến xe Ngã Tư Ga', 'Bến xe Văn Thánh', 'Bến xe Quận 8'];
 const EXTRA_UTIL = [['Điện lực Thủ Đức', 'power'], ['Cấp nước Chợ Lớn', 'water'], ['Gas Phú Mỹ', 'gas']];
-// Bàn 60: một vòng. Bàn 80/100: hai vòng lồng nhau (vòng ngoài 40/60 + vòng trong 40).
-// Mỗi vòng: số nhóm mới, số ô đặc biệt (không kể 4 góc); bến xe ở giữa mỗi cạnh.
-const RING_PLAN = {
-  60: [{ len: 60, groups: [0, 4], util: 4, tax: 2, chance: 6, chest: 6 }],
-  80: [{ len: 40, base: true }, { len: 40, groups: [0, 7], util: 2, tax: 3, chance: 3, chest: 3 }],
-  100: [{ len: 60, groups: [0, 4], util: 4, tax: 2, chance: 6, chest: 6 }, { len: 40, groups: [4, 12], util: 2, tax: 2, chance: 2, chest: 2 }],
+// Bàn 60/80: vòng ngoài luôn là bàn 40 ô, thêm các đường tắt xuyên giữa bàn qua bùng binh ở tâm.
+//  60: chữ thập nối 2 cặp bến xe giữa cạnh (5↔25, 15↔35), mỗi đường 10 ô.
+//  80: chữ thập (mỗi đường 8 ô) + 2 đường chéo nối góc (Bắt đầu↔Lễ hội, Tù↔Vào tù), mỗi đường 12 ô.
+// Mỗi đường: chuỗi nhóm màu (3 ô liền nhau) và ô đặc biệt ở các vị trí cố định.
+const ROAD_PLAN = {
+  60: [
+    { a: 5, b: 25, len: 10, groups: 2, sp: { 0: 'util', 4: 'chance', 5: 'tax', 9: 'chest' } },
+    { a: 15, b: 35, len: 10, groups: 2, sp: { 0: 'chest', 4: 'tax', 5: 'chance', 9: 'util' } },
+  ],
+  80: [
+    { a: 5, b: 25, len: 8, groups: 2, sp: { 3: 'chance', 4: 'chest' } },
+    { a: 15, b: 35, len: 8, groups: 2, sp: { 3: 'tax', 4: 'chance' } },
+    { a: 0, b: 20, len: 12, groups: 3, sp: { 3: 'chest', 7: 'util', 11: 'tax' } },
+    { a: 10, b: 30, len: 12, groups: 3, sp: { 3: 'chance', 7: 'chest', 11: 'util' } },
+  ],
 };
-const BOARD_MONEY = { 40: [1500, 200], 60: [1800, 250], 80: [1800, 200], 100: [2100, 250] };
-const BOARD_SIZES = [40, 60, 80, 100];
-// 4 góc vòng trong: Bắt đầu riêng (cũng nhận lương), 2 ô nghỉ, Lễ hội
-const INNER_CORNERS = [
-  { type: 'start', name: 'Bắt đầu vòng trong', inner: true },
-  { type: 'rest', name: 'Công viên Tao Đàn' },
-  { type: 'festival', name: 'Lễ hội Phố đi bộ', inner: true },
-  { type: 'rest', name: 'Thảo Cầm Viên' },
-];
+const BOARD_MONEY = { 40: [1500, 200], 60: [1700, 200], 80: [1900, 200] };
+const BOARD_SIZES = [40, 60, 80];
 
 // Nội suy tiền thuê theo giá đất từ các đường của bàn 40
 function rentByPrice(price) {
@@ -271,79 +272,47 @@ function rentByPrice(price) {
 }
 function houseCostByPrice(price) { return price < 100 ? 50 : price < 200 ? 100 : price < 300 ? 150 : 200; }
 
-// Sinh một vòng len ô: đất xếp giá tăng dần, bến xe giữa mỗi cạnh, ô đặc biệt rải đều
-function makeRing(len, props, plan, corners, busNames, utilDefs) {
-  const q = len / 4, slots = [], busAt = new Set();
-  for (let k = 0; k < len; k++) if (k % q) slots.push(k);
-  for (let side = 0; side < 4; side++) busAt.add(side * q + Math.round(q / 2));
-  const rest = slots.filter(k => !busAt.has(k));
-  const pool = { chance: plan.chance, chest: plan.chest, tax: plan.tax, util: plan.util };
-  const total = Object.values(pool).reduce((a, b) => a + b, 0), kinds = [];
-  const acc = { chance: 0.5, chest: 0.2, tax: 0.8, util: 0.35 };   // trộn đều các loại (kiểu Bresenham)
-  for (let n = 0; n < total; n++) {
-    Object.keys(pool).forEach(k => { acc[k] += pool[k] / total; });
-    const k = Object.keys(pool).filter(x => pool[x] > 0).sort((a, b) => acc[b] - acc[a])[0];
-    acc[k] -= 1; pool[k]--; kinds.push(k);
-  }
-  const step = rest.length / total, specialAt = new Map();
-  kinds.forEach((k, n) => specialAt.set(rest[Math.min(rest.length - 1, Math.floor(step * n + step * 0.4))], k));
-  let bus = 0, util = 0, tax = 0, pi = 0;
-  const tiles = Array.from({ length: len }, (_, k) => {
-    if (k % q === 0) return corners[k / q];
-    if (busAt.has(k)) return A(busNames[bus++]);
-    const sp = specialAt.get(k);
-    if (sp === 'chance') return { type: 'chance', name: 'Cơ hội' };
-    if (sp === 'chest') return { type: 'chest', name: 'Khí vận' };
-    if (sp === 'tax') return (tax++ % 2) ? { type: 'tax', name: 'Thuế tài sản', amount: 150 } : { type: 'tax', name: 'Thuế thu nhập', amount: 200 };
-    if (sp === 'util') { const [n, kind] = utilDefs[util++]; return U(n, kind); }
-    return props[pi++];
-  });
-  if (pi !== props.length) throw new Error(`Vòng ${len}: dư/thiếu ô đất (${pi}/${props.length})`);
-  return tiles;
-}
-
-const newGroupTiles = ([a, b]) => NEW_GROUPS.slice(a, b).map(([key, , , [p1, p3], names]) => ({ key, price: (2 * p1 + p3) / 3,
+const newGroupTiles = gs => gs.map(([key, , , [p1, p3], names]) => ({ key, price: (2 * p1 + p3) / 3,
   tiles: names.map((n, j) => { const pr = j === 2 ? p3 : p1; return P(n, key, pr, houseCostByPrice(pr), rentByPrice(pr)); }) }));
-const byPrice = gs => gs.sort((a, b) => a.price - b.price).flatMap(g => g.tiles);
 
 const boardCache = {};
-// Trả về { size, tiles, rings: [{start, len}], links: {ô bến xe: ô bến xe cặp ở vòng kia}, groups, startMoney, go }
+// Trả về { size, tiles, roads: [{ a, b, tiles }], groups, startMoney, go }
+// roads[].tiles: chỉ số các ô đường tắt theo thứ tự từ ô a (vòng ngoài) tới ô b (vòng ngoài); nửa đầu là nhánh phía a.
 function makeBoard(size) {
   size = BOARD_SIZES.includes(Number(size)) ? Number(size) : 40;
   if (boardCache[size]) return boardCache[size];
-  let tiles = [];
-  const rings = [], links = {};
-  if (size === 40) { tiles = TILES; rings.push({ start: 0, len: 40 }); }
-  else {
-    const buses = ['Bến xe Cần Giuộc', 'Bến xe Miền Tây', 'Bến xe Chợ Lớn', 'Bến xe Miền Đông', ...EXTRA_BUS];
-    const utils = [['Công ty Điện lực', 'power'], ['Công ty Cấp nước', 'water'], ['Nhà máy Gas', 'gas'], ...EXTRA_UTIL];
-    let bi = 0, ui = 0;
-    RING_PLAN[size].forEach((rp, r) => {
-      let ring;
-      if (rp.base) { ring = TILES; bi += 4; ui += 3; }
-      else {
-        const old = r === 0 ? Object.keys(GROUPS).filter(k => TILES.some(t => t.group === k)).map(k => {
-          const ts = TILES.filter(t => t.group === k); return { key: k, price: ts.reduce((a, t) => a + t.price, 0) / ts.length, tiles: ts };
-        }) : [];
-        const corners = r === 0 ? [TILES[0], TILES[10], TILES[20], TILES[30]] : INNER_CORNERS;
-        ring = makeRing(rp.len, byPrice([...old, ...newGroupTiles(rp.groups)]), rp, corners, buses.slice(bi, bi + 4), utils.slice(ui, ui + rp.util));
-        bi += 4; ui += rp.util;
+  const tiles = [...TILES], roads = [];
+  if (size > 40) {
+    const plan = ROAD_PLAN[size];
+    const nGroups = plan.reduce((t, r) => t + r.groups, 0);
+    // nhóm mới xếp theo giá; chia vòng tròn cho các đường để đường nào cũng có nhóm rẻ lẫn đắt
+    const gs = newGroupTiles(NEW_GROUPS.slice(0, nGroups)).sort((x, y) => x.price - y.price);
+    const per = plan.map(() => []);
+    gs.forEach((g, k) => { let r = k % plan.length; while (per[r].length >= plan[r].groups) r = (r + 1) % plan.length; per[r].push(g); });
+    let ui = 0;
+    plan.forEach((rp, r) => {
+      const props = per[r].sort((x, y) => x.price - y.price).flatMap(g => g.tiles);
+      let pi = 0;
+      const idx = [];
+      for (let k = 0; k < rp.len; k++) {
+        const sp = rp.sp[k];
+        let t;
+        if (sp === 'chance') t = { type: 'chance', name: 'Cơ hội' };
+        else if (sp === 'chest') t = { type: 'chest', name: 'Khí vận' };
+        else if (sp === 'tax') t = { type: 'tax', name: 'Thuế tài sản', amount: 150 };
+        else if (sp === 'util') { const [n, kind] = EXTRA_UTIL[ui++]; t = U(n, kind); }
+        else t = props[pi++];
+        idx.push(tiles.length); tiles.push(t);
       }
-      rings.push({ start: tiles.length, len: rp.len });
-      tiles = tiles.concat(ring);
+      if (pi !== props.length) throw new Error(`Đường tắt ${r}: dư/thiếu ô đất (${pi}/${props.length})`);
+      roads.push({ a: rp.a, b: rp.b, tiles: idx });
     });
-    // nối bến xe từng cạnh của vòng ngoài với bến xe cùng cạnh của vòng trong
-    if (rings.length > 1) {
-      const busOf = R => tiles.map((t, i) => i).filter(i => i >= R.start && i < R.start + R.len && tiles[i].type === 'airport');
-      const o = busOf(rings[0]), n = busOf(rings[1]);
-      o.forEach((i, k) => { links[i] = n[k]; links[n[k]] = i; });
-    }
   }
   if (tiles.length !== size) throw new Error(`Bàn ${size}: ${tiles.length} ô`);
   const groups = {};
   tiles.forEach(t => { if (t.type === 'property') groups[t.group] = GROUPS[t.group]; });
   const [startMoney, go] = BOARD_MONEY[size];
-  return (boardCache[size] = { size, tiles, rings, links, groups, startMoney, go });
+  return (boardCache[size] = { size, tiles, roads, groups, startMoney, go });
 }
 
 module.exports = { makeBoard, BOARD_SIZES, TILES, GROUPS, CHANCE, CHEST, ZODIAC, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, BADGES, COLLECTORS, SHOW_LEVELS };

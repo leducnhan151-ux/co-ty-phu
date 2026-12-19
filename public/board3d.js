@@ -12,44 +12,53 @@ import { drawNote, noteCanvas, breakdown } from './money.js';
 
 const C = 1.6;                 // cạnh ô góc
 const W = 1;                   // bề ngang ô thường
-// Cỡ bàn: vòng ngoài 40/60 ô giữ cỡ ô (bàn 60 to ra); bàn 80/100 có thêm vòng trong 40 ô lồng giữa bàn
-// (thu nhỏ nếu chật). Đổi bằng setBoardLayout trước khi dựng bàn.
+// Bàn cờ: vòng ngoài luôn là bàn 40 ô. Bàn 60/80 có thêm đường tắt xuyên giữa bàn (các nhánh từ cửa vào
+// chạy thẳng vào bùng binh ở tâm). Đặt bằng setBoardLayout trước khi dựng bàn.
 export let N = 40, Q = 10;     // tổng số ô, số ô mỗi cạnh vòng ngoài (kể cả 1 góc)
-let SIZE = 2 * C + 9 * W;      // 12.2 với bàn 40
-export let HALF = SIZE / 2;
-let TEX = 2048;                // độ phân giải texture mặt bàn
-let PX = TEX / SIZE;
-export let CS = 1;             // tỉ lệ phần trang trí giữa bàn so với bàn 40
-export let BS = 1;             // tỉ lệ cả bàn so với bàn 40 (camera, đèn, sương)
-let RINGS = [{ start: 0, len: 40, q: 10, half: HALF, s: 1 }];
-export function setBoardLayout(rings) {
-  rings = rings && rings.length ? rings : [{ start: 0, len: 40 }];
-  N = rings.reduce((a, r) => a + r.len, 0); Q = rings[0].len / 4;
-  SIZE = 2 * C + (Q - 1) * W; HALF = SIZE / 2;
-  TEX = SIZE <= 13 ? 2048 : 3072;
-  PX = TEX / SIZE; BS = (Q - 1) / 9;
-  RINGS = rings.map((r, k) => {
-    const q = r.len / 4, full = 2 * C + (q - 1) * W;
-    const s = k ? Math.min(1, ((Q - 1) * W - 0.7) / full) : 1;
-    return { start: r.start, len: r.len, q, half: full * s / 2, s };
-  });
-  const inner = RINGS[RINGS.length - 1];
-  CS = inner.s * (inner.q - 1) / 9;
+const SIZE = 2 * C + 9 * W;    // 12.2
+export const HALF = SIZE / 2;
+const TEX = 2048;              // độ phân giải texture mặt bàn
+const PX = TEX / SIZE;
+export const CS = 1, BS = 1;   // (giữ cho các module khác: bàn không đổi cỡ)
+export let HUB = 0;            // bán kính bùng binh (0 = không có đường tắt)
+let ROADS = [];                // [{ a, b, tiles }]
+let ROADGEOM = new Map();      // ô đường tắt -> hình học
+const ROAD_W = 0.8;            // bề ngang ô đường tắt
+// điểm cửa vào của ô vòng ngoài i (trên mép trong của vòng ngoài) và hướng vào tâm
+function doorPoint(i) {
+  const e = HALF - C;
+  if (i % 10 === 0) { const sx = i === 0 || i === 30 ? 1 : -1, sz = i === 0 || i === 10 ? 1 : -1; return [sx * e, sz * e]; }
+  const g = tileGeom(i); return [g.cx + g.n[0] * C / 2, g.cz + g.n[1] * C / 2];
 }
-export const ringOf = i => RINGS.find(r => i >= r.start && i < r.start + r.len) || RINGS[0];
-// số bước đi tới (trong cùng vòng) từ ô a tới ô b; khác vòng: null
-export function stepsBetween(a, b) {
-  const R = ringOf(a);
-  return R === ringOf(b) ? ((b - a) % R.len + R.len) % R.len : null;
+export function setBoardLayout(roads) {
+  ROADS = roads || []; ROADGEOM = new Map();
+  N = 40 + ROADS.reduce((t, r) => t + r.tiles.length, 0);
+  HUB = !ROADS.length ? 0 : ROADS.length > 2 ? 1.25 : 0.95;
+  for (const r of ROADS) {
+    const half = r.tiles.length / 2;
+    [[r.a, r.tiles.slice(0, half)], [r.b, r.tiles.slice(half).reverse()]].forEach(([door, arm]) => {
+      const [px, pz] = doorPoint(door), len = Math.hypot(px, pz), d = [-px / len, -pz / len];
+      const gap = door % 10 === 0 ? 0.62 : 0.06;                       // đường chéo lùi khỏi góc cho khỏi chạm ô cạnh
+      const depth = (len - gap - HUB) / arm.length;
+      arm.forEach((ti, k) => {
+        const along = gap + depth * (k + 0.5);
+        const cx = px + d[0] * along, cz = pz + d[1] * along, n = d, t = [-n[1], n[0]];
+        const hw = Math.abs(t[0]) * ROAD_W / 2 + Math.abs(n[0]) * depth / 2, hd = Math.abs(t[1]) * ROAD_W / 2 + Math.abs(n[1]) * depth / 2;
+        ROADGEOM.set(ti, { x0: cx - hw, x1: cx + hw, z0: cz - hd, z1: cz + hd, cx, cz, side: 'road', angle: Math.atan2(n[0], -n[1]), n, t,
+          corner: false, w: ROAD_W, h: depth, s: 0.78, road: true, door, arm: { px, pz, d, gap, len } });
+      });
+    });
+  }
 }
-const stepTile = (i, n) => { const R = ringOf(i); return R.start + ((i - R.start + n) % R.len + R.len) % R.len; };
+// số bước đi tới trên vòng ngoài từ ô a tới ô b (khác vòng ngoài: null)
+const outerSteps = (a, b) => (a < 40 && b < 40 ? (b - a + 40) % 40 : null);
 const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 const FONT = 'system-ui,"Segoe UI",Roboto,Arial,sans-serif';
 const ICONS = { start: '🏁', chest: '🎁', chance: '❓', tax: '💰', airport: '🚌', jail: '🚔', festival: '🎉', travel: '🧳', gotojail: '👮' };
 
 // ---------- Hình học các ô ----------
-export function tileGeom(idx) {
-  const R = ringOf(idx), i = idx - R.start, Q = R.q, HALF = R.half, C = 1.6 * R.s, W = R.s;
+export function tileGeom(i) {
+  if (i >= 40) return ROADGEOM.get(i);
   let x0, x1, z0, z1, side;
   if (i === 0) { x0 = HALF - C; x1 = HALF; z0 = HALF - C; z1 = HALF; side = 'bottom'; }
   else if (i < Q) { x1 = HALF - C - (i - 1) * W; x0 = x1 - W; z0 = HALF - C; z1 = HALF; side = 'bottom'; }
@@ -62,13 +71,16 @@ export function tileGeom(idx) {
   const angle = { bottom: 0, left: Math.PI / 2, top: Math.PI, right: -Math.PI / 2 }[side];
   const n = { bottom: [0, -1], left: [1, 0], top: [0, 1], right: [-1, 0] }[side]; // hướng vào tâm bàn
   const t = [-n[1], n[0]];                                                          // hướng dọc theo cạnh
-  return { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, side, angle, n, t, corner: i % Q === 0, s: R.s, inner: R.start > 0 };
+  const corner = i % Q === 0, sideways = side === 'left' || side === 'right';
+  return { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, side, angle, n, t, corner, s: 1,
+    w: sideways ? z1 - z0 : x1 - x0, h: sideways ? x1 - x0 : z1 - z0 };
 }
 
 function tileAt(x, z) {
   for (let i = 0; i < N; i++) {
     const g = tileGeom(i);
-    if (x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1) return i;
+    if (g.road) { const dx = x - g.cx, dz = z - g.cz; if (Math.abs(dx * g.t[0] + dz * g.t[1]) <= g.w / 2 && Math.abs(dx * g.n[0] + dz * g.n[1]) <= g.h / 2) return i; }
+    else if (x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1) return i;
   }
   return null;
 }
@@ -471,7 +483,7 @@ export function makeCollector(key) {
 
 export class Board3D {
   constructor(container, board, { onTileClick, onStep, onSfx } = {}) {
-    setBoardLayout(board.rings || [{ start: 0, len: board.tiles.length }]);
+    setBoardLayout(board.roads);
     GO = board.go || 200;
     this.onStep = onStep;
     this.onSfx = onSfx || (() => {});
@@ -548,12 +560,14 @@ export class Board3D {
     this.highlight.position.y = 0.01;
     scene.add(this.highlight);
 
+    // chỗ xúc xắc nằm: giữa bàn phía dưới; có đường tắt thì dời vào khe trống bên phải
+    [this.diceX, this.diceZ] = !ROADS.length ? [0, 3.0] : ROADS.length > 2 ? [1.75, 3.55] : [2.45, 3.45];
     // Xúc xắc
     const faceMats = DIE_FACES.map(v => new THREE.MeshStandardMaterial({ map: diceFaceTexture(v), roughness: 0.4 }));
     this.dice = [0, 1].map(k => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), faceMats);
       m.castShadow = true;
-      m.userData.home = new THREE.Vector3(k === 0 ? -0.45 : 0.45, 0.275, 3.0);
+      m.userData.home = new THREE.Vector3((k === 0 ? -0.45 : 0.45) + this.diceX, 0.275, this.diceZ);
       m.position.copy(m.userData.home);
       scene.add(m);
       return m;
@@ -564,13 +578,15 @@ export class Board3D {
     this.spinAxisB = new THREE.Vector3(-0.4, 1, 0.7).normalize();
 
     // Hai chồng thẻ 3D đặt trên ô Cơ hội / Khí vận giữa bàn
-    this.deckPos = { chance: new THREE.Vector3(-2.75 * CS, 0, -2.75 * CS), chest: new THREE.Vector3(2.75 * CS, 0, -2.75 * CS) };
+    // chỗ đặt 2 chồng thẻ: bàn có đường chéo thì đặt vào khe giữa nhánh thẳng và nhánh chéo
+    const dk = ROADS.length > 2 ? [1.3, -3.05] : [2.75, -2.75];
+    this.deckPos = { chance: new THREE.Vector3(-dk[0], 0, dk[1]), chest: new THREE.Vector3(dk[0], 0, dk[1]) };
     for (const deck of ['chance', 'chest']) {
       const side = mat(deck === 'chance' ? '#b71c1c' : '#c9a800');
       const topM = new THREE.MeshStandardMaterial({ map: cardBackTexture(deck), roughness: 0.6 });
       const pile = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.76), [side, side, topM, side, side, side]);
       pile.position.copy(this.deckPos[deck]).setY(0.06);
-      pile.rotation.y = Math.PI / 4; pile.scale.setScalar(Math.min(1, CS));
+      pile.rotation.y = ROADS.length > 2 ? (deck === 'chance' ? -1 : 1) * Math.PI / 8 : Math.PI / 4; pile.scale.setScalar(ROADS.length > 2 ? 0.8 : 1);
       pile.castShadow = true;
       scene.add(pile);
     }
@@ -638,7 +654,11 @@ export class Board3D {
     const set = new Set(tiles || []);
     this.pickMarks.forEach((m, i) => {
       m.visible = set.has(i);
-      if (m.visible) { const g = tileGeom(i); m.position.set(g.cx, 0.012, g.cz); m.scale.set((g.x1 - g.x0) * 0.92, (g.z1 - g.z0) * 0.92, 1); }
+      if (m.visible) {
+        const g = tileGeom(i); m.position.set(g.cx, 0.012, g.cz);
+        if (g.road) { m.rotation.set(-Math.PI / 2, 0, -g.angle); m.scale.set(g.w * 0.92, g.h * 0.92, 1); }
+        else { m.rotation.set(-Math.PI / 2, 0, 0); m.scale.set((g.x1 - g.x0) * 0.92, (g.z1 - g.z0) * 0.92, 1); }
+      }
     });
   }
 
@@ -926,7 +946,7 @@ export class Board3D {
 
     // ---- Giữa bàn (bàn lớn: phóng to phần trang trí giữa theo tỉ lệ) ----
     const at = (x, z) => [(x + HALF) * PX, (z + HALF) * PX];
-    ctx.save(); ctx.translate(TEX / 2, TEX / 2); ctx.scale(CS, CS); ctx.translate(-TEX / 2, -TEX / 2);
+    ctx.save();
     // Ô đặt thẻ (xoay chéo như trên bàn giấy)
     const deck = (x, z, color, ink, big, label) => {
       ctx.save();
@@ -940,22 +960,33 @@ export class Board3D {
       ctx.font = `900 ${0.26 * PX}px ${FONT}`; ctx.fillText(label, 0, 0.55 * PX);
       ctx.restore();
     };
-    deck(-2.75, -2.75, '#e53935', '#fff', '?', 'CƠ HỘI');
-    deck(2.75, -2.75, '#f7d417', INK, '★', 'KHÍ VẬN');
+    const dp = this.deckPos;
+    if (ROADS.length > 2) {   // bàn có đường chéo: ô thẻ nhỏ hơn, nằm trong khe giữa 2 nhánh
+      ctx.save(); ctx.translate(...at(dp.chance.x, dp.chance.z)); ctx.scale(0.78, 0.78); ctx.translate(...at(dp.chance.x, dp.chance.z).map(v => -v));
+      deck(dp.chance.x, dp.chance.z, '#e53935', '#fff', '?', 'CƠ HỘI'); ctx.restore();
+      ctx.save(); ctx.translate(...at(dp.chest.x, dp.chest.z)); ctx.scale(0.78, 0.78); ctx.translate(...at(dp.chest.x, dp.chest.z).map(v => -v));
+      deck(dp.chest.x, dp.chest.z, '#f7d417', INK, '★', 'KHÍ VẬN'); ctx.restore();
+    } else {
+      deck(dp.chance.x, dp.chance.z, '#e53935', '#fff', '?', 'CƠ HỘI');
+      deck(dp.chest.x, dp.chest.z, '#f7d417', INK, '★', 'KHÍ VẬN');
+    }
 
     // Tiền giấy bay quanh linh vật
-    [[-1.7, -1.5, -0.5, 500], [1.6, -1.2, 0.4, 100], [-1.2, -3.4, 0.3, 50], [1.3, -3.5, -0.35, 1000], [2.6, -0.4, 0.6, 10]]
+    (!ROADS.length ? [[-1.7, -1.5, -0.5, 500], [1.6, -1.2, 0.4, 100], [-1.2, -3.4, 0.3, 50], [1.3, -3.5, -0.35, 1000], [2.6, -0.4, 0.6, 10]]
+      : ROADS.length > 2 ? [[-3.3, -1.25, -0.4, 500], [3.3, -1.2, 0.4, 100]] : [[-2.2, -1.2, -0.4, 500], [2.3, -1.3, 0.4, 100], [-3.4, -1.7, 0.3, 50], [3.3, -1.8, -0.35, 1000]])
       .forEach(([x, z, r, v]) => {
         ctx.save(); ctx.translate(...at(x, z)); ctx.rotate(r);
         ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6;
         drawNote(ctx, v, -0.5 * PX, -0.25 * PX, 1.0 * PX, 0.5 * PX);
         ctx.restore();
       });
-    drawMascot(ctx, ...at(0, -2.2), 1.05 * PX);
+    // Linh vật và logo: bàn không có đường tắt thì ở giữa; có đường tắt thì dời vào khe phía dưới
+    const LG = !ROADS.length ? { m: [0, -2.2, 1.05], l: [0, 1.25, 1] } : ROADS.length > 2 ? { m: [3.15, 1.25, 0.62], l: [-1.25, 3.05, 0.36] } : { m: [2.5, 1.75, 0.85], l: [-2.45, 2.35, 0.52] };
+    drawMascot(ctx, ...at(LG.m[0], LG.m[1]), LG.m[2] * PX);
 
     // Logo
     ctx.save();
-    ctx.translate(...at(0, 1.25)); ctx.rotate(-0.06);
+    ctx.translate(...at(LG.l[0], LG.l[1])); ctx.scale(LG.l[2], LG.l[2]); ctx.rotate(ROADS.length > 2 ? -0.4 : -0.06);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `900 ${0.95 * PX}px ${FONT}`;
     ctx.lineJoin = 'round'; ctx.lineWidth = 0.12 * PX; ctx.strokeStyle = '#fff';
@@ -967,12 +998,13 @@ export class Board3D {
     ctx.fillStyle = '#1f4fb5'; ctx.fillText('SÀI GÒN', 0, 0.85 * PX);
     ctx.restore();
     ctx.restore();   // hết phần giữa bàn
+    if (HUB) this.drawRoads(ctx);
 
     // ---- Các ô (nền, không có chủ; chủ sở hữu/thế chấp vẽ ở tấm phủ riêng, xem updateTileOverlays) ----
     tiles.forEach((t, i) => {
       const g = tileGeom(i);
       ctx.save(); ctx.translate((g.cx + HALF) * PX, (g.cz + HALF) * PX); ctx.scale(g.s, g.s);
-      this.drawTile(ctx, i, null, players);
+      this.drawTile(ctx, i, null, players, false);
       ctx.restore();
     });
     this.strokeRings(ctx);
@@ -985,25 +1017,67 @@ export class Board3D {
     ctx.strokeRect(C * PX, C * PX, (Q - 1) * W * PX, (Q - 1) * W * PX);
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, TEX - 10, TEX - 10);
-    RINGS.slice(1).forEach(R => {
-      const o = (HALF - R.half) * PX, c = 1.6 * R.s * PX;
-      ctx.lineWidth = 6; ctx.strokeRect(o, o, 2 * R.half * PX, 2 * R.half * PX);
-      ctx.strokeRect(o + c, o + c, 2 * R.half * PX - 2 * c, 2 * R.half * PX - 2 * c);
-    });
   }
 
-  // Vẽ 1 ô; ctx đã dời tới tâm ô. s = trạng thái sở hữu (null = ô trống)
-  drawTile(ctx, i, s, players) {
+  // Đường tắt: nền nhựa đường có vạch giữa nối từ cửa vào tới bùng binh, bùng binh có thảm cỏ + mũi tên vòng xoay
+  drawRoads(ctx) {
+    const P = (x, z) => [(x + HALF) * PX, (z + HALF) * PX];
+    const arms = new Map();
+    for (const g of ROADGEOM.values()) arms.set(g.door, g.arm);
+    ctx.save();
+    for (const a of arms.values()) {
+      const [x0, z0] = P(a.px, a.pz), [x1, z1] = P(0, 0);
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = '#3d4247'; ctx.lineWidth = (ROAD_W + 0.22) * PX;
+      ctx.beginPath(); ctx.moveTo(x0, z0); ctx.lineTo(x1, z1); ctx.stroke();
+      ctx.strokeStyle = '#f2f2f2'; ctx.lineWidth = 0.035 * PX; ctx.setLineDash([0.18 * PX, 0.14 * PX]);
+      for (const sgn of [-1, 1]) {   // 2 vạch mép đường
+        const ox = -a.d[1] * sgn * (ROAD_W / 2 + 0.07) * PX, oz = a.d[0] * sgn * (ROAD_W / 2 + 0.07) * PX;
+        ctx.beginPath(); ctx.moveTo(x0 + ox, z0 + oz); ctx.lineTo(x1 + ox, z1 + oz); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      // mũi tên ở cửa vào: chỉ hướng rẽ vào đường tắt
+      ctx.save(); ctx.translate(x0, z0); ctx.rotate(Math.atan2(a.d[1], a.d[0]));
+      ctx.fillStyle = '#ffd54a'; ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 3;
+      const L = Math.max(0.12, a.gap * 0.7) * PX, wv = 0.2 * PX;
+      ctx.beginPath(); ctx.moveTo(L * 0.1, -wv); ctx.lineTo(L + 0.12 * PX, 0); ctx.lineTo(L * 0.1, wv); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    // bùng binh
+    const [cx, cz] = P(0, 0), R = HUB * PX;
+    ctx.fillStyle = '#3d4247'; ctx.beginPath(); ctx.arc(cx, cz, R + 0.12 * PX, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#f2f2f2'; ctx.lineWidth = 0.03 * PX; ctx.setLineDash([0.16 * PX, 0.12 * PX]);
+    ctx.beginPath(); ctx.arc(cx, cz, R * 0.84, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    const grd = ctx.createRadialGradient(cx, cz, 0, cx, cz, R * 0.66);
+    grd.addColorStop(0, '#81c784'); grd.addColorStop(1, '#388e3c');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(cx, cz, R * 0.66, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 4; ctx.stroke();
+    // mũi tên vòng xoay
+    ctx.fillStyle = '#ffd54a';
+    for (let k = 0; k < 4; k++) {
+      const an = k * Math.PI / 2 + Math.PI / 4, r = R * 0.84;
+      ctx.save(); ctx.translate(cx + Math.cos(an) * r, cz + Math.sin(an) * r); ctx.rotate(an + Math.PI / 2);
+      ctx.beginPath(); ctx.moveTo(0.09 * PX, 0); ctx.lineTo(-0.06 * PX, -0.07 * PX); ctx.lineTo(-0.06 * PX, 0.07 * PX); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.font = `900 ${0.13 * PX}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 0.03 * PX; ctx.strokeStyle = 'rgba(0,0,0,.6)';
+    ctx.strokeText('BÙNG BINH', cx, cz + R * 0.42); ctx.fillText('BÙNG BINH', cx, cz + R * 0.42);
+    ctx.restore();
+  }
+
+  // Vẽ 1 ô; ctx đã dời tới tâm ô. s = trạng thái sở hữu (null = ô trống). flat: ô đường tắt vẽ thẳng (tấm phủ tự xoay)
+  drawTile(ctx, i, s, players, flat = false) {
     const { tiles, groups } = this.board;
     const t = tiles[i];
     const INK = '#1b1b1b', RED = '#d62828';
     const upper = s => s.toLocaleUpperCase('vi-VN');
     const g = tileGeom(i);
-    const sideways = g.side === 'left' || g.side === 'right';
-    const w = (sideways ? g.z1 - g.z0 : g.x1 - g.x0) * PX / g.s;   // vẽ như ô cỡ chuẩn; ô vòng trong do ctx thu nhỏ
-    const h = (sideways ? g.x1 - g.x0 : g.z1 - g.z0) * PX / g.s;
+    const w = g.w * PX / g.s;   // vẽ theo cỡ chuẩn; ô đường tắt do ctx thu nhỏ theo g.s
+    const h = g.h * PX / g.s;
     ctx.save();
-    ctx.rotate(g.corner ? 0 : g.angle);
+    ctx.rotate(g.corner || flat ? 0 : g.angle);
+    if (g.road) { ctx.fillStyle = '#f4efe1'; ctx.fillRect(-w / 2, -h / 2, w, h); }   // nền giấy (đè lên mặt nhựa đường)
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;
 
     let bodyTop = -h / 2;
@@ -1098,6 +1172,22 @@ export class Board3D {
       if (cur) { this.scene.remove(cur.mesh); cur.mesh.material.map.dispose(); cur.mesh.material.dispose(); cur.mesh.geometry.dispose(); this.tileOv.delete(i); }
       if (!sig) continue;
       const g = tileGeom(i);
+      if (g.road) {   // ô đường tắt (có thể nằm chéo): canvas theo khung của ô, tấm phủ tự xoay theo hướng ô
+        const cw = Math.round(g.w * PX), ch = Math.round(g.h * PX);
+        const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#f4efe1'; ctx.fillRect(0, 0, cw, ch);
+        ctx.translate(cw / 2, ch / 2); ctx.scale(g.s, g.s);
+        this.drawTile(ctx, i, { ...st, pledged }, players, true);
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(g.w, g.h),
+          new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+        mesh.rotation.set(-Math.PI / 2, 0, -g.angle); mesh.position.set(g.cx, 0.001, g.cz);
+        mesh.receiveShadow = true;
+        this.scene.add(mesh);
+        this.tileOv.set(i, { sig, mesh });
+        continue;
+      }
       const sx = Math.round((g.x0 + HALF) * PX), sy = Math.round((g.z0 + HALF) * PX);
       const sw = Math.round((g.x1 + HALF) * PX) - sx, sh = Math.round((g.z1 + HALF) * PX) - sy;
       const c = document.createElement('canvas'); c.width = sw; c.height = sh;
@@ -1170,6 +1260,10 @@ export class Board3D {
       const off = [[-0.35, 0.3], [0.35, 0.3], [-0.35, -0.3], [0.35, -0.3], [0, 0]][k % 5];
       return new THREE.Vector3(g.cx + off[0] * g.s, 0, g.cz + off[1] * g.s);
     }
+    if (g.road) {   // ô đường tắt nhỏ: xếp quân sát nhau quanh tâm ô
+      const off = m === 1 ? [0, 0] : [[-0.18, -0.12], [0.18, -0.12], [-0.18, 0.14], [0.18, 0.14], [0, 0]][k % 5];
+      return new THREE.Vector3(g.cx + g.t[0] * off[0] + g.n[0] * off[1], 0, g.cz + g.t[1] * off[0] + g.n[1] * off[1]);
+    }
     let along = 0, depth = -0.3;
     if (m === 2) along = (k - 0.5) * 0.48;
     else if (m > 4) { along = k < 3 ? (k - 1) * 0.42 : (k - 3.5) * 0.46; depth = k < 3 ? -0.48 : -0.05; }   // 5 quân: hàng 3 + hàng 2
@@ -1203,22 +1297,23 @@ export class Board3D {
         return;
       }
       tk.prevTile = tk.tile;
-      const steps = stepsBetween(tk.tile, p.pos), L = ringOf(p.pos).len;
-      if (steps == null) {
-        this.slideIds.delete(p.id);
-        tk.queue.push({ to: final, h: 1.6, dur: 0.9 });   // đổi vòng (đi xe, bay, thẻ): nhảy thẳng sang
-      } else if (this.slideIds.has(p.id)) {
+      // đường đi: lấy từ server (đi theo xúc xắc, có thể qua đường tắt); không có thì đếm trên vòng ngoài
+      const tr = p.trail && p.trail.seq !== tk.trailSeq && p.trail.path[p.trail.path.length - 1] === p.pos ? p.trail : null;
+      if (tr) tk.trailSeq = tr.seq;
+      const path = tr ? tr.path : (() => { const n = outerSteps(tk.tile, p.pos); return n != null && n <= 12 ? Array.from({ length: n }, (_, k) => (tk.tile + k + 1) % 40) : null; })();
+      const slide = this.slideIds.has(p.id) || (tr && tr.slide);
+      this.slideIds.delete(p.id);
+      if (path && slide) {
         // động đất: trượt sát mặt bàn qua từng ô, tới hoặc lùi
-        this.slideIds.delete(p.id);
-        const back = steps > L / 2, n = back ? L - steps : steps;
-        for (let s = 1; s < n; s++) tk.queue.push({ to: this.slot(stepTile(tk.tile, back ? -s : s), 0, 1), h: 0.02, dur: 0.32, slide: true });
+        for (let s = 0; s < path.length - 1; s++) tk.queue.push({ to: this.slot(path[s], 0, 1), h: 0.02, dur: 0.32, slide: true });
         tk.queue.push({ to: final, h: 0.02, dur: 0.36, slide: true });
-      } else if (steps <= 12) {
-        for (let s = 1; s < steps; s++) tk.queue.push({ to: this.slot(stepTile(tk.tile, s), 0, 1), h: 0.45, dur: 0.17 });
+      } else if (path && path.length <= 14) {
+        for (let s = 0; s < path.length - 1; s++) tk.queue.push({ to: this.slot(path[s], 0, 1), h: 0.45, dur: 0.17 });
         tk.queue.push({ to: final, h: 0.45, dur: 0.2 });
       } else {
-        tk.queue.push({ to: final, h: 2.2, dur: 0.8 }); // nhảy thẳng (vào tù, lùi lại...)
+        tk.queue.push({ to: final, h: 2.2, dur: 0.8 }); // nhảy thẳng (vào tù, bay, thẻ...)
       }
+      tk.lastPath = path;
       tk.tile = p.pos;
     });
   }
@@ -1241,9 +1336,11 @@ export class Board3D {
       obj.scale.setScalar(cur ? 0.2 : 1);
       obj.userData.grow = 0;
       // ô vòng trong nhỏ hơn: bọc công trình trong nhóm thu nhỏ (giữ nguyên các hiệu ứng co giãn của obj)
-      const holder = g.s !== 1 ? new THREE.Group() : obj;
+      const holder = g.road ? new THREE.Group() : obj;
       if (holder !== obj) { holder.add(obj); holder.scale.setScalar(g.s); }
-      holder.position.set(g.cx + g.n[0] * 0.58 * g.s, 0, g.cz + g.n[1] * 0.58 * g.s);
+      const push = g.road ? 0.05 : 0.58 * g.s;
+      if (g.road) holder.scale.setScalar(0.62);
+      holder.position.set(g.cx + g.n[0] * push, 0, g.cz + g.n[1] * push);
       holder.rotation.y = -g.angle;
       this.scene.add(holder);
       this.buildings.set(i, { level, obj, holder: holder !== obj ? holder : null });
@@ -1255,7 +1352,7 @@ export class Board3D {
     const n = game.diceCount || 2;
     this.dice.forEach((d, k) => {
       d.visible = k < n;
-      d.userData.home.x = n === 1 ? 0 : (k === 0 ? -0.45 : 0.45);
+      d.userData.home.x = this.diceX + (n === 1 ? 0 : (k === 0 ? -0.45 : 0.45));
     });
     const wasSpinning = this.spinning;
     this.spinning = game.spinMsLeft != null;   // đang chờ người tung bấm Dừng
@@ -1293,7 +1390,8 @@ export class Board3D {
       const g = tileGeom(cur.pos);
       this.highlight.visible = true;
       this.highlight.position.set(g.cx, 0.01, g.cz);
-      this.highlight.scale.set(g.x1 - g.x0, g.z1 - g.z0, 1);
+      if (g.road) { this.highlight.rotation.set(-Math.PI / 2, 0, -g.angle); this.highlight.scale.set(g.w, g.h, 1); }
+      else { this.highlight.rotation.set(-Math.PI / 2, 0, 0); this.highlight.scale.set(g.x1 - g.x0, g.z1 - g.z0, 1); }
     }
   }
 
@@ -1505,8 +1603,8 @@ export class Board3D {
   makeJar() {
     this.jarObj = new LivingJar(this);
     this.jar = this.jarObj.group;
-    if (CS < 1) {   // bàn 2 vòng nhỏ: thu hũ theo lòng vòng trong
-      const h = new THREE.Group(); h.scale.setScalar(CS); this.scene.add(h); h.add(this.jar);
+    if (HUB) {   // có đường tắt: gấu trúc ngồi giữa bùng binh, thu nhỏ cho vừa
+      const h = new THREE.Group(); h.scale.setScalar(HUB > 1 ? 0.78 : 0.68); this.scene.add(h); h.add(this.jar);
     }
     this.jarPot = null; this.jarBursts = []; this.potSeq = null; this.jarLookId = null;
   }
@@ -1597,9 +1695,12 @@ export class Board3D {
     tk.queue = [];
     const start = tk.prevTile != null ? tk.prevTile : tk.tile;
     if (from != null && from !== tk.tile) {
-      const steps = stepsBetween(start, from) || 0;
-      if (steps > 0 && steps <= 12) for (let k = 1; k <= steps; k++) tk.queue.push({ to: this.slot(stepTile(start, k), 0, 1), h: 0.45, dur: 0.17 });
-      else if (steps) tk.queue.push({ to: this.slot(from, 0, 1), h: 2.2, dur: 0.8 });
+      // đi theo đường vừa đi (kể cả đường tắt) tới ô bị bắt; không có thì đếm trên vòng ngoài
+      const lp = tk.lastPath && tk.lastPath[tk.lastPath.length - 1] === from ? tk.lastPath : null;
+      const n = outerSteps(start, from);
+      const path = lp || (n > 0 && n <= 12 ? Array.from({ length: n }, (_, k) => (start + k + 1) % 40) : null);
+      if (path) path.forEach(t => tk.queue.push({ to: this.slot(t, 0, 1), h: 0.45, dur: 0.17 }));
+      else tk.queue.push({ to: this.slot(from, 0, 1), h: 2.2, dur: 0.8 });
     }
     tk.arrested = true;
     const car = this.makePoliceCar();

@@ -69,16 +69,15 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 ## Luật đã cài
 
-- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn). Bàn 40 và 60 ô có 1 vòng; bàn 60 to hơn, camera lùi xa. Bàn 80 và 100 ô có **2 vòng lồng nhau**: vòng ngoài là bàn 40 hoặc 60, vòng trong 40 ô nằm giữa bàn (bàn 80 thu nhỏ vòng trong cho vừa). Bàn lớn có thêm nhóm màu mới (Tím, Xanh ngọc, Đỏ đô, Tím than, Xám, San hô, Xanh chanh, Đồng, Xanh rêu, Xanh biển, Kem, Vàng kim; mỗi nhóm 3 đường Sài Gòn), thêm bến xe, công ty, thuế, Cơ hội, Khí vận theo tỉ lệ.
+- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60/80 ô thêm **đường tắt** xuyên giữa bàn, các nhánh gặp nhau ở **bùng binh** giữa bàn (gấu trúc giữ hũ ngồi trên bùng binh; bùng binh không tính là ô).
 
-  | Bàn | Bố cục | Nhóm màu | Bến xe | Công ty | Tiền khởi đầu | Qua Bắt đầu |
-  |---|---|---|---|---|---|---|
-  | 40 ô (ván nhanh) | 1 vòng | 8 | 4 | 3 | 1.500tr | 200tr |
-  | 60 ô | 1 vòng lớn | 12 | 4 | 4 | 1.800tr | 250tr |
-  | 80 ô | 40 ngoài + 40 trong | 15 | 8 | 5 | 1.800tr | 200tr |
-  | 100 ô (ván dài) | 60 ngoài + 40 trong | 20 | 8 | 6 | 2.100tr | 250tr |
+  | Bàn | Đường tắt | Nhóm màu | Công ty | Tiền khởi đầu | Qua Bắt đầu |
+  |---|---|---|---|---|---|
+  | 40 ô | không có | 8 | 3 | 1.500tr | 200tr |
+  | 60 ô | chữ thập: bến 5 ↔ bến 25, bến 15 ↔ bến 35 (mỗi đường 10 ô) | 12 | 5 | 1.700tr | 200tr |
+  | 80 ô | chữ thập (mỗi đường 8 ô) + đường chéo Bắt đầu ↔ Lễ hội, Tù ↔ Vào tù (mỗi đường 12 ô) | 18 | 5 | 1.900tr | 200tr |
 
-  **Bàn 2 vòng:** mỗi vòng có 4 bến xe ở giữa 4 cạnh, bến cùng cạnh của 2 vòng nối nhau. Dừng đúng bến xe (của ai cũng được, vẫn trả thuê như thường) thì được bấm **🚌 Đi xe sang** bến cặp ở vòng kia; không tính ô tới, lượt sau đi tiếp ở vòng mới. Vòng trong có ô **Bắt đầu vòng trong** (đi ngang cũng nhận lương), ô **Lễ hội Phố đi bộ** (như ô Lễ hội) và 2 ô nghỉ (Công viên Tao Đàn, Thảo Cầm Viên). Tù và ô Vào tù chỉ có ở vòng ngoài. Thắng nhanh tính cả 4 cạnh vòng trong.
+  **Tự rẽ:** dừng đúng ô cửa vào (bến xe giữa cạnh, hoặc góc với bàn 80) thì lượt sau quân tự đi vào đường tắt, không cần bấm gì. Đi hết đường tắt thì ra ở cửa đối diện rồi đi tiếp vòng ngoài. Đi ngang qua cửa thì vẫn đi thẳng; vừa từ đường tắt ra mà dừng đúng cửa thì không rẽ lại. Đi chéo ra đúng ô Vào tù thì vẫn vào tù; ra ở ô Bắt đầu thì nhận lương. Thăm tù (dừng ở ô Tù, không bị giam) cũng là cửa vào đường chéo. Ô đường tắt có đất nhóm màu mới (Tím, Xanh ngọc, Đỏ đô, Tím than, Xám, San hô, Xanh chanh, Đồng, Xanh rêu, Xanh biển), công ty, thuế, Cơ hội, Khí vận.
   Thuê bến xe/công ty tính theo tỉ lệ số đang sở hữu trên tổng số của bàn. Thẻ "đi tới ô" trỏ tới ô cùng tên trên bàn đang chơi.
 - Chủ phòng chọn chơi **2 xúc xắc** hoặc **1 xúc xắc** ở phòng chờ.
 - 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.
@@ -136,7 +135,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 | File | Nội dung |
 |---|---|
-| `board.js` | Bàn 40 ô đường Sài Gòn và bộ sinh bàn 60/80/100 ô (`makeBoard`), giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
+| `board.js` | Bàn 40 ô đường Sài Gòn và bộ sinh bàn 60/80 ô có đường tắt (`makeBoard`), giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
 | `quiz.js` | Câu hỏi Olympia & nâng tầng (Toán, Lý, Hóa, Văn, Sử lớp 12; gói 40/60/80) và bảng thưởng |
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |

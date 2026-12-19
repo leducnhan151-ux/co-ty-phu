@@ -185,13 +185,6 @@ for (let gi = 0; gi < GAMES; gi++) {
         giveTiles: mine.length ? [pick(mine)] : [], getMoney: 0, getTiles: theirs.length ? [pick(theirs)] : [] });
       continue;
     }
-    // Bàn 2 vòng: đứng ở bến xe vừa dừng thì đôi khi đi xe sang vòng kia
-    if ((ph === 'roll' || ph === 'done') && g.turn.transfer === p.pos && !p.inJail && Math.random() < 0.5) {
-      const to = g.B.links[p.pos];
-      assert.strictEqual(g.handle(p.id, { type: 'transfer' }), null); assert.strictEqual(p.pos, to);
-      seen.transfer = (seen.transfer || 0) + 1;
-      continue;
-    }
     if (ph === 'roll') {
       if (p.inJail && p.jailLock) {   // tù Olympia: không nộp tiền / dùng thẻ được, tung đôi cũng không ra
         seen.jailLock++;
@@ -328,6 +321,8 @@ for (let gi = 0; gi < GAMES; gi++) {
     for (const pl of g.players) assert(pl.heldCards.length <= 2 && pl.heldCards.every(h => h.turnsLeft >= 0), 'thẻ để dành sai');
     for (const pl of g.players) {
       assert(pl.pos >= 0 && pl.pos < g.B.size, 'vị trí sai');
+      if (pl.pos >= 40) assert(pl.route && g.B.roads[pl.route.r].tiles.includes(pl.pos), 'ở đường tắt phải có route');
+      if (pl.route) { if (pl.route.k >= 0) seen.road = (seen.road || 0) + 1; }
       assert(pl.loan >= 0 && Number.isFinite(pl.money));
       assert.strictEqual(pl.loan, pl.bankLoans.reduce((x, l) => x + l.amount, 0), 'tổng nợ ngân hàng khớp các khoản');
       if (pl.bankrupt) {

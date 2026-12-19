@@ -379,11 +379,6 @@ function renderHud() {
       btn('Kết thúc lượt ➜', () => act('endTurn'), 'primary', cur.money < 0).id = 'endBtn';
       if (autoEndDeadline) btn('✋ Chờ đã', () => act('holdTurn'));
     }
-    // Bàn 2 vòng: dừng đúng bến xe thì được đi xe sang bến cặp ở vòng kia
-    if (g.turn.transfer != null && g.turn.transfer === cur.pos && !cur.inJail && (ph === 'roll' || ph === 'done') && !spinDeadline && BOARD.links) {
-      const to = BOARD.links[cur.pos], inner = BOARD.rings && BOARD.rings[1] && to >= BOARD.rings[1].start;
-      if (to != null) btn(`🚌 Đi xe sang ${BOARD.tiles[to].name} (${inner ? 'vòng trong' : 'vòng ngoài'})`, () => act('transfer'), 'gold');
-    }
     // Người đòi nợ đang theo con nợ của mình: mỗi lượt được cho diễn 1 lần
     if (!spinDeadline && g.credits.some(c => c.lender === me.id && c.collector)) {
       btn(g.turn.showed ? '🎭 Lượt này đã cho diễn' : '🎭 Cho người đòi nợ diễn', () => openModal({ kind: 'show' }), 'showBtn', g.turn.showed);
