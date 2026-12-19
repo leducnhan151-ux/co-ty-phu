@@ -12,25 +12,44 @@ import { drawNote, noteCanvas, breakdown } from './money.js';
 
 const C = 1.6;                 // cạnh ô góc
 const W = 1;                   // bề ngang ô thường
-// Cỡ bàn theo số ô (40/60/80/100): ô giữ nguyên cỡ, bàn to ra. Đổi bằng setBoardSize trước khi dựng bàn.
-export let N = 40, Q = 10;     // số ô, số ô mỗi cạnh (kể cả 1 góc)
+// Cỡ bàn: vòng ngoài 40/60 ô giữ cỡ ô (bàn 60 to ra); bàn 80/100 có thêm vòng trong 40 ô lồng giữa bàn
+// (thu nhỏ nếu chật). Đổi bằng setBoardLayout trước khi dựng bàn.
+export let N = 40, Q = 10;     // tổng số ô, số ô mỗi cạnh vòng ngoài (kể cả 1 góc)
 let SIZE = 2 * C + 9 * W;      // 12.2 với bàn 40
 export let HALF = SIZE / 2;
 let TEX = 2048;                // độ phân giải texture mặt bàn
 let PX = TEX / SIZE;
-export let CS = 1;             // tỉ lệ phần giữa bàn so với bàn 40
-export function setBoardSize(n) {
-  N = [40, 60, 80, 100].includes(n) ? n : 40; Q = N / 4;
+export let CS = 1;             // tỉ lệ phần trang trí giữa bàn so với bàn 40
+export let BS = 1;             // tỉ lệ cả bàn so với bàn 40 (camera, đèn, sương)
+let RINGS = [{ start: 0, len: 40, q: 10, half: HALF, s: 1 }];
+export function setBoardLayout(rings) {
+  rings = rings && rings.length ? rings : [{ start: 0, len: 40 }];
+  N = rings.reduce((a, r) => a + r.len, 0); Q = rings[0].len / 4;
   SIZE = 2 * C + (Q - 1) * W; HALF = SIZE / 2;
-  TEX = N <= 40 ? 2048 : N <= 60 ? 3072 : 4096;
-  PX = TEX / SIZE; CS = (Q - 1) / 9;
+  TEX = SIZE <= 13 ? 2048 : 3072;
+  PX = TEX / SIZE; BS = (Q - 1) / 9;
+  RINGS = rings.map((r, k) => {
+    const q = r.len / 4, full = 2 * C + (q - 1) * W;
+    const s = k ? Math.min(1, ((Q - 1) * W - 0.7) / full) : 1;
+    return { start: r.start, len: r.len, q, half: full * s / 2, s };
+  });
+  const inner = RINGS[RINGS.length - 1];
+  CS = inner.s * (inner.q - 1) / 9;
 }
+export const ringOf = i => RINGS.find(r => i >= r.start && i < r.start + r.len) || RINGS[0];
+// số bước đi tới (trong cùng vòng) từ ô a tới ô b; khác vòng: null
+export function stepsBetween(a, b) {
+  const R = ringOf(a);
+  return R === ringOf(b) ? ((b - a) % R.len + R.len) % R.len : null;
+}
+const stepTile = (i, n) => { const R = ringOf(i); return R.start + ((i - R.start + n) % R.len + R.len) % R.len; };
 const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 const FONT = 'system-ui,"Segoe UI",Roboto,Arial,sans-serif';
 const ICONS = { start: '🏁', chest: '🎁', chance: '❓', tax: '💰', airport: '🚌', jail: '🚔', festival: '🎉', travel: '🧳', gotojail: '👮' };
 
 // ---------- Hình học các ô ----------
-export function tileGeom(i) {
+export function tileGeom(idx) {
+  const R = ringOf(idx), i = idx - R.start, Q = R.q, HALF = R.half, C = 1.6 * R.s, W = R.s;
   let x0, x1, z0, z1, side;
   if (i === 0) { x0 = HALF - C; x1 = HALF; z0 = HALF - C; z1 = HALF; side = 'bottom'; }
   else if (i < Q) { x1 = HALF - C - (i - 1) * W; x0 = x1 - W; z0 = HALF - C; z1 = HALF; side = 'bottom'; }
@@ -43,7 +62,7 @@ export function tileGeom(i) {
   const angle = { bottom: 0, left: Math.PI / 2, top: Math.PI, right: -Math.PI / 2 }[side];
   const n = { bottom: [0, -1], left: [1, 0], top: [0, 1], right: [-1, 0] }[side]; // hướng vào tâm bàn
   const t = [-n[1], n[0]];                                                          // hướng dọc theo cạnh
-  return { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, side, angle, n, t, corner: i % Q === 0 };
+  return { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, side, angle, n, t, corner: i % Q === 0, s: R.s, inner: R.start > 0 };
 }
 
 function tileAt(x, z) {
@@ -132,6 +151,7 @@ function paperCanvas() {
 }
 
 // Tranh cho 4 ô góc (vẽ thẳng, đọc từ phía dưới bàn)
+let GO = 200;
 function cornerArt(ctx, t, w, h) {
   const INK = '#1b1b1b', RED = '#d62828';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -141,7 +161,8 @@ function cornerArt(ctx, t, w, h) {
   };
   if (t.type === 'start') {
     text('BẮT ĐẦU', 0, -0.35 * PX, 0.3, RED);
-    text('Nhận 200tr khi đi ngang', 0, -0.05 * PX, 0.1, INK, 700);
+    if (t.inner) text('VÒNG TRONG', 0, -0.62 * PX, 0.12, INK, 800);
+    text(`Nhận ${GO}tr khi đi ngang`, 0, -0.05 * PX, 0.1, INK, 700);
     // mũi tên đỏ chỉ chiều đi (sang trái)
     ctx.fillStyle = RED;
     ctx.beginPath();
@@ -163,7 +184,13 @@ function cornerArt(ctx, t, w, h) {
   } else if (t.type === 'festival') {
     emoji('🎉', 0, -0.25 * PX, 0.62);
     text('LỄ HỘI', 0, 0.3 * PX, 0.26, RED);
-    text('Quay · Hũ · Tài Xỉu', 0, 0.56 * PX, 0.1, INK, 700);
+    text('Quay · Hũ · Xì dách · Olympia', 0, 0.56 * PX, 0.09, INK, 700);
+  } else if (t.type === 'rest') {
+    emoji('🌳', 0, -0.22 * PX, 0.62);
+    const ws = t.name.toLocaleUpperCase('vi-VN').split(' '), m = Math.ceil(ws.length / 2);
+    text(ws.slice(0, m).join(' '), 0, 0.3 * PX, 0.16, '#2e7d32');
+    text(ws.slice(m).join(' '), 0, 0.5 * PX, 0.16, '#2e7d32');
+    text('Nghỉ chân', 0, 0.68 * PX, 0.09, INK, 700);
   } else if (t.type === 'gotojail') {
     emoji('👮', 0, -0.22 * PX, 0.62);
     text('VÀO TÙ', 0, 0.36 * PX, 0.28, RED);
@@ -444,7 +471,8 @@ export function makeCollector(key) {
 
 export class Board3D {
   constructor(container, board, { onTileClick, onStep, onSfx } = {}) {
-    setBoardSize(board.size || board.tiles.length);
+    setBoardLayout(board.rings || [{ start: 0, len: board.tiles.length }]);
+    GO = board.go || 200;
     this.onStep = onStep;
     this.onSfx = onSfx || (() => {});
     this.showSeq = null;
@@ -476,22 +504,22 @@ export class Board3D {
     const rm = scene.remove.bind(scene);
     scene.remove = (...objs) => { this.trash.push(...objs); return rm(...objs); };
     scene.background = new THREE.Color('#0f3d2e');
-    scene.fog = new THREE.Fog('#0f3d2e', 30 * CS, 60 * CS + 20 * (CS - 1));
+    scene.fog = new THREE.Fog('#0f3d2e', 30 * BS, 60 * BS + 20 * (BS - 1));
 
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
     this.controls = new OrbitControls(this.camera, r.domElement);
     this.controls.enableDamping = true;
     this.controls.maxPolarAngle = 1.3;
     this.controls.minDistance = 5;
-    this.controls.maxDistance = 32 * CS;
+    this.controls.maxDistance = 32 * BS;
 
     this.hemi = new THREE.HemisphereLight('#ffffff', '#2c4a3a', 1.6);
     scene.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight('#fff6e0', 2.2);
-    sun.position.set(6 * CS, 16 * CS, 9 * CS);
+    sun.position.set(6 * BS, 16 * BS, 9 * BS);
     sun.castShadow = true;
     sun.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048);
-    Object.assign(sun.shadow.camera, { left: -HALF - 3, right: HALF + 3, top: HALF + 3, bottom: -HALF - 3, near: 1, far: 40 + 20 * (CS - 1) });
+    Object.assign(sun.shadow.camera, { left: -HALF - 3, right: HALF + 3, top: HALF + 3, bottom: -HALF - 3, near: 1, far: 40 + 20 * (BS - 1) });
     sun.shadow.bias = -0.0005;
     scene.add(sun);
 
@@ -507,7 +535,7 @@ export class Board3D {
     slab.position.y = -0.15;
     slab.receiveShadow = true;
     scene.add(slab);
-    const table = new THREE.Mesh(new THREE.CircleGeometry(40 * Math.max(1, CS), 48), mat('#174d39'));
+    const table = new THREE.Mesh(new THREE.CircleGeometry(40 * Math.max(1, BS), 48), mat('#174d39'));
     table.rotation.x = -Math.PI / 2;
     table.position.y = -0.3;
     table.receiveShadow = true;
@@ -542,7 +570,7 @@ export class Board3D {
       const topM = new THREE.MeshStandardMaterial({ map: cardBackTexture(deck), roughness: 0.6 });
       const pile = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.76), [side, side, topM, side, side, side]);
       pile.position.copy(this.deckPos[deck]).setY(0.06);
-      pile.rotation.y = Math.PI / 4;
+      pile.rotation.y = Math.PI / 4; pile.scale.setScalar(Math.min(1, CS));
       pile.castShadow = true;
       scene.add(pile);
     }
@@ -943,15 +971,25 @@ export class Board3D {
     // ---- Các ô (nền, không có chủ; chủ sở hữu/thế chấp vẽ ở tấm phủ riêng, xem updateTileOverlays) ----
     tiles.forEach((t, i) => {
       const g = tileGeom(i);
-      ctx.save(); ctx.translate((g.cx + HALF) * PX, (g.cz + HALF) * PX);
+      ctx.save(); ctx.translate((g.cx + HALF) * PX, (g.cz + HALF) * PX); ctx.scale(g.s, g.s);
       this.drawTile(ctx, i, null, players);
       ctx.restore();
     });
-    ctx.strokeStyle = INK; ctx.lineWidth = 8;
+    this.strokeRings(ctx);
+    this.boardTex.needsUpdate = true;
+  }
+
+  // Viền trong/ngoài của bàn và viền 2 mép vòng trong
+  strokeRings(ctx) {
+    ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 8;
     ctx.strokeRect(C * PX, C * PX, (Q - 1) * W * PX, (Q - 1) * W * PX);
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, TEX - 10, TEX - 10);
-    this.boardTex.needsUpdate = true;
+    RINGS.slice(1).forEach(R => {
+      const o = (HALF - R.half) * PX, c = 1.6 * R.s * PX;
+      ctx.lineWidth = 6; ctx.strokeRect(o, o, 2 * R.half * PX, 2 * R.half * PX);
+      ctx.strokeRect(o + c, o + c, 2 * R.half * PX - 2 * c, 2 * R.half * PX - 2 * c);
+    });
   }
 
   // Vẽ 1 ô; ctx đã dời tới tâm ô. s = trạng thái sở hữu (null = ô trống)
@@ -962,8 +1000,8 @@ export class Board3D {
     const upper = s => s.toLocaleUpperCase('vi-VN');
     const g = tileGeom(i);
     const sideways = g.side === 'left' || g.side === 'right';
-    const w = (sideways ? g.z1 - g.z0 : g.x1 - g.x0) * PX;
-    const h = (sideways ? g.x1 - g.x0 : g.z1 - g.z0) * PX;
+    const w = (sideways ? g.z1 - g.z0 : g.x1 - g.x0) * PX / g.s;   // vẽ như ô cỡ chuẩn; ô vòng trong do ctx thu nhỏ
+    const h = (sideways ? g.x1 - g.x0 : g.z1 - g.z0) * PX / g.s;
     ctx.save();
     ctx.rotate(g.corner ? 0 : g.angle);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;
@@ -1065,11 +1103,10 @@ export class Board3D {
       const c = document.createElement('canvas'); c.width = sw; c.height = sh;
       const ctx = c.getContext('2d');
       ctx.drawImage(this.paper, sx, sy, sw, sh, 0, 0, sw, sh);
-      ctx.translate((g.cx + HALF) * PX - sx, (g.cz + HALF) * PX - sy);
+      ctx.translate((g.cx + HALF) * PX - sx, (g.cz + HALF) * PX - sy); ctx.scale(g.s, g.s);
       this.drawTile(ctx, i, { ...st, pledged }, players);
       ctx.setTransform(1, 0, 0, 1, -sx, -sy);   // kẻ lại viền trong/ngoài của bàn như mặt bàn gốc
-      ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 8; ctx.strokeRect(C * PX, C * PX, 9 * W * PX, 9 * W * PX);
-      ctx.lineWidth = 10; ctx.strokeRect(5, 5, TEX - 10, TEX - 10);
+      this.strokeRings(ctx);
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sw / PX, sh / PX),
         new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
@@ -1131,12 +1168,13 @@ export class Board3D {
     const g = tileGeom(tile);
     if (g.corner) {
       const off = [[-0.35, 0.3], [0.35, 0.3], [-0.35, -0.3], [0.35, -0.3], [0, 0]][k % 5];
-      return new THREE.Vector3(g.cx + off[0], 0, g.cz + off[1]);
+      return new THREE.Vector3(g.cx + off[0] * g.s, 0, g.cz + off[1] * g.s);
     }
     let along = 0, depth = -0.3;
     if (m === 2) along = (k - 0.5) * 0.48;
     else if (m > 4) { along = k < 3 ? (k - 1) * 0.42 : (k - 3.5) * 0.46; depth = k < 3 ? -0.48 : -0.05; }   // 5 quân: hàng 3 + hàng 2
     else if (m > 2) { along = (k % 2 - 0.5) * 0.46; depth = k < 2 ? -0.48 : -0.05; }
+    along *= g.s; depth *= g.s;
     return new THREE.Vector3(g.cx + g.t[0] * along + g.n[0] * depth, 0, g.cz + g.t[1] * along + g.n[1] * depth);
   }
 
@@ -1165,15 +1203,18 @@ export class Board3D {
         return;
       }
       tk.prevTile = tk.tile;
-      const steps = (p.pos - tk.tile + N) % N;
-      if (this.slideIds.has(p.id)) {
+      const steps = stepsBetween(tk.tile, p.pos), L = ringOf(p.pos).len;
+      if (steps == null) {
+        this.slideIds.delete(p.id);
+        tk.queue.push({ to: final, h: 1.6, dur: 0.9 });   // đổi vòng (đi xe, bay, thẻ): nhảy thẳng sang
+      } else if (this.slideIds.has(p.id)) {
         // động đất: trượt sát mặt bàn qua từng ô, tới hoặc lùi
         this.slideIds.delete(p.id);
-        const back = steps > N / 2, n = back ? N - steps : steps;
-        for (let s = 1; s < n; s++) tk.queue.push({ to: this.slot((tk.tile + (back ? -s : s) + N) % N, 0, 1), h: 0.02, dur: 0.32, slide: true });
+        const back = steps > L / 2, n = back ? L - steps : steps;
+        for (let s = 1; s < n; s++) tk.queue.push({ to: this.slot(stepTile(tk.tile, back ? -s : s), 0, 1), h: 0.02, dur: 0.32, slide: true });
         tk.queue.push({ to: final, h: 0.02, dur: 0.36, slide: true });
       } else if (steps <= 12) {
-        for (let s = 1; s < steps; s++) tk.queue.push({ to: this.slot((tk.tile + s) % N, 0, 1), h: 0.45, dur: 0.17 });
+        for (let s = 1; s < steps; s++) tk.queue.push({ to: this.slot(stepTile(tk.tile, s), 0, 1), h: 0.45, dur: 0.17 });
         tk.queue.push({ to: final, h: 0.45, dur: 0.2 });
       } else {
         tk.queue.push({ to: final, h: 2.2, dur: 0.8 }); // nhảy thẳng (vào tù, lùi lại...)
@@ -1190,19 +1231,22 @@ export class Board3D {
       const level = game.props[i].houses;
       const cur = this.buildings.get(i);
       if (cur && cur.level === level) return;
-      if (cur) this.scene.remove(cur.obj);
+      if (cur) this.scene.remove(cur.holder || cur.obj);
       this.buildings.delete(i);
       if (!level) return;
       const g = tileGeom(i);
       const bus = t.type === 'airport';
       const util = t.type === 'utility' ? t.kind : null;
       const obj = bakeBuilding(makeBuilding(level, bus || util ? '#1e88e5' : groups[t.group].color, t.group, bus, util));
-      obj.position.set(g.cx + g.n[0] * 0.58, 0, g.cz + g.n[1] * 0.58);
-      obj.rotation.y = -g.angle;
       obj.scale.setScalar(cur ? 0.2 : 1);
       obj.userData.grow = 0;
-      this.scene.add(obj);
-      this.buildings.set(i, { level, obj });
+      // ô vòng trong nhỏ hơn: bọc công trình trong nhóm thu nhỏ (giữ nguyên các hiệu ứng co giãn của obj)
+      const holder = g.s !== 1 ? new THREE.Group() : obj;
+      if (holder !== obj) { holder.add(obj); holder.scale.setScalar(g.s); }
+      holder.position.set(g.cx + g.n[0] * 0.58 * g.s, 0, g.cz + g.n[1] * 0.58 * g.s);
+      holder.rotation.y = -g.angle;
+      this.scene.add(holder);
+      this.buildings.set(i, { level, obj, holder: holder !== obj ? holder : null });
     });
   }
 
@@ -1283,7 +1327,7 @@ export class Board3D {
     if (seq === this.bigDieSeq) return;
     this.bigDieSeq = seq;
     const side = d.side;
-    const a = tileGeom(side * Q), b = tileGeom((side * Q + Q) % N);
+    const a = tileGeom(side * Q), b = tileGeom((side * Q + Q) % (4 * Q));
     const from = new THREE.Vector3(a.cx, 0, a.cz), to = new THREE.Vector3(b.cx, 0, b.cz);
     const dir = to.clone().sub(from);
     const len = dir.length(); dir.normalize();
@@ -1461,6 +1505,9 @@ export class Board3D {
   makeJar() {
     this.jarObj = new LivingJar(this);
     this.jar = this.jarObj.group;
+    if (CS < 1) {   // bàn 2 vòng nhỏ: thu hũ theo lòng vòng trong
+      const h = new THREE.Group(); h.scale.setScalar(CS); this.scene.add(h); h.add(this.jar);
+    }
     this.jarPot = null; this.jarBursts = []; this.potSeq = null; this.jarLookId = null;
   }
 
@@ -1550,8 +1597,8 @@ export class Board3D {
     tk.queue = [];
     const start = tk.prevTile != null ? tk.prevTile : tk.tile;
     if (from != null && from !== tk.tile) {
-      const steps = (from - start + N) % N;
-      if (steps > 0 && steps <= 12) for (let k = 1; k <= steps; k++) tk.queue.push({ to: this.slot((start + k) % N, 0, 1), h: 0.45, dur: 0.17 });
+      const steps = stepsBetween(start, from) || 0;
+      if (steps > 0 && steps <= 12) for (let k = 1; k <= steps; k++) tk.queue.push({ to: this.slot(stepTile(start, k), 0, 1), h: 0.45, dur: 0.17 });
       else if (steps) tk.queue.push({ to: this.slot(from, 0, 1), h: 2.2, dur: 0.8 });
     }
     tk.arrested = true;

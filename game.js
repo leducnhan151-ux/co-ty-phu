@@ -97,13 +97,18 @@ const boardInfo = {};
 function getBoard(size) {
   const b = makeBoard(size);
   if (boardInfo[b.size]) return boardInfo[b.size];
-  const T = b.tiles, q = b.size / 4, idx = ty => T.map((t, i) => (t.type === ty ? i : -1)).filter(i => i >= 0);
+  const T = b.tiles, q = b.rings[0].len / 4, idx = ty => T.map((t, i) => (t.type === ty ? i : -1)).filter(i => i >= 0);
   const groupTiles = {};
   T.forEach((t, i) => { if (t.type === 'property') (groupTiles[t.group] = groupTiles[t.group] || []).push(i); });
-  const sideTiles = [0, 1, 2, 3].map(sd => T.map((t, i) => i).filter(i => i > sd * q && i < (sd + 1) * q && T[i].type === 'property'));
+  // các cạnh của từng vòng (vòng trong: 4 cạnh tiếp theo)
+  const sideTiles = b.rings.flatMap(R => [0, 1, 2, 3].map(sd => T.map((t, i) => i)
+    .filter(i => i > R.start + sd * R.len / 4 && i < R.start + (sd + 1) * R.len / 4 && T[i].type === 'property')));
+  const ringOf = i => b.rings.find(R => i >= R.start && i < R.start + R.len) || b.rings[0];
+  // đi n ô (âm = lùi) trong vòng của ô i; passed = đi tới/qua ô Bắt đầu của vòng
+  const step = (i, n) => { const R = ringOf(i), k = i - R.start + n; return { pos: R.start + ((k % R.len) + R.len) % R.len, passed: k >= R.len }; };
   // ô đích của thẻ "đi tới": tìm theo tên ô trên bàn 40 (bàn lớn giữ nguyên các đường cũ)
   const posOf = i40 => { const n = TILES40[i40].name; const k = T.findIndex(t => t.name === n); return k < 0 ? 0 : k; };
-  return (boardInfo[b.size] = { size: b.size, q, T, groups: b.groups, groupTiles, sideTiles, jail: q, festival: 2 * q,
+  return (boardInfo[b.size] = { size: b.size, q, T, groups: b.groups, groupTiles, sideTiles, jail: q, rings: b.rings, links: b.links, ringOf, step,
     airports: idx('airport'), utilities: idx('utility'), startMoney: b.startMoney, go: b.go, posOf });
 }
 
@@ -172,7 +177,7 @@ class Game {
     this.resetTimer();
   }
 
-  newTurn() { return { phase: 'roll', doubles: 0, extraRoll: false, pending: null, buildTile: null, hold: false, showed: false }; }
+  newTurn() { return { phase: 'roll', doubles: 0, extraRoll: false, pending: null, buildTile: null, hold: false, showed: false, transfer: null }; }
   addLog(msg) { this.log.push(msg); if (this.log.length > 100) this.log.shift(); }
   player(id) { return this.players.find(p => p.id === id); }
   current() { return this.players[this.cur]; }
@@ -225,6 +230,7 @@ class Game {
       case 'cardOpen': err = this.cardOpen(p, Number(a.i)); break;
       case 'skip': err = this.skip(p); break;
       case 'payJail': err = this.payJail(p); break;
+      case 'transfer': err = this.transfer(p); break;
       case 'useJailCard': err = this.useJailCard(p); break;
       case 'endTurn': err = this.endTurn(p); break;
       case 'buildTo': err = this.buildTo(p, idx, Number(a.level)); break;
@@ -329,7 +335,7 @@ class Game {
     }
     // Tự kết thúc lượt sau khi đi xong
     if (this.canAutoEnd()) {
-      if (!this.autoEndAt) { this.autoEndAt = now + AUTO_END_MS; return true; }
+      if (!this.autoEndAt) { this.autoEndAt = now + (this.turn.transfer != null ? 3 * AUTO_END_MS : AUTO_END_MS); return true; }
       if (now >= this.autoEndAt) {
         this.autoEndAt = null;
         this.endTurn(this.current());
@@ -529,6 +535,18 @@ class Game {
     return null;
   }
 
+  // Đi xe sang bến cặp ở vòng kia (bàn 2 vòng). Không trả thuê, không tính ô; lượt sau đi tiếp ở vòng mới.
+  transfer(p) {
+    const from = this.turn.transfer;
+    if (from == null || from !== p.pos || p.inJail || !['roll', 'done'].includes(this.turn.phase) || this.auction) return 'Không đổi vòng được lúc này';
+    const to = this.B.links[from];
+    p.pos = to; this.turn.transfer = null;
+    if (this.turn.buildTile === from) this.turn.buildTile = null;
+    this.headline('transfer', { player: p.id, from, to });
+    this.addLog(`🚌 ${p.name} đi xe từ ${this.B.T[from].name} sang ${this.B.T[to].name} (${this.B.ringOf(to).start ? 'vòng trong' : 'vòng ngoài'}).`);
+    return null;
+  }
+
   payJail(p) {
     if (!p.inJail || this.turn.phase !== 'roll') return 'Không thể nộp phạt lúc này';
     if (p.jailLock) return `Tù Olympia: phải ngồi đủ ${p.jailLock} lượt`;
@@ -644,26 +662,28 @@ class Game {
   }
 
   moveBy(p, n, dice) {
-    let np = p.pos + n;
-    if (np >= this.B.size) { np -= this.B.size; this.collectGo(p); }
-    p.pos = np;
+    const r = this.B.step(p.pos, n);
+    if (r.passed) this.collectGo(p);
+    p.pos = r.pos;
     this.land(p, dice);
   }
 
   moveBack(p, n, dice) {
-    p.pos = (p.pos - n + this.B.size) % this.B.size;
+    p.pos = this.B.step(p.pos, -n).pos;
     this.land(p, dice);
   }
 
   moveTo(p, pos, dice) {
-    if (pos < p.pos || (pos === 0 && p.pos !== 0)) this.collectGo(p);
+    // cùng vòng: đi vòng qua Bắt đầu thì nhận lương; tới thẳng ô Bắt đầu (vòng nào cũng vậy) cũng nhận
+    const R = this.B.ringOf(pos), start = pos === R.start;
+    if (pos !== p.pos && (start || (this.B.ringOf(p.pos) === R && pos < p.pos))) this.collectGo(p);
     p.pos = pos;
     this.land(p, dice);
   }
 
   sendToJail(p, reason = 'Gây rối trật tự') {
     this.headline('jail', { player: p.id, reason, from: p.pos });
-    p.pos = this.B.jail; p.inJail = true; p.jailTurns = 0; p.jailLock = 0;
+    p.pos = this.B.jail; p.inJail = true; p.jailTurns = 0; p.jailLock = 0; this.turn.transfer = null;
     p.stats.jail++;
     this.turn.extraRoll = false;
     this.addLog(`🚔 ${p.name} vào tù!`);
@@ -678,6 +698,8 @@ class Game {
 
   land(p, dice) {
     const t = this.B.T[p.pos];
+    // dừng đúng bến xe có nối vòng: được chọn đi xe sang bến cặp ở vòng kia
+    this.turn.transfer = this.B.links[p.pos] != null ? p.pos : null;
     switch (t.type) {
       case 'property': case 'airport': case 'utility': {
         const s = this.props[p.pos];
@@ -1379,10 +1401,10 @@ class Game {
     for (const o of this.active()) {
       if (o.inJail) continue;
       const n = (1 + Math.floor(Math.random() * 3)) * (Math.random() < 0.5 ? -1 : 1);
-      const from = o.pos, to = (from + n + this.B.size) % this.B.size;
+      const from = o.pos, to = this.B.step(from, n).pos;
       o.pos = to;
       moves.push({ id: o.id, from, to, n });
-      if (o.id === this.current().id) this.turn.buildTile = null;
+      if (o.id === this.current().id) { this.turn.buildTile = null; this.turn.transfer = null; }
     }
     this.quake = { seq: ++this.quakeSeq, by: p.id, moves };
     this.headline('quake', { player: p.id });
@@ -1565,7 +1587,7 @@ class Game {
         return this.setWinner(p, `độc quyền 3 nhóm màu (${groups.map(g => GROUPS[g].name).join(', ')})`);
       }
       const side = this.B.sideTiles.findIndex(l => l.every(i => this.props[i].owner === p.id));
-      if (side >= 0) return this.setWinner(p, `độc quyền cả cạnh ${['dưới', 'trái', 'trên', 'phải'][side]} của bàn cờ`);
+      if (side >= 0) return this.setWinner(p, `độc quyền cả cạnh ${['dưới', 'trái', 'trên', 'phải'][side % 4]} ${side >= 4 ? 'vòng trong' : 'của bàn cờ'}`);
     }
   }
 

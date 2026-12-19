@@ -195,6 +195,8 @@ function renderLobby() {
     else el.value = String(st[k]);
   });
   $('settingsNote').textContent = isHost ? '' : '(chủ phòng chỉnh)';
+  document.querySelectorAll('#sizePick button').forEach(b => { b.classList.toggle('on', +b.dataset.size === (st.boardSize || 40)); b.disabled = !isHost; });
+  $('sizeNote').textContent = isHost ? '' : '(chủ phòng chọn)';
   $('startBtn').classList.toggle('hidden', !isHost);
   $('startBtn').disabled = S.members.length < 2;
   $('waitText').textContent = isHost
@@ -376,6 +378,11 @@ function renderHud() {
     } else if (ph === 'done') {
       btn('Kết thúc lượt ➜', () => act('endTurn'), 'primary', cur.money < 0).id = 'endBtn';
       if (autoEndDeadline) btn('✋ Chờ đã', () => act('holdTurn'));
+    }
+    // Bàn 2 vòng: dừng đúng bến xe thì được đi xe sang bến cặp ở vòng kia
+    if (g.turn.transfer != null && g.turn.transfer === cur.pos && !cur.inJail && (ph === 'roll' || ph === 'done') && !spinDeadline && BOARD.links) {
+      const to = BOARD.links[cur.pos], inner = BOARD.rings && BOARD.rings[1] && to >= BOARD.rings[1].start;
+      if (to != null) btn(`🚌 Đi xe sang ${BOARD.tiles[to].name} (${inner ? 'vòng trong' : 'vòng ngoài'})`, () => act('transfer'), 'gold');
     }
     // Người đòi nợ đang theo con nợ của mình: mỗi lượt được cho diễn 1 lần
     if (!spinDeadline && g.credits.some(c => c.lender === me.id && c.collector)) {
@@ -1353,6 +1360,8 @@ document.querySelectorAll('[data-set]').forEach(el => el.addEventListener('chang
   } else input = { [k]: el.type === 'checkbox' ? el.checked : Number(el.value) };
   socket.emit('settings', input, res => { if (res.error) toast(res.error); });
 }));
+document.querySelectorAll('#sizePick button').forEach(b => b.addEventListener('click', () =>
+  socket.emit('settings', { boardSize: +b.dataset.size }, res => { if (res.error) toast(res.error); })));
 $('startBtn').addEventListener('click', () => socket.emit('start', null, res => { if (res.error) toast(res.error); }));
 $('copyBtn').addEventListener('click', () => {
   const link = `${location.origin}${location.pathname}?room=${S.code}`;

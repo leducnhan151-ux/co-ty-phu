@@ -185,6 +185,13 @@ for (let gi = 0; gi < GAMES; gi++) {
         giveTiles: mine.length ? [pick(mine)] : [], getMoney: 0, getTiles: theirs.length ? [pick(theirs)] : [] });
       continue;
     }
+    // Bàn 2 vòng: đứng ở bến xe vừa dừng thì đôi khi đi xe sang vòng kia
+    if ((ph === 'roll' || ph === 'done') && g.turn.transfer === p.pos && !p.inJail && Math.random() < 0.5) {
+      const to = g.B.links[p.pos];
+      assert.strictEqual(g.handle(p.id, { type: 'transfer' }), null); assert.strictEqual(p.pos, to);
+      seen.transfer = (seen.transfer || 0) + 1;
+      continue;
+    }
     if (ph === 'roll') {
       if (p.inJail && p.jailLock) {   // tù Olympia: không nộp tiền / dùng thẻ được, tung đôi cũng không ra
         seen.jailLock++;

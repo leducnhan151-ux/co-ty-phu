@@ -728,31 +728,64 @@ function setup(opts = {}) {
   assert.strictEqual(g.turn.phase, 'corner', 'tới ô Lễ hội thì được chọn trò');
   console.log('✔ Thẻ Cơ hội: đi tới ô Lễ hội'); }
 
-// Cỡ bàn 40/60/80/100: góc, tiền khởi đầu, đi qua Bắt đầu, vào tù, thẻ đi tới ô, giá thuê bến xe
+// Cỡ bàn 40/60/80/100 (80 = 40 ngoài + 40 trong, 100 = 60 ngoài + 40 trong): góc, tiền, lương, tù, thẻ, đổi vòng
 { const { BOARD_SIZES, CHANCE, CHEST, TILES } = require('../board');
   for (const size of BOARD_SIZES) {
     const { g, A } = setup({ boardSize: size });
-    const B = g.B, q = size / 4;
+    const B = g.B, O = B.rings[0], q = O.len / 4;
     assert.strictEqual(B.T.length, size);
+    assert.strictEqual(B.rings.reduce((a, r) => a + r.len, 0), size);
     assert.deepStrictEqual([0, q, 2 * q, 3 * q].map(i => B.T[i].type), ['start', 'jail', 'festival', 'gotojail']);
     assert.strictEqual(B.jail, q);
     assert(g.players.every(p => p.money === B.startMoney));
-    // đi vòng qua Bắt đầu nhận lương theo cỡ bàn
-    A.pos = size - 2; const m0 = A.money; g.moveTo(A, 1, 3);
-    assert.strictEqual(A.pos, 1); assert(A.money >= m0 + B.go - 400, 'qua Bắt đầu');
+    // đi vòng qua Bắt đầu nhận lương
+    A.pos = O.len - 2; let m0 = A.money; g.moveBy(A, 3, 3);
+    assert.strictEqual(A.pos, 1); assert.strictEqual(A.money, m0 + B.go, 'qua Bắt đầu');
     // thẻ "đi tới" trỏ đúng ô cùng tên
     for (const c of [...CHANCE, ...CHEST]) if (c.kind === 'moveTo') assert.strictEqual(B.T[B.posOf(c.pos)].name, TILES[c.pos].name, size + ': ' + TILES[c.pos].name);
-    // giá đất tăng dần theo chiều đi
-    const pr = B.T.filter(t => t.type === 'property').map(t => t.price);
-    assert(pr.every((v, i) => !i || v >= pr[i - 1]), 'giá tăng dần');
+    // giá đất tăng dần theo chiều đi trong từng vòng
+    for (const R of B.rings) {
+      const pr = B.T.slice(R.start, R.start + R.len).filter(t => t.type === 'property').map(t => t.price);
+      assert(pr.every((v, i) => !i || v >= pr[i - 1]), 'giá tăng dần');
+    }
     // ô Vào tù đưa về đúng ô tù
     const { g: g2, A: A2 } = setup({ boardSize: size });
-    A2.pos = 3 * q - 2; g2.land(A2, 2); g2.moveTo(A2, 3 * q, 2); g2.afterAction && g2.afterAction();
+    A2.pos = 3 * q - 2; g2.moveBy(A2, 2, 2);
     assert(A2.inJail && A2.pos === q, size + ': vào tù');
+    if (B.rings.length === 1) { assert.deepStrictEqual(B.links, {}); continue; }
+    // ---- bàn 2 vòng ----
+    const I = B.rings[1];
+    assert.deepStrictEqual([0, 10, 20, 30].map(k => B.T[I.start + k].type), ['start', 'rest', 'festival', 'rest']);
+    assert(!B.T.slice(I.start).some(t => t.type === 'jail' || t.type === 'gotojail'), 'vòng trong không có tù');
+    assert.strictEqual(Object.keys(B.links).length, 8);
+    for (const [a, b] of Object.entries(B.links)) { assert.strictEqual(B.T[a].type, 'airport'); assert.strictEqual(B.T[b].type, 'airport'); assert.strictEqual(B.links[b], +a); }
+    // đi trong vòng trong: quay vòng trong vòng, qua Bắt đầu vòng trong cũng nhận lương
+    const { g: g3, A: A3 } = setup({ boardSize: size });
+    A3.pos = I.start + 38; m0 = A3.money; g3.moveBy(A3, 2, 2);
+    assert.strictEqual(A3.pos, I.start, 'vòng trong quay vòng'); assert.strictEqual(A3.money, m0 + B.go);
+    A3.pos = I.start + 1; g3.moveBack(A3, 3, 3);
+    assert.strictEqual(A3.pos, I.start + 38, 'lùi trong vòng trong');
+    // dừng đúng bến xe vòng ngoài -> được đi xe sang bến cặp vòng trong
+    const { g: g4, A: A4, B: B4 } = setup({ boardSize: size });
+    const bus = +Object.keys(B.links).find(i => +i < I.start);
+    A4.pos = bus - 3; g4.moveBy(A4, 3, 3); g4.afterAction();
+    if (g4.turn.phase === 'buy') g4.handle(A4.id, { type: 'skip' });
+    assert.strictEqual(g4.turn.transfer, bus);
+    assert(g4.handle(B4.id, { type: 'transfer' }), 'không phải lượt mình');
+    assert.strictEqual(g4.handle(A4.id, { type: 'transfer' }), null);
+    assert.strictEqual(A4.pos, B.links[bus]);
+    assert(g4.handle(A4.id, { type: 'transfer' }), 'mỗi lần dừng chỉ đi xe 1 lần');
+    // đứng ở ô thường thì không đổi vòng được
+    const { g: g5, A: A5 } = setup({ boardSize: size });
+    A5.pos = 0; g5.moveBy(A5, 1, 1); g5.afterAction();
+    assert(g5.handle(A5.id, { type: 'transfer' }), 'không ở bến xe');
+    // thẻ đi tới Bắt đầu từ vòng trong: về Bắt đầu vòng ngoài, nhận lương
+    A3.pos = I.start + 5; m0 = A3.money; g3.moveTo(A3, 0, 0);
+    assert.strictEqual(A3.pos, 0); assert.strictEqual(A3.money, m0 + B.go);
   }
   const { g } = setup({ boardSize: 100 });
   assert.strictEqual(g.toJSON().settings.boardSize, 100);
   assert.strictEqual(setup({ boardSize: 55 }).g.B.size, 40, 'cỡ lạ thì về 40');
-  console.log('✔ Bàn 40/60/80/100 ô'); }
+  console.log('✔ Bàn 40/60/80/100 ô (2 vòng, đổi vòng ở bến xe)'); }
 
 console.log('Tất cả luật OK');
