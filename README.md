@@ -69,7 +69,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 ## Luật đã cài
 
-- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60/80 ô thêm **đường tắt** xuyên giữa bàn, các nhánh gặp nhau ở **bùng binh** giữa bàn (gấu trúc giữ hũ ngồi trên bùng binh; bùng binh không tính là ô).
+- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60/80 ô thêm **đường tắt** xuyên giữa bàn, các nhánh gặp nhau ở **bùng binh** giữa bàn (gấu trúc giữ hũ ngồi trên bùng binh; bùng binh không tính là ô). Giữa bàn là **sông Sài Gòn** chảy vòng quanh cù lao bùng binh: mặt nước gợn sóng, ghe chạy, mỗi nhánh đường tắt là một cầu dây văng bắc qua sông (chỉ là trang trí, không đổi luật).
 
   | Bàn | Đường tắt | Nhóm màu | Công ty | Tiền khởi đầu | Qua Bắt đầu |
   |---|---|---|---|---|---|
