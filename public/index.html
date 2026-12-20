@@ -103,10 +103,14 @@
         <button id="creditBtn" title="Vay tiền bạn bè">🤲<span> Vay bạn</span></button>
         <button id="bankBtn" title="Ngân hàng">🏦<span> Ngân hàng</span></button>
         <button id="statsBtn" title="Thống kê ván">📊<span> Thống kê</span></button>
-        <button id="viewBtn" title="Về góc nhìn ban đầu">🎥</button>
-        <button id="followBtn" title="Camera theo quân cờ">📷</button>
-        <button id="sfxBtn" title="Bật/tắt âm thanh">🔊</button>
-        <button id="musicBtn" title="Bật/tắt nhạc nền">🎵</button>
+        <button id="moreBtn" title="Thêm" aria-haspopup="true" aria-expanded="false">⋯<span> Thêm</span></button>
+        <div id="moreMenu" class="hidden" role="menu">
+          <button id="viewBtn" role="menuitem"><i>🎥</i> Về góc nhìn ban đầu</button>
+          <button id="followBtn" role="menuitem"><i>📷</i> Camera theo quân cờ</button>
+          <button id="sfxBtn" role="menuitem"><i>🔊</i> Âm thanh</button>
+          <button id="musicBtn" role="menuitem"><i>🎵</i> Nhạc nền</button>
+          <button id="endGameBtn" role="menuitem" class="hidden"><i>🏁</i> Kết thúc ván (tính tài sản)</button>
+        </div>
       </div>
       <div id="cardBox" class="hidden"></div>
       <div id="tradeBox" class="hidden"></div>
@@ -121,16 +125,20 @@
         <div id="buildBox" class="hidden"></div>
         <div id="actions"></div>
       </div>
-      <div id="emoteBar"></div>
       <div id="hint">Kéo để xoay · Cuộn/chụm để phóng to · Bấm vào ô để xem chi tiết</div>
     </div>
     <aside id="side">
       <div id="players"></div>
-      <div class="panel">
+      <div id="emoteBar" class="panel" aria-label="Gửi biểu cảm"></div>
+      <div id="tabs" role="tablist">
+        <button data-tab="logPanel" class="on" role="tab">Nhật ký</button>
+        <button data-tab="chatPanel" role="tab">Trò chuyện <b id="chatDot" class="hidden">●</b></button>
+      </div>
+      <div class="panel" id="logPanel">
         <h3>Nhật ký</h3>
         <div id="log"></div>
       </div>
-      <div class="panel">
+      <div class="panel" id="chatPanel">
         <h3>Trò chuyện</h3>
         <div id="chat"></div>
         <form id="chatForm"><input id="chatInput" maxlength="200" placeholder="Nhắn gì đó..."><button>Gửi</button></form>

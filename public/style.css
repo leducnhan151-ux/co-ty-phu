@@ -161,8 +161,24 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 #pickBox { background: rgba(244,241,228,.97); border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.35); text-align: center; }
 #pickBox .row { display: flex; gap: 6px; margin-top: 6px; }
 #pickBox select { flex: 1; }
-#emoteBar { position: absolute; left: 8px; bottom: 30px; display: flex; flex-direction: column; gap: 4px; }
-#emoteBar button { font-size: 20px; padding: 2px 6px; background: rgba(255,255,255,.85); border-radius: 50%; width: 38px; height: 38px; line-height: 1; }
+/* biểu cảm: hàng nút trong cột bên, không đè lên bàn cờ */
+#emoteBar { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 4px; }
+#emoteBar button { font-size: 20px; padding: 0; background: #fff; border-radius: 10px; height: 40px; line-height: 1; }
+/* menu ⋯ */
+#moreMenu { position: absolute; top: calc(100% + 6px); right: 0; background: var(--paper); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.35); padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 230px; z-index: 30; }
+#moreMenu.hidden { display: none; }
+#moreMenu button { text-align: left; box-shadow: none; min-height: 44px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+#moreMenu button i { font-style: normal; font-size: 18px; width: 24px; text-align: center; }
+#moreMenu button.off { opacity: .55; }
+#endGameBtn { color: var(--accent); }
+/* sự kiện vòng: thu gọn còn biểu tượng */
+#eventText { pointer-events: auto; cursor: pointer; }
+#eventText.mini { max-width: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+#eventText.mini .evBody { display: none; }
+#eventText.mini.hidden { display: none; }
+/* tab Nhật ký / Trò chuyện: chỉ dùng trên điện thoại */
+#tabs { display: none; }
+#chatDot { color: var(--accent); font-size: 12px; }
 .emoteToast { position: absolute; font-size: 34px; pointer-events: none; animation: rise 1.8s ease-out forwards; }
 @keyframes rise { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-80px); opacity: 0; } }
 
@@ -188,18 +204,27 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
   #side { width: 100%; }
   #turnText { font-size: 15px; }
   #actions button { font-size: 14px; padding: 8px 12px; }
-  #hudBtns button { padding: 6px 8px; font-size: 13px; }
+  #hudBtns button { padding: 4px 6px; font-size: 18px; min-width: 50px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
   #zodiacGrid { grid-template-columns: repeat(4, 1fr); }
   #hudBtns { max-width: none; left: 6px; right: 6px; top: 6px; gap: 4px; flex-wrap: nowrap; justify-content: flex-end; }
-  #hudTop { top: 46px; left: 6px; }
-  #hudBtns span { display: none; }
+  #hudTop { left: 6px; }
+  #hudBtns span { display: block; font-size: 10px; font-weight: 600; white-space: nowrap; }
+  #moreMenu button { flex-direction: row !important; font-size: 15px !important; justify-content: flex-start !important; }
+  #hudTop { top: 62px; }
+  #tabs { display: flex; gap: 4px; }
+  #tabs button { flex: 1; min-height: 44px; background: rgba(255,255,255,.15); color: #fff; box-shadow: none; }
+  #tabs button.on { background: var(--paper); color: var(--ink, #1b1b1b); }
+  .tabOff { display: none; }
+  #logPanel h3, #chatPanel h3 { display: none; }
+  #log { height: auto; max-height: 220px; min-height: 90px; }
+  #chat { height: auto; max-height: 160px; min-height: 60px; }
+  #chatForm input, #chatForm button { min-height: 44px; }
+  #emoteBar button { height: 44px; }
   #timerBar { width: 150px; }
   #eventText { max-width: 200px; font-size: 12px; }
   #roundText { font-size: 11px; padding: 2px 6px; }
   #hint { display: none; }
-  #hudBottom { bottom: 44px; }
-  #emoteBar { flex-direction: row; left: 50%; transform: translateX(-50%); bottom: 4px; }
-  #emoteBar button { width: 32px; height: 32px; font-size: 16px; }
+  #hudBottom { bottom: 10px; }
   .tradeGrid { grid-template-columns: 1fr; }
 }
 

@@ -504,6 +504,7 @@ export function makeCollector(key) {
 export class Board3D {
   constructor(container, board, { onTileClick, onStep, onSfx } = {}) {
     setBoardLayout(board.roads);
+    this.compact = (container.clientWidth || innerWidth) < 600;   // màn điện thoại: ô đường tắt vẽ gọn
     GO = board.go || 200;
     this.onStep = onStep;
     this.onSfx = onSfx || (() => {});
@@ -994,7 +995,7 @@ export class Board3D {
 
     // Tiền giấy bay quanh linh vật
     (!ROADS.length ? [[-1.7, -1.5, -0.5, 500], [1.6, -1.2, 0.4, 100], [-1.2, -3.4, 0.3, 50], [1.3, -3.5, -0.35, 1000], [2.6, -0.4, 0.6, 10]]
-      : CHORDS ? [[-2.95, -1.25, -0.4, 500], [2.95, -1.3, 0.4, 100]] : [[-3.2, -1.0, -0.4, 500], [3.2, -1.05, 0.4, 100], [-1.4, -3.6, 0.3, 50], [1.4, -3.7, -0.35, 1000]])
+      : CHORDS ? [] : [[-3.2, -1.0, -0.4, 500], [3.2, -1.05, 0.4, 100], [-1.4, -3.6, 0.3, 50], [1.4, -3.7, -0.35, 1000]])
       .forEach(([x, z, r, v]) => {
         ctx.save(); ctx.translate(...at(x, z)); ctx.rotate(r);
         ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6;
@@ -1131,11 +1132,17 @@ export class Board3D {
       bodyTop += h * 0.2;
     } else if (s && s.owner && players.get(s.owner)) bodyTop += h * 0.2;   // chừa chỗ dải tên chủ
     const bodyH = h / 2 - bodyTop;
+    // màn nhỏ: ô đường tắt chỉ hiện giá to + dải màu nhóm (bấm vào ô để xem tên)
+    const mini = g.road && this.compact;
     const name = (txt, y, size = 0.15) => {
+      if (mini) return;
       ctx.font = `800 ${size * PX}px ${FONT}`; ctx.fillStyle = INK;
       wrapText(ctx, upper(txt), w - 16).forEach((l, k) => ctx.fillText(l, 0, y + k * (size + 0.02) * PX));
     };
-    const price = (txt) => { ctx.font = `700 ${0.15 * PX}px ${FONT}`; ctx.fillStyle = INK; ctx.fillText(txt, 0, h / 2 - 0.16 * PX); };
+    const price = (txt) => {
+      if (mini) { ctx.font = `900 ${0.26 * PX}px ${FONT}`; ctx.fillStyle = INK; ctx.fillText(txt.replace('Nộp ', ''), 0, t.type === 'property' ? bodyTop + bodyH / 2 : h / 2 - 0.2 * PX); return; }
+      ctx.font = `700 ${0.15 * PX}px ${FONT}`; ctx.fillStyle = INK; ctx.fillText(txt, 0, h / 2 - 0.16 * PX);
+    };
     const emoji = (e, y, size = 0.36) => { ctx.font = `${size * PX}px ${EMOJI_FONT}`; ctx.fillText(e, 0, y); };
 
     if (g.corner) cornerArt(ctx, t, w, h, i);
@@ -1959,7 +1966,7 @@ export class Board3D {
     const groupTiles = g => this.board.tiles.map((t, i) => [t, i]).filter(([t]) => t.type === 'property' && t.group === g).map(([, i]) => i);
     switch (ev.key) {
       case 'tet': {
-        fall(['🌼', '🌸', '🧧'], 60, 0.32, 0.6);
+        fall(['🌼', '🌸', '🧧'], 28, 0.32, 0.6);
         for (const [x, z] of [[-HALF, -HALF], [HALF, -HALF], [-HALF, HALF], [HALF, HALF]]) {
           const l = sprite('🏮', 0.9); l.position.set(x * 0.92, 2.2, z * 0.92); group.add(l);
           fx.parts.push({ o: l, kind: 'bob', base: 2.2, ph: rand(0, 6) });
@@ -1999,7 +2006,7 @@ export class Board3D {
         break;
       }
       case 'tax':
-        fall(['📄', '🧾', '📑'], 40, 0.34, 0.5, 1.4);
+        fall(['📄', '🧾', '📑'], 20, 0.34, 0.5, 1.4);
         break;
       case 'tight':
         for (let k = 0; k < 10; k++) {
@@ -2009,9 +2016,10 @@ export class Board3D {
         this.hemi.intensity = 0.9; this.sun.intensity = 0.9;
         break;
       case 'cheapBuild': {
-        fall(['🧱'], 30, 0.3, 1.4, 0.2);
-        const cr = sprite('🏗️', 1.6); cr.position.set(0, 1.2, -1.2); group.add(cr);
-        fx.parts.push({ o: cr, kind: 'bob', base: 1.2, ph: 0 });
+        fall(['🧱'], 16, 0.3, 1.4, 0.2);
+        // bàn có đường tắt: cần cẩu đứng ngoài mép trên cho khỏi che ô
+        const cr = sprite('🏗️', 1.6), cy = HUB ? 1.0 : 1.2; cr.position.set(HUB ? 2.6 : 0, cy, HUB ? -HALF - 0.8 : -1.2); group.add(cr);
+        fx.parts.push({ o: cr, kind: 'bob', base: cy, ph: 0 });
         break;
       }
     }
@@ -2028,7 +2036,8 @@ export class Board3D {
         o.position.y -= p.v * dt;
         o.position.x += Math.sin(fx.t * 1.3 + p.ph) * p.swirl * dt;
         o.material.rotation += dt * p.swirl;
-        if (o.position.y < 0.15) { o.position.y = 7; o.position.x = (Math.random() - 0.5) * SIZE; o.position.z = (Math.random() - 0.5) * SIZE; }
+        o.material.opacity = Math.min(1, Math.max(0, (o.position.y - 0.6) / 1.4));   // mờ dần trước khi chạm mặt bàn, không đè chữ trên ô
+        if (o.position.y < 0.6) { o.position.y = 7; o.position.x = (Math.random() - 0.5) * SIZE; o.position.z = (Math.random() - 0.5) * SIZE; }
       } else if (p.kind === 'bob') o.position.y = p.base + Math.sin(fx.t * 2 + p.ph) * 0.12;
       else if (p.kind === 'water') { o.scale.y = 1 + 1.5 * (0.5 + 0.5 * Math.sin(fx.t * 1.5 + p.ph)); o.position.y = 0.05 * o.scale.y; }
       else if (p.kind === 'rise') { o.position.y += p.v * dt; if (o.position.y > p.top) o.position.y = p.base; o.material.opacity = 1 - (o.position.y - p.base) / (p.top - p.base); }

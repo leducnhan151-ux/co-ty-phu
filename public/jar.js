@@ -254,7 +254,7 @@ export class LivingJar {
     x.fillStyle = '#7a0d0d'; x.beginPath(); x.roundRect(76, 4, 360, 50, 25); x.fill();
     x.strokeStyle = '#f7c325'; x.lineWidth = 4; x.stroke();
     x.font = `900 30px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffe082';
-    x.fillText(['😢 GẤU ĐÓI', '🐼 HŨ CHUNG', '🐼 HŨ CHUNG 😋', '😴 NGỦ TRÊN NÚI VÀNG'][tier], 256, 31);
+    x.fillText(['😢 HŨ CHUNG', '🐼 HŨ CHUNG', '🐼 HŨ CHUNG 😋', '😴 HŨ CHUNG'][tier], 256, 31);
     const bg = x.createLinearGradient(0, 56, 0, 170); bg.addColorStop(0, '#d32f2f'); bg.addColorStop(1, '#8a0f0f');
     x.fillStyle = bg; x.beginPath(); x.roundRect(30, 58, 452, 112, 56); x.fill();
     x.strokeStyle = '#f7c325'; x.lineWidth = 8; x.stroke();

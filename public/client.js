@@ -28,8 +28,10 @@ function toast(msg) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => t.classList.add('hidden'), 3000);
 }
+let curScreen = null;
 function show(screen) {
   ['home', 'lobby', 'game'].forEach(s => $(s).classList.toggle('hidden', s !== screen));
+  if (screen !== curScreen) { curScreen = screen; scrollTo(0, 0); }   // đổi màn (vd. vào ván trên điện thoại): về đầu trang để thấy bàn cờ
 }
 function saveSession(res) {
   me = { code: res.code, id: res.id, token: res.token };
@@ -255,7 +257,15 @@ function renderHud() {
     : '';
   const ev = g.event;
   $('eventText').classList.toggle('hidden', !ev);
-  if (ev) $('eventText').innerHTML = `${ev.icon} <b>${esc(ev.name)}</b>: ${esc(ev.text)}`;
+  // sự kiện mới hiện đầy đủ 4 giây rồi thu gọn còn biểu tượng; bấm để xem lại
+  const evKey = ev ? `${ev.key}:${ev.round}:${ev.group || ''}` : null;
+  if (ev && evKey !== eventKey) {
+    eventKey = evKey;
+    $('eventText').innerHTML = `<span class="evIcon">${ev.icon}</span><span class="evBody"> <b>${esc(ev.name)}</b>: ${esc(ev.text)}</span>`;
+    $('eventText').title = `${ev.name}: ${ev.text}`;
+    expandEvent();
+  }
+  $('endGameBtn').classList.toggle('hidden', S.hostId !== me.id || !!g.winner);
 
   // Thẻ vừa rút
   const cb = $('cardBox');
@@ -389,11 +399,6 @@ function renderHud() {
   }
   if (myP && !myP.bankrupt && myP.money < 0) {
     btn('💀 Tuyên bố phá sản', () => { if (confirm('Bạn chắc chắn muốn phá sản?')) act('bankrupt'); });
-  }
-  if (S.hostId === me.id) {
-    btn('Kết thúc ván (tính tài sản)', () => {
-      if (confirm('Kết thúc ván ngay? Người có tổng tài sản cao nhất sẽ thắng.')) act('endGame');
-    }, 'link');
   }
   commitActions(A);
 }
@@ -944,6 +949,7 @@ function renderChat() {
   const key = S.chat.length + (last ? last.name + last.text : '');
   if (key === chatKey) return;
   chatKey = key;
+  if (S.chat.length && tab !== 'chatPanel' && getComputedStyle($('tabs')).display !== 'none') $('chatDot').classList.remove('hidden');
   el.innerHTML = S.chat.map(c => `<div><b style="color:${c.color}">${esc(c.name)}:</b> ${esc(c.text)}</div>`).join('');
   el.scrollTop = el.scrollHeight;
 }
@@ -1370,9 +1376,32 @@ $('followBtn').addEventListener('click', () => {
   $('followBtn').classList.toggle('off', !board3d.follow);
   toast(board3d.follow ? 'Camera sẽ theo quân cờ đang đi' : 'Đã tắt camera theo quân cờ');
 });
-$('sfxBtn').addEventListener('click', () => { const on = toggleSfx(); $('sfxBtn').classList.toggle('off', !on); $('sfxBtn').textContent = on ? '🔊' : '🔇'; });
+$('sfxBtn').addEventListener('click', () => { const on = toggleSfx(); $('sfxBtn').classList.toggle('off', !on); $('sfxBtn').querySelector('i').textContent = on ? '🔊' : '🔇'; });
 $('musicBtn').addEventListener('click', () => { const on = toggleMusic(); $('musicBtn').classList.toggle('off', !on); });
-$('sfxBtn').textContent = soundState.sfx ? '🔊' : '🔇';
+$('sfxBtn').querySelector('i').textContent = soundState.sfx ? '🔊' : '🔇';
+// menu ⋯: các nút ít dùng (camera, âm thanh, kết thúc ván)
+const setMore = open => { $('moreMenu').classList.toggle('hidden', !open); $('moreBtn').setAttribute('aria-expanded', open); };
+$('moreBtn').addEventListener('click', e => { e.stopPropagation(); setMore($('moreMenu').classList.contains('hidden')); });
+$('moreMenu').addEventListener('click', e => { if (e.target.closest('button')) setMore(false); });
+document.addEventListener('click', e => { if (!e.target.closest('#moreMenu, #moreBtn')) setMore(false); });
+$('endGameBtn').addEventListener('click', () => { if (confirm('Kết thúc ván ngay? Người có tổng tài sản cao nhất sẽ thắng.')) act('endGame'); });
+// bảng sự kiện: bấm để mở lại / thu gọn
+let eventKey = null, eventTimer = null;
+function expandEvent() {
+  $('eventText').classList.remove('mini'); clearTimeout(eventTimer);
+  eventTimer = setTimeout(() => $('eventText').classList.add('mini'), 4000);
+}
+$('eventText').addEventListener('click', () => { if ($('eventText').classList.contains('mini')) expandEvent(); else { clearTimeout(eventTimer); $('eventText').classList.add('mini'); } });
+// Nhật ký / Trò chuyện: 2 tab trên điện thoại
+let tab = 'logPanel';
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  for (const id of ['logPanel', 'chatPanel']) $(id).classList.toggle('tabOff', id !== t);
+  if (t === 'chatPanel') $('chatDot').classList.add('hidden');
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+setTab('logPanel');
 $('sfxBtn').classList.toggle('off', !soundState.sfx);
 $('musicBtn').classList.toggle('off', !soundState.music);
 $('bankBtn').addEventListener('click', () => openModal({ kind: 'bank' }));
@@ -1389,7 +1418,8 @@ $('chatForm').addEventListener('submit', e => {
 
 fetch('board.json').then(r => r.json()).then(b => {
   BOARD = b;
-  $('emoteBar').innerHTML = b.emotes.map(e => `<button data-e="${e}" title="Gửi biểu cảm">${e}</button>`).join('');
+  const EMO = { '😂': 'cười', '😡': 'giận', '😭': 'khóc', '💸': 'tiền bay', '👏': 'vỗ tay', '🔥': 'cháy', '🙏': 'xin', '😎': 'ngầu' };
+  $('emoteBar').innerHTML = b.emotes.map(e => `<button data-e="${e}" title="Gửi ${e} ${EMO[e] || ''}" aria-label="Gửi biểu cảm ${EMO[e] || e}">${e}</button>`).join('');
   $('emoteBar').addEventListener('click', ev => {
     const btn = ev.target.closest('[data-e]');
     if (btn) socket.emit('emote', btn.dataset.e);
