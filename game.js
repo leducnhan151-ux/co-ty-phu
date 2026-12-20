@@ -109,8 +109,9 @@ function getBoard(size) {
   const lane = rt => (rt.dir > 0 ? roads[rt.r].tiles : [...roads[rt.r].tiles].reverse());
   const exitOf = rt => (rt.dir > 0 ? roads[rt.r].b : roads[rt.r].a), doorOf = rt => (rt.dir > 0 ? roads[rt.r].a : roads[rt.r].b);
   // Đi n ô (âm = lùi) từ ô pos theo route. Trả về ô tới, route mới, đường đi, số lần qua Bắt đầu, có vừa ra khỏi đường tắt ở bước cuối không
-  const walk = (pos, route, n) => {
-    const path = []; let go = 0, exited = false;
+  // turn: đi ngang qua cửa vào (chưa phải bước cuối) thì rẽ luôn vào đường tắt (lượt tung đôi), tối đa 1 lần
+  const walk = (pos, route, n, turn = false) => {
+    const path = []; let go = 0, exited = false, turned = null;
     route = route ? { ...route } : null;
     for (let s = 0; s < Math.abs(n); s++) {
       exited = false;
@@ -119,13 +120,16 @@ function getBoard(size) {
           const L = lane(route);
           if (route.k + 1 < L.length) { route.k++; pos = L[route.k]; }
           else { const d = doorOf(route); pos = exitOf(route); exited = true; if (pos === 0 || (roads[route.r].oneway && pos < d)) go++; route = null; }   // đường cắt góc Bắt đầu: vẫn nhận lương
-        } else { pos = (pos + 1) % 40; if (pos === 0) go++; }
+        } else {
+          pos = (pos + 1) % 40; if (pos === 0) go++;
+          if (turn && !turned && s < n - 1 && entry[pos]) { route = { ...entry[pos], k: -1 }; turned = pos; }
+        }
       } else if (route && route.k >= 0) {
         if (route.k > 0) { route.k--; pos = lane(route)[route.k]; } else { pos = doorOf(route); route = null; }
       } else { route = null; pos = (pos + 39) % 40; }
       path.push(pos);
     }
-    return { pos, route, path, go, exited };
+    return { pos, route, path, go, exited, turned };
   };
   return (boardInfo[b.size] = { size: b.size, q, T, groups: b.groups, groupTiles, sideTiles, jail: q,
     airports: idx('airport'), utilities: idx('utility'), startMoney: b.startMoney, go: b.go, posOf,
@@ -467,7 +471,7 @@ class Game {
         this.headline('jailOut', { player: p.id, how: 'double' });
         this.addLog(`${p.name} tung được ${bonus}, ra tù!`);
         if (one) { this.turn.doubles++; this.turn.extraRoll = true; }
-        this.moveBy(p, total, total);
+        this.moveBy(p, total, total, true);
       } else {
         p.jailTurns++;
         if (p.jailTurns >= 3) {
@@ -495,7 +499,7 @@ class Game {
       }
       this.turn.extraRoll = true;
     }
-    this.moveBy(p, total, total);
+    this.moveBy(p, total, total, dbl);
     this.afterAction();
     return null;
   }
@@ -669,8 +673,10 @@ class Game {
   }
 
   // Đi tới/lùi n ô theo vòng ngoài hoặc theo đường tắt đang đi (bàn 60/80)
-  moveBy(p, n, dice) {
-    const w = this.B.walk(p.pos, p.route, n);
+  // turn = lượt tung đôi: đi ngang qua cửa đường tắt thì rẽ luôn vào
+  moveBy(p, n, dice, turn = false) {
+    const w = this.B.walk(p.pos, p.route, n, turn);
+    if (w.turned != null) this.addLog(`🔀 ${p.name} tung đôi, đi ngang qua ${this.B.T[w.turned].name} nên rẽ luôn vào đường tắt.`);
     for (let k = 0; k < w.go; k++) this.collectGo(p);
     p.pos = w.pos; p.route = w.route;
     p.trail = { seq: ++this.trailSeq, path: w.path };

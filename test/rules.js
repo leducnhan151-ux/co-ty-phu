@@ -757,6 +757,13 @@ function setup(opts = {}) {
     g.moveBy(A, L - 2 + 3, 3);
     assert.strictEqual(A.pos, 27, 'ra ở bến 25 đi tiếp vòng ngoài'); assert.strictEqual(A.route, null);
     assert.deepStrictEqual(A.trail.path.slice(-4), [R.tiles[L - 1], 25, 26, 27]);
+    // tung đôi: đi ngang qua cửa thì rẽ luôn vào đường tắt; không đôi thì đi thẳng; cửa ở bước cuối thì như dừng đúng cửa
+    { const { g: gd, A: Ad } = setup({ boardSize: size });
+      Ad.pos = 3; gd.moveBy(Ad, 4, 4, true);
+      assert.deepStrictEqual(Ad.trail.path, [4, 5, R.tiles[0], R.tiles[1]], 'tung đôi qua cửa: rẽ luôn');
+      assert.deepStrictEqual(Ad.route, { r: 0, dir: 1, k: 1 });
+      Ad.pos = 3; Ad.route = null; gd.moveBy(Ad, 4, 4, false); assert.strictEqual(Ad.pos, 7); assert.strictEqual(Ad.route, null);
+      Ad.pos = 3; Ad.route = null; gd.moveBy(Ad, 2, 2, true); assert.deepStrictEqual(Ad.route, { r: 0, dir: 1, k: -1 }, 'đôi dừng đúng cửa: lượt sau rẽ'); }
     // dừng đúng cửa ra (vừa từ đường tắt ra) thì không tự rẽ ngược lại
     const { g: g2, A: A2 } = setup({ boardSize: size });
     A2.pos = 5; A2.route = { r: 0, dir: 1, k: -1 }; g2.moveBy(A2, L + 1, 5);
@@ -783,6 +790,12 @@ function setup(opts = {}) {
       A4.pos = 33; g4.moveBy(A4, 3, 3); assert.deepStrictEqual(A4.route, { r: 2, dir: 1, k: -1 });
       m0 = A4.money; g4.moveBy(A4, 7, 3);
       assert.deepStrictEqual(A4.trail.path, [...B.roads[2].tiles, 4, 5]); assert.strictEqual(A4.money, m0 + B.go, 'cắt góc Bắt đầu vẫn nhận lương');
+      // tung đôi qua ô 36 -> rẽ luôn vào đường cắt góc
+      A4.pos = 35; A4.route = null; g4.moveBy(A4, 4, 4, true);
+      assert.deepStrictEqual(A4.trail.path, [36, ...B.roads[2].tiles.slice(0, 3)]);
+      // đi qua 2 cửa: rẽ ở cửa đầu tiên (bến 35 -> về bến 15)
+      A4.pos = 33; A4.route = null; g4.moveBy(A4, 4, 4, true);
+      assert.deepStrictEqual(A4.trail.path, [34, 35, ...[...B.roads[1].tiles].reverse().slice(0, 2)]);
       // dừng ở cửa ra (ô 4) thì không rẽ ngược vào
       const { g: g5, A: A5 } = setup({ boardSize: size });
       A5.pos = 2; g5.moveBy(A5, 2, 2); assert.strictEqual(A5.route, null, 'đường một chiều: cửa ra không tự rẽ');
