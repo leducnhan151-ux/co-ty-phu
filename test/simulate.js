@@ -281,7 +281,11 @@ for (let gi = 0; gi < GAMES; gi++) {
       } else if (z.stage === 'invite') {
         const id = z.invited.find(i => z.answers[i] == null);
         if (Math.random() < 0.15) { clock += 10001; assert(g.tick()); }
-        else assert.strictEqual(g.handle(id, { type: 'xdJoin', yes: Math.random() < 0.6 }), null);
+        else {
+          const yes = Math.random() < 0.6;
+          if (yes && g.player(id).money < z.bet) { assert(g.handle(id, { type: 'xdJoin', yes })); assert.strictEqual(g.handle(id, { type: 'xdJoin', yes: false }), null); }
+          else assert.strictEqual(g.handle(id, { type: 'xdJoin', yes }), null);
+        }
         if (g.xd.stage !== 'invite' && g.xd.mode === 'solo') seen.xdSolo++;
       } else {
         const h = z.hands.find(x => !x.done), o = g.player(h.id), s0 = sum(), solo = z.mode === 'solo', pts = g.xdView(h.id).hands.find(x => x.id === h.id).hand.pts;
