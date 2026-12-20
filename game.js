@@ -103,9 +103,9 @@ function getBoard(size) {
   const sideTiles = [0, 1, 2, 3].map(sd => T.map((t, i) => i).filter(i => i > sd * q && i < (sd + 1) * q && T[i].type === 'property'));
   // ô đích của thẻ "đi tới": tìm theo tên ô trên bàn 40 (vòng ngoài luôn là bàn 40)
   const posOf = i40 => { const n = TILES40[i40].name; const k = T.findIndex(t => t.name === n); return k < 0 ? 0 : k; };
-  // Đường tắt: route = { r: số đường, dir: 1 (a→b) | -1 (b→a), k: vị trí trên đường theo chiều đi, -1 = đang đứng ở cửa vào }
+  // Đường tắt: route = { r: số đường, dir: 1 (a→b) | -1 (b→a; đường một chiều không có), k: vị trí trên đường theo chiều đi, -1 = đang đứng ở cửa vào }
   const roads = b.roads || [], roadAt = {}, entry = {};
-  roads.forEach((r, ri) => { r.tiles.forEach((t, k) => { roadAt[t] = { r: ri, k }; }); entry[r.a] = { r: ri, dir: 1 }; entry[r.b] = { r: ri, dir: -1 }; });
+  roads.forEach((r, ri) => { r.tiles.forEach((t, k) => { roadAt[t] = { r: ri, k }; }); entry[r.a] = { r: ri, dir: 1 }; if (!r.oneway) entry[r.b] = { r: ri, dir: -1 }; });
   const lane = rt => (rt.dir > 0 ? roads[rt.r].tiles : [...roads[rt.r].tiles].reverse());
   const exitOf = rt => (rt.dir > 0 ? roads[rt.r].b : roads[rt.r].a), doorOf = rt => (rt.dir > 0 ? roads[rt.r].a : roads[rt.r].b);
   // Đi n ô (âm = lùi) từ ô pos theo route. Trả về ô tới, route mới, đường đi, số lần qua Bắt đầu, có vừa ra khỏi đường tắt ở bước cuối không
@@ -118,7 +118,7 @@ function getBoard(size) {
         if (route) {
           const L = lane(route);
           if (route.k + 1 < L.length) { route.k++; pos = L[route.k]; }
-          else { pos = exitOf(route); route = null; exited = true; if (pos === 0) go++; }
+          else { const d = doorOf(route); pos = exitOf(route); exited = true; if (pos === 0 || (roads[route.r].oneway && pos < d)) go++; route = null; }   // đường cắt góc Bắt đầu: vẫn nhận lương
         } else { pos = (pos + 1) % 40; if (pos === 0) go++; }
       } else if (route && route.k >= 0) {
         if (route.k > 0) { route.k--; pos = lane(route)[route.k]; } else { pos = doorOf(route); route = null; }

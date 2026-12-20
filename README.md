@@ -75,9 +75,9 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
   |---|---|---|---|---|---|
   | 40 ô | không có | 8 | 3 | 1.500tr | 200tr |
   | 60 ô | chữ thập: bến 5 ↔ bến 25, bến 15 ↔ bến 35 (mỗi đường 10 ô) | 12 | 5 | 1.700tr | 200tr |
-  | 80 ô | chữ thập (mỗi đường 8 ô) + đường chéo Bắt đầu ↔ Lễ hội, Tù ↔ Vào tù (mỗi đường 12 ô) | 18 | 5 | 1.900tr | 200tr |
+  | 80 ô | chữ thập như bàn 60 + 4 đường cắt góc một chiều 36→4, 6→14, 16→24, 26→34 (mỗi đường 5 ô) | 16 | 5 | 1.900tr | 200tr |
 
-  **Tự rẽ:** dừng đúng ô cửa vào (bến xe giữa cạnh, hoặc góc với bàn 80) thì lượt sau quân tự đi vào đường tắt, không cần bấm gì. Đi hết đường tắt thì ra ở cửa đối diện rồi đi tiếp vòng ngoài. Đi ngang qua cửa thì vẫn đi thẳng; vừa từ đường tắt ra mà dừng đúng cửa thì không rẽ lại. Đi chéo ra đúng ô Vào tù thì vẫn vào tù; ra ở ô Bắt đầu thì nhận lương. Thăm tù (dừng ở ô Tù, không bị giam) cũng là cửa vào đường chéo. Ô đường tắt có đất nhóm màu mới (Tím, Xanh ngọc, Đỏ đô, Tím than, Xám, San hô, Xanh chanh, Đồng, Xanh rêu, Xanh biển), công ty, thuế, Cơ hội, Khí vận.
+  **Tự rẽ:** dừng đúng ô cửa vào (bến xe giữa cạnh; bàn 80 thêm ô 36, 6, 16, 26) thì lượt sau quân tự đi vào đường tắt, không cần bấm gì. Cửa vào có vạch xanh và biển "ĐƯỜNG TẮT". Chữ thập đi được 2 chiều, ra ở cửa đối diện rồi đi tiếp vòng ngoài. Đường cắt góc chỉ đi 1 chiều theo chiều đi của bàn và né ô góc: cắt góc Bắt đầu vẫn nhận lương, cắt góc Vào tù thì không bị bắt. Đi ngang qua cửa thì vẫn đi thẳng; vừa từ đường tắt ra mà dừng đúng cửa thì không rẽ lại. Ô đường tắt có đất nhóm màu mới (Tím, Xanh ngọc, Đỏ đô, Tím than, Xám, San hô, Xanh chanh, Đồng, Xanh rêu, Xanh biển), công ty, thuế, Cơ hội, Khí vận.
   Thuê bến xe/công ty tính theo tỉ lệ số đang sở hữu trên tổng số của bàn. Thẻ "đi tới ô" trỏ tới ô cùng tên trên bàn đang chơi.
 - Chủ phòng chọn chơi **2 xúc xắc** hoặc **1 xúc xắc** ở phòng chờ.
 - 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.

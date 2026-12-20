@@ -252,11 +252,14 @@ const ROAD_PLAN = {
     { a: 5, b: 25, len: 10, groups: 2, sp: { 0: 'util', 4: 'chance', 5: 'tax', 9: 'chest' } },
     { a: 15, b: 35, len: 10, groups: 2, sp: { 0: 'chest', 4: 'tax', 5: 'chance', 9: 'util' } },
   ],
+  // bàn 80: chữ thập như bàn 60 + 4 đường cắt góc (một chiều a→b theo chiều đi, 5 ô, nối 2 cạnh kề qua 1 góc)
   80: [
-    { a: 5, b: 25, len: 8, groups: 2, sp: { 3: 'chance', 4: 'chest' } },
-    { a: 15, b: 35, len: 8, groups: 2, sp: { 3: 'tax', 4: 'chance' } },
-    { a: 0, b: 20, len: 12, groups: 3, sp: { 3: 'chest', 7: 'util', 11: 'tax' } },
-    { a: 10, b: 30, len: 12, groups: 3, sp: { 3: 'chance', 7: 'chest', 11: 'util' } },
+    { a: 5, b: 25, len: 10, groups: 2, sp: { 0: 'util', 4: 'chance', 5: 'tax', 9: 'chest' } },
+    { a: 15, b: 35, len: 10, groups: 2, sp: { 0: 'chest', 4: 'tax', 5: 'chance', 9: 'util' } },
+    { a: 36, b: 4, len: 5, groups: 1, oneway: true, sp: { 1: 'chance', 3: 'chest' } },
+    { a: 6, b: 14, len: 5, groups: 1, oneway: true, sp: { 1: 'tax', 3: 'chance' } },
+    { a: 16, b: 24, len: 5, groups: 1, oneway: true, sp: { 1: 'chest', 3: 'chance' } },
+    { a: 26, b: 34, len: 5, groups: 1, oneway: true, sp: { 1: 'chance', 3: 'tax' } },
   ],
 };
 const BOARD_MONEY = { 40: [1500, 200], 60: [1700, 200], 80: [1900, 200] };
@@ -305,7 +308,7 @@ function makeBoard(size) {
         idx.push(tiles.length); tiles.push(t);
       }
       if (pi !== props.length) throw new Error(`Đường tắt ${r}: dư/thiếu ô đất (${pi}/${props.length})`);
-      roads.push({ a: rp.a, b: rp.b, tiles: idx });
+      roads.push({ a: rp.a, b: rp.b, tiles: idx, ...(rp.oneway ? { oneway: true } : {}) });
     });
   }
   if (tiles.length !== size) throw new Error(`Bàn ${size}: ${tiles.length} ô`);

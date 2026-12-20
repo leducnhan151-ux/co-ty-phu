@@ -745,7 +745,7 @@ function setup(opts = {}) {
       assert(pr.every((v, i) => !i || v >= pr[i - 1]), 'giá tăng dần');
     }
     if (size === 40) { assert.deepStrictEqual(B.roads, []); A.pos = 3; g.moveBy(A, 2, 2); assert.strictEqual(A.route, null); continue; }
-    const cross = size === 60 ? [[5, 25], [15, 35]] : [[5, 25], [15, 35], [0, 20], [10, 30]];
+    const cross = size === 60 ? [[5, 25], [15, 35]] : [[5, 25], [15, 35], [36, 4], [6, 14], [16, 24], [26, 34]];
     assert.deepStrictEqual(B.roads.map(r => [r.a, r.b]), cross);
     // dừng đúng bến xe 5 -> lượt sau tự đi vào đường tắt, đi hết thì ra ở bến 25 rồi đi tiếp vòng ngoài
     const R = B.roads[0], L = R.tiles.length;
@@ -777,18 +777,24 @@ function setup(opts = {}) {
     A3.pos = R.tiles[3]; A3.route = { r: 0, dir: 1, k: 3 }; m0 = A3.money; g3.moveTo(A3, 0, 0);
     assert.strictEqual(A3.pos, 0); assert.strictEqual(A3.money, m0 + B.go);
     if (size === 80) {
-      assert.deepStrictEqual(A3.route, { r: 2, dir: 1, k: -1 }, 'dừng ở Bắt đầu -> lượt sau rẽ chéo tới Lễ hội');
-      // đường chéo Lễ hội -> Bắt đầu: ra ở ô Bắt đầu nhận lương
-      const D = B.roads[2];
-      A3.pos = 20; A3.route = { r: 2, dir: -1, k: -1 }; m0 = A3.money; g3.moveBy(A3, D.tiles.length + 2, 2);
-      assert.strictEqual(A3.pos, 1); assert(A3.money >= m0 + B.go - 60, 'qua Bắt đầu từ đường chéo');
-      // thăm tù (dừng ở ô 10, không bị giam) -> lượt sau đi chéo hướng ô Vào tù; dừng đúng ô Vào tù thì vào tù
+      assert(B.roads.slice(2).every(r => r.oneway && r.tiles.length === 5), '4 đường cắt góc một chiều, 5 ô');
+      // dừng ở ô 36 -> lượt sau cắt góc Bắt đầu, ra ở ô 4 vẫn nhận lương
       const { g: g4, A: A4 } = setup({ boardSize: size });
-      A4.pos = 8; g4.moveBy(A4, 2, 2); assert.deepStrictEqual(A4.route, { r: 3, dir: 1, k: -1 });
-      g4.moveBy(A4, B.roads[3].tiles.length + 1, 6); assert(A4.inJail && A4.pos === 10, 'ra đúng ô Vào tù');
+      A4.pos = 33; g4.moveBy(A4, 3, 3); assert.deepStrictEqual(A4.route, { r: 2, dir: 1, k: -1 });
+      m0 = A4.money; g4.moveBy(A4, 7, 3);
+      assert.deepStrictEqual(A4.trail.path, [...B.roads[2].tiles, 4, 5]); assert.strictEqual(A4.money, m0 + B.go, 'cắt góc Bắt đầu vẫn nhận lương');
+      // dừng ở cửa ra (ô 4) thì không rẽ ngược vào
+      const { g: g5, A: A5 } = setup({ boardSize: size });
+      A5.pos = 2; g5.moveBy(A5, 2, 2); assert.strictEqual(A5.route, null, 'đường một chiều: cửa ra không tự rẽ');
+      // cắt góc Tù: 6 -> 14, không nhận lương
+      A5.pos = 6; A5.route = { r: 3, dir: 1, k: -1 }; m0 = A5.money; g5.moveBy(A5, 6, 3);
+      assert.strictEqual(A5.pos, 14); assert.strictEqual(A5.money <= m0, true);
+      // cắt góc Vào tù: 26 -> 34, không bị bắt
+      A5.pos = 26; A5.route = { r: 5, dir: 1, k: -1 }; A5.inJail = false; g5.moveBy(A5, 7, 3);
+      assert.strictEqual(A5.pos, 35); assert(!A5.inJail, 'cắt góc thì né ô Vào tù');
     }
   }
   assert.strictEqual(setup({ boardSize: 100 }).g.B.size, 40, 'cỡ lạ thì về 40');
-  console.log('✔ Bàn 40/60/80 ô (đường tắt qua tâm, tự rẽ khi dừng ở cửa)'); }
+  console.log('✔ Bàn 40/60/80 ô (chữ thập qua tâm, 4 đường cắt góc, tự rẽ khi dừng ở cửa)'); }
 
 console.log('Tất cả luật OK');
