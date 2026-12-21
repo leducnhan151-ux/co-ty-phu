@@ -26,8 +26,8 @@ const DEFAULT_SETTINGS = {
   limitMinutes: 0,
   turnSeconds: 60,     // 0 = không giới hạn thời gian mỗi lượt
   autoEnd: true,       // đi xong tự kết thúc lượt sau 3 giây
-  boardSize: 40,       // số ô bàn cờ: 40/60/80/100
-  houseLimit: false,   // kho nhà chung của ngân hàng: 8 nhà + 3 khách sạn mỗi người (bàn 60 ×1,5, bàn 80 ×2)
+  boardSize: 40,       // số ô bàn cờ: 40/60
+  houseLimit: false,   // kho nhà chung của ngân hàng: bàn 40 có 32 nhà + 12 khách sạn, bàn 60 có 48 + 18
 };
 const AUTO_END_MS = 3000;
 const SPIN_MS = 5000;         // xúc xắc quay tối đa 5 giây rồi tự dừng
@@ -93,7 +93,7 @@ function shuffle(a) {
   return a;
 }
 
-// Thông tin bàn cờ theo số ô (40/60/80/100), tính sẵn một lần cho mỗi cỡ
+// Thông tin bàn cờ theo số ô (40/60), tính sẵn một lần cho mỗi cỡ
 const boardInfo = {};
 function getBoard(size) {
   const b = makeBoard(size);
@@ -106,7 +106,7 @@ function getBoard(size) {
   const posOf = i40 => { const n = TILES40[i40].name; const k = T.findIndex(t => t.name === n); return k < 0 ? 0 : k; };
   // Đường tắt: route = { r: số đường, dir: 1 (a→b) | -1 (b→a; đường một chiều không có), k: vị trí trên đường theo chiều đi, -1 = đang đứng ở cửa vào }
   const roads = b.roads || [], roadAt = {}, entry = {};
-  roads.forEach((r, ri) => { r.tiles.forEach((t, k) => { roadAt[t] = { r: ri, k }; }); entry[r.a] = { r: ri, dir: 1 }; if (!r.oneway) entry[r.b] = { r: ri, dir: -1 }; });
+  roads.forEach((r, ri) => { r.tiles.forEach((t, k) => { roadAt[t] = { r: ri, k }; }); entry[r.a] = { r: ri, dir: 1 }; entry[r.b] = { r: ri, dir: -1 }; });
   const lane = rt => (rt.dir > 0 ? roads[rt.r].tiles : [...roads[rt.r].tiles].reverse());
   const exitOf = rt => (rt.dir > 0 ? roads[rt.r].b : roads[rt.r].a), doorOf = rt => (rt.dir > 0 ? roads[rt.r].a : roads[rt.r].b);
   // Đi n ô (âm = lùi) từ ô pos theo route. Trả về ô tới, route mới, đường đi, số lần qua Bắt đầu, có vừa ra khỏi đường tắt ở bước cuối không
@@ -120,7 +120,7 @@ function getBoard(size) {
         if (route) {
           const L = lane(route);
           if (route.k + 1 < L.length) { route.k++; pos = L[route.k]; }
-          else { const d = doorOf(route); pos = exitOf(route); exited = true; if (pos === 0 || (roads[route.r].oneway && pos < d)) go++; route = null; }   // đường cắt góc Bắt đầu: vẫn nhận lương
+          else { pos = exitOf(route); exited = true; if (pos === 0) go++; route = null; }
         } else {
           pos = (pos + 1) % 40; if (pos === 0) go++;
           if (turn && !turned && s < n - 1 && entry[pos]) { route = { ...entry[pos], k: -1 }; turned = pos; }
@@ -150,7 +150,6 @@ class Game {
       stats: { rentPaid: 0, rentGot: 0, jail: 0, bought: 0, buildSpent: 0, borrowed: 0, interest: 0,
         cards: 0, passGo: 0, maxMoney: this.B.startMoney, auctionsWon: 0, auctionsSold: 0, donated: 0, received: 0, p2pLent: 0, p2pBorrowed: 0, seized: 0, buyouts: 0, trades: 0, taxPaid: 0 },
     })));
-    this.stockN = this.players.length;   // số người lúc bắt đầu: quyết định cỡ kho nhà
     this.props = {};
     this.B.T.forEach((t, i) => {
       if (OWNABLE.includes(t.type)) this.props[i] = { owner: null, houses: 0, mortgaged: false };
@@ -674,7 +673,7 @@ class Game {
     }
   }
 
-  // Đi tới/lùi n ô theo vòng ngoài hoặc theo đường tắt đang đi (bàn 60/80)
+  // Đi tới/lùi n ô theo vòng ngoài hoặc theo đường tắt đang đi (bàn 60)
   // turn = lượt tung đôi: đi ngang qua cửa đường tắt thì rẽ luôn vào
   moveBy(p, n, dice, turn = false) {
     const w = this.B.walk(p.pos, p.route, n, turn);
@@ -987,8 +986,7 @@ class Game {
   // Bến xe/công ty không tính. Số còn lại tính từ trạng thái các ô nên bán, siết, phá sản đều tự trả về kho.
   stockCap() {
     if (!this.settings.houseLimit) return null;
-    const n = this.stockN || this.players.length, f = { 60: 1.5, 80: 2 }[this.B.size] || 1;
-    return { houses: Math.round(8 * n * f), hotels: Math.round(3 * n * f) };
+    return { ...({ 40: { houses: 32, hotels: 12 }, 60: { houses: 48, hotels: 18 } }[this.B.size] || { houses: 32, hotels: 12 }) };   // kho cố định theo cỡ bàn
   }
   stockLeft() {
     const cap = this.stockCap(); if (!cap) return null;

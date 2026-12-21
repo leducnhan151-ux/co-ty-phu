@@ -70,15 +70,14 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 ## Luật đã cài
 
-- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60/80 ô thêm **đường tắt** xuyên giữa bàn, các nhánh gặp nhau ở **bùng binh** giữa bàn (gấu trúc giữ hũ ngồi trên bùng binh; bùng binh không tính là ô). Giữa bàn là **sông Sài Gòn** chảy vòng quanh cù lao bùng binh: mặt nước gợn sóng, ghe chạy, mỗi nhánh đường tắt là một cầu dây văng bắc qua sông (chỉ là trang trí, không đổi luật).
+- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60 ô thêm **đường tắt** xuyên giữa bàn, các nhánh gặp nhau ở **bùng binh** giữa bàn (gấu trúc giữ hũ ngồi trên bùng binh; bùng binh không tính là ô). Giữa bàn là **sông Sài Gòn** chảy vòng quanh cù lao bùng binh: mặt nước gợn sóng, ghe chạy, mỗi nhánh đường tắt là một cầu dây văng bắc qua sông (chỉ là trang trí, không đổi luật).
 
   | Bàn | Đường tắt | Nhóm màu | Công ty | Tiền khởi đầu | Qua Bắt đầu |
   |---|---|---|---|---|---|
   | 40 ô | không có | 8 | 3 | 1.500tr | 200tr |
   | 60 ô | chữ thập: bến 5 ↔ bến 25, bến 15 ↔ bến 35 (mỗi đường 10 ô) | 12 | 5 | 1.700tr | 200tr |
-  | 80 ô | chữ thập như bàn 60 + 4 đường cắt góc một chiều 36→4, 6→14, 16→24, 26→34 (mỗi đường 5 ô) | 16 | 5 | 1.900tr | 200tr |
 
-  **Tự rẽ:** dừng đúng ô cửa vào (bến xe giữa cạnh; bàn 80 thêm ô 36, 6, 16, 26) thì lượt sau quân tự đi vào đường tắt, không cần bấm gì. Cửa vào có vạch xanh và biển "ĐƯỜNG TẮT". Chữ thập đi được 2 chiều, ra ở cửa đối diện rồi đi tiếp vòng ngoài. Đường cắt góc chỉ đi 1 chiều theo chiều đi của bàn và né ô góc: cắt góc Bắt đầu vẫn nhận lương, cắt góc Vào tù thì không bị bắt. Đi ngang qua cửa thì vẫn đi thẳng, trừ lượt **tung đôi**: đi ngang qua cửa vào thì rẽ luôn vào đường tắt và đi nốt số bước còn lại trên đó (qua nhiều cửa thì rẽ ở cửa đầu tiên). Vừa từ đường tắt ra mà dừng đúng cửa thì không rẽ lại. Ô đường tắt có đất nhóm màu mới (Tím, Xanh ngọc, Đỏ đô, Tím than, Xám, San hô, Xanh chanh, Đồng, Xanh rêu, Xanh biển), công ty, thuế, Cơ hội, Khí vận.
+  **Tự rẽ:** dừng đúng ô cửa vào (bến xe giữa cạnh) thì lượt sau quân tự đi vào đường tắt, không cần bấm gì. Cửa vào có vạch xanh và biển "ĐƯỜNG TẮT". Chữ thập đi được 2 chiều, ra ở cửa đối diện rồi đi tiếp vòng ngoài. Đi ngang qua cửa thì vẫn đi thẳng, trừ lượt **tung đôi**: đi ngang qua cửa vào thì rẽ luôn vào đường tắt và đi nốt số bước còn lại trên đó (qua nhiều cửa thì rẽ ở cửa đầu tiên). Vừa từ đường tắt ra mà dừng đúng cửa thì không rẽ lại. Ô đường tắt có đất nhóm màu mới (Tím, Xanh ngọc, Đỏ đô, Tím than), công ty, thuế, Cơ hội, Khí vận.
   Thuê bến xe/công ty tính theo tỉ lệ số đang sở hữu trên tổng số của bàn. Thẻ "đi tới ô" trỏ tới ô cùng tên trên bàn đang chơi.
 - Chủ phòng chọn chơi **2 xúc xắc** hoặc **1 xúc xắc** ở phòng chờ.
 - 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.
@@ -127,7 +126,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.
 - Thế chấp nhận nửa giá đất (phải hạ hết công trình trước). Chuộc lại mất nửa giá đất + 10%. Hạ 1 cấp công trình nhận nửa giá xây.
 - Nợ tiền: phải hạ cấp nhà, thế chấp hoặc vay ngân hàng để trả. Không trả được thì phá sản, tài sản chuyển cho chủ nợ (hoặc về ngân hàng).
-- **Giới hạn số nhà (tuỳ chọn):** ngân hàng có kho chung 8 nhà + 3 khách sạn cho mỗi người chơi lúc bắt đầu (bàn 60 ô ×1,5, bàn 80 ô ×2; 4 người bàn 40 = 32 nhà, 12 khách sạn như luật gốc). Nhà cấp 4 → Cao ốc mỗi cấp dùng 1 nhà; lên Khách sạn trả 4 nhà về kho, lấy 1 khách sạn. Kho hết thì không ai xây được cho tới khi có người bán nhà, bị siết hoặc phá sản. Bán khách sạn mà kho không đủ 4 nhà thì hạ thẳng xuống mức kho cho phép (nhận lại tiền các cấp bị hạ). Bến xe, công ty không tính. Số nhà/khách sạn còn trong kho hiện cạnh số vòng.
+- **Giới hạn số nhà (tuỳ chọn):** ngân hàng có kho chung cố định theo cỡ bàn, không phụ thuộc số người chơi: bàn 40 ô có 32 nhà + 12 khách sạn (như luật gốc), bàn 60 ô có 48 nhà + 18 khách sạn. Nhà cấp 4 → Cao ốc mỗi cấp dùng 1 nhà; lên Khách sạn trả 4 nhà về kho, lấy 1 khách sạn. Kho hết thì không ai xây được cho tới khi có người bán nhà, bị siết hoặc phá sản. Bán khách sạn mà kho không đủ 4 nhà thì hạ thẳng xuống mức kho cho phép (nhận lại tiền các cấp bị hạ). Bến xe, công ty không tính. Số nhà/khách sạn còn trong kho hiện cạnh số vòng.
 - Người cuối cùng còn trụ lại thắng. Chủ phòng có thể kết thúc sớm, khi đó người có tổng tài sản cao nhất thắng.
 - Nếu một người mất kết nối đúng lượt của họ, người khác có thể bấm "Bỏ lượt" để ván không bị kẹt.
 
@@ -137,7 +136,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 | File | Nội dung |
 |---|---|
-| `board.js` | Bàn 40 ô đường Sài Gòn và bộ sinh bàn 60/80 ô có đường tắt (`makeBoard`), giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
+| `board.js` | Bàn 40 ô đường Sài Gòn và bộ sinh bàn 60 ô có đường tắt (`makeBoard`), giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
 | `quiz.js` | Câu hỏi Olympia & nâng tầng (Toán, Lý, Hóa, Văn, Sử lớp 12; gói 40/60/80) và bảng thưởng |
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |

@@ -224,26 +224,18 @@ const BADGES = {
   raider: { icon: '🔁', name: 'Cướp đất', desc: 'Mua lại đất của người khác' },
 };
 
-// ---------- Bàn nhiều ô (40/60/80/100) ----------
+// ---------- Bàn nhiều ô (40/60) ----------
 // Bàn lớn giữ nguyên 22 con đường của bàn 40 và chèn thêm nhóm màu mới (giá nội suy giữa các nhóm cũ).
 // 4 góc luôn ở 0, N/4, N/2, 3N/4. Ô đặc biệt rải đều; tiền khởi đầu & tiền qua Bắt đầu tăng theo cỡ bàn.
-const NEW_GROUPS = [   // [khoá, tên, màu, [giá 2 đường đầu, giá đường thứ 3], tên đường]; bàn 60 dùng 4 nhóm đầu, bàn 80 dùng 7, bàn 100 dùng cả 12
+const NEW_GROUPS = [   // [khoá, tên, màu, [giá 2 đường đầu, giá đường thứ 3], tên đường]; bàn 60 dùng cả 4
   ['purple', 'Tím', '#9c27b0', [125, 130], ['Pasteur', 'Nam Kỳ Khởi Nghĩa', 'Điện Biên Phủ']],
   ['teal', 'Xanh ngọc', '#00a99d', [205, 210], ['Cách Mạng Tháng Tám', 'Lý Thường Kiệt', 'Ba Tháng Hai']],
   ['maroon', 'Đỏ đô', '#7b1f3a', [285, 290], ['Trần Hưng Đạo', 'Võ Văn Kiệt', 'Nguyễn Thị Minh Khai']],
   ['indigo', 'Tím than', '#4a148c', [330, 335], ['Đồng Khởi', 'Lê Thánh Tôn', 'Tôn Đức Thắng']],
-  ['grey', 'Xám', '#78909c', [80, 90], ['Âu Cơ', 'Lạc Long Quân', 'Thành Thái']],
-  ['coral', 'San hô', '#ff7f6e', [165, 170], ['Nguyễn Văn Cừ', 'Hồng Bàng', 'Kinh Dương Vương']],
-  ['lime', 'Xanh chanh', '#9ccc3c', [245, 250], ['Phan Xích Long', 'Phan Đăng Lưu', 'Lê Văn Sỹ']],
-  ['bronze', 'Đồng', '#a0712b', [130, 135], ['Tô Hiến Thành', 'Sư Vạn Hạnh', 'Ngô Gia Tự']],
-  ['olive', 'Xanh rêu', '#5d7a2e', [210, 215], ['Nguyễn Văn Linh', 'Nguyễn Oanh', 'Phan Văn Trị']],
-  ['sky', 'Xanh biển', '#0288d1', [250, 255], ['Xô Viết Nghệ Tĩnh', 'Bạch Đằng', 'Nguyễn Văn Trỗi']],
-  ['cream', 'Kem', '#e0cfa8', [290, 295], ['Nguyễn Đình Chiểu', 'Bà Huyện Thanh Quan', 'Trần Quốc Thảo']],
-  ['gold', 'Vàng kim', '#c9a227', [340, 345], ['Hàm Nghi', 'Mai Chí Thọ', 'Thảo Điền']],
 ];
 NEW_GROUPS.forEach(([k, name, color]) => { GROUPS[k] = { name, color }; });
 const EXTRA_UTIL = [['Điện lực Thủ Đức', 'power'], ['Cấp nước Chợ Lớn', 'water'], ['Gas Phú Mỹ', 'gas']];
-// Bàn 60/80: vòng ngoài luôn là bàn 40 ô, thêm các đường tắt xuyên giữa bàn qua bùng binh ở tâm.
+// Bàn 60: vòng ngoài luôn là bàn 40 ô, thêm các đường tắt xuyên giữa bàn qua bùng binh ở tâm.
 //  60: chữ thập nối 2 cặp bến xe giữa cạnh (5↔25, 15↔35), mỗi đường 10 ô.
 //  80: chữ thập (mỗi đường 8 ô) + 2 đường chéo nối góc (Bắt đầu↔Lễ hội, Tù↔Vào tù), mỗi đường 12 ô.
 // Mỗi đường: chuỗi nhóm màu (3 ô liền nhau) và ô đặc biệt ở các vị trí cố định.
@@ -252,18 +244,9 @@ const ROAD_PLAN = {
     { a: 5, b: 25, len: 10, groups: 2, sp: { 0: 'util', 4: 'chance', 5: 'tax', 9: 'chest' } },
     { a: 15, b: 35, len: 10, groups: 2, sp: { 0: 'chest', 4: 'tax', 5: 'chance', 9: 'util' } },
   ],
-  // bàn 80: chữ thập như bàn 60 + 4 đường cắt góc (một chiều a→b theo chiều đi, 5 ô, nối 2 cạnh kề qua 1 góc)
-  80: [
-    { a: 5, b: 25, len: 10, groups: 2, sp: { 0: 'util', 4: 'chance', 5: 'tax', 9: 'chest' } },
-    { a: 15, b: 35, len: 10, groups: 2, sp: { 0: 'chest', 4: 'tax', 5: 'chance', 9: 'util' } },
-    { a: 36, b: 4, len: 5, groups: 1, oneway: true, sp: { 1: 'chance', 3: 'chest' } },
-    { a: 6, b: 14, len: 5, groups: 1, oneway: true, sp: { 1: 'tax', 3: 'chance' } },
-    { a: 16, b: 24, len: 5, groups: 1, oneway: true, sp: { 1: 'chest', 3: 'chance' } },
-    { a: 26, b: 34, len: 5, groups: 1, oneway: true, sp: { 1: 'chance', 3: 'tax' } },
-  ],
 };
-const BOARD_MONEY = { 40: [1500, 200], 60: [1700, 200], 80: [1900, 200] };
-const BOARD_SIZES = [40, 60, 80];
+const BOARD_MONEY = { 40: [1500, 200], 60: [1700, 200] };
+const BOARD_SIZES = [40, 60];
 
 // Nội suy tiền thuê theo giá đất từ các đường của bàn 40
 function rentByPrice(price) {
@@ -308,7 +291,7 @@ function makeBoard(size) {
         idx.push(tiles.length); tiles.push(t);
       }
       if (pi !== props.length) throw new Error(`Đường tắt ${r}: dư/thiếu ô đất (${pi}/${props.length})`);
-      roads.push({ a: rp.a, b: rp.b, tiles: idx, ...(rp.oneway ? { oneway: true } : {}) });
+      roads.push({ a: rp.a, b: rp.b, tiles: idx });
     });
   }
   if (tiles.length !== size) throw new Error(`Bàn ${size}: ${tiles.length} ô`);

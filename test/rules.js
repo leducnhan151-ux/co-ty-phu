@@ -728,9 +728,9 @@ function setup(opts = {}) {
   assert.strictEqual(g.turn.phase, 'corner', 'tới ô Lễ hội thì được chọn trò');
   console.log('✔ Thẻ Cơ hội: đi tới ô Lễ hội'); }
 
-// Bàn 40/60/80: vòng ngoài luôn là bàn 40; 60/80 thêm đường tắt qua tâm, dừng đúng cửa vào thì lượt sau tự rẽ
+// Bàn 40/60: vòng ngoài luôn là bàn 40; 60 thêm đường tắt qua tâm, dừng đúng cửa vào thì lượt sau tự rẽ
 { const { BOARD_SIZES, CHANCE, CHEST, TILES } = require('../board');
-  assert.deepStrictEqual(BOARD_SIZES, [40, 60, 80]);
+  assert.deepStrictEqual(BOARD_SIZES, [40, 60]);
   for (const size of BOARD_SIZES) {
     const { g, A } = setup({ boardSize: size });
     const B = g.B;
@@ -745,8 +745,7 @@ function setup(opts = {}) {
       assert(pr.every((v, i) => !i || v >= pr[i - 1]), 'giá tăng dần');
     }
     if (size === 40) { assert.deepStrictEqual(B.roads, []); A.pos = 3; g.moveBy(A, 2, 2); assert.strictEqual(A.route, null); continue; }
-    const cross = size === 60 ? [[5, 25], [15, 35]] : [[5, 25], [15, 35], [36, 4], [6, 14], [16, 24], [26, 34]];
-    assert.deepStrictEqual(B.roads.map(r => [r.a, r.b]), cross);
+    assert.deepStrictEqual(B.roads.map(r => [r.a, r.b]), [[5, 25], [15, 35]]);
     // dừng đúng bến xe 5 -> lượt sau tự đi vào đường tắt, đi hết thì ra ở bến 25 rồi đi tiếp vòng ngoài
     const R = B.roads[0], L = R.tiles.length;
     A.pos = 2; g.moveBy(A, 3, 3);
@@ -763,7 +762,9 @@ function setup(opts = {}) {
       assert.deepStrictEqual(Ad.trail.path, [4, 5, R.tiles[0], R.tiles[1]], 'tung đôi qua cửa: rẽ luôn');
       assert.deepStrictEqual(Ad.route, { r: 0, dir: 1, k: 1 });
       Ad.pos = 3; Ad.route = null; gd.moveBy(Ad, 4, 4, false); assert.strictEqual(Ad.pos, 7); assert.strictEqual(Ad.route, null);
-      Ad.pos = 3; Ad.route = null; gd.moveBy(Ad, 2, 2, true); assert.deepStrictEqual(Ad.route, { r: 0, dir: 1, k: -1 }, 'đôi dừng đúng cửa: lượt sau rẽ'); }
+      Ad.pos = 3; Ad.route = null; gd.moveBy(Ad, 2, 2, true); assert.deepStrictEqual(Ad.route, { r: 0, dir: 1, k: -1 }, 'đôi dừng đúng cửa: lượt sau rẽ');
+      Ad.pos = 4; Ad.route = null; gd.moveBy(Ad, 12, 12, true);
+      assert.deepStrictEqual(Ad.trail.path.slice(0, 3), [5, R.tiles[0], R.tiles[1]], 'qua 2 cửa: rẽ ở cửa đầu'); }
     // dừng đúng cửa ra (vừa từ đường tắt ra) thì không tự rẽ ngược lại
     const { g: g2, A: A2 } = setup({ boardSize: size });
     A2.pos = 5; A2.route = { r: 0, dir: 1, k: -1 }; g2.moveBy(A2, L + 1, 5);
@@ -783,40 +784,19 @@ function setup(opts = {}) {
     const { g: g3, A: A3 } = setup({ boardSize: size });
     A3.pos = R.tiles[3]; A3.route = { r: 0, dir: 1, k: 3 }; m0 = A3.money; g3.moveTo(A3, 0, 0);
     assert.strictEqual(A3.pos, 0); assert.strictEqual(A3.money, m0 + B.go);
-    if (size === 80) {
-      assert(B.roads.slice(2).every(r => r.oneway && r.tiles.length === 5), '4 đường cắt góc một chiều, 5 ô');
-      // dừng ở ô 36 -> lượt sau cắt góc Bắt đầu, ra ở ô 4 vẫn nhận lương
-      const { g: g4, A: A4 } = setup({ boardSize: size });
-      A4.pos = 33; g4.moveBy(A4, 3, 3); assert.deepStrictEqual(A4.route, { r: 2, dir: 1, k: -1 });
-      m0 = A4.money; g4.moveBy(A4, 7, 3);
-      assert.deepStrictEqual(A4.trail.path, [...B.roads[2].tiles, 4, 5]); assert.strictEqual(A4.money, m0 + B.go, 'cắt góc Bắt đầu vẫn nhận lương');
-      // tung đôi qua ô 36 -> rẽ luôn vào đường cắt góc
-      A4.pos = 35; A4.route = null; g4.moveBy(A4, 4, 4, true);
-      assert.deepStrictEqual(A4.trail.path, [36, ...B.roads[2].tiles.slice(0, 3)]);
-      // đi qua 2 cửa: rẽ ở cửa đầu tiên (bến 35 -> về bến 15)
-      A4.pos = 33; A4.route = null; g4.moveBy(A4, 4, 4, true);
-      assert.deepStrictEqual(A4.trail.path, [34, 35, ...[...B.roads[1].tiles].reverse().slice(0, 2)]);
-      // dừng ở cửa ra (ô 4) thì không rẽ ngược vào
-      const { g: g5, A: A5 } = setup({ boardSize: size });
-      A5.pos = 2; g5.moveBy(A5, 2, 2); assert.strictEqual(A5.route, null, 'đường một chiều: cửa ra không tự rẽ');
-      // cắt góc Tù: 6 -> 14, không nhận lương
-      A5.pos = 6; A5.route = { r: 3, dir: 1, k: -1 }; m0 = A5.money; g5.moveBy(A5, 6, 3);
-      assert.strictEqual(A5.pos, 14); assert.strictEqual(A5.money <= m0, true);
-      // cắt góc Vào tù: 26 -> 34, không bị bắt
-      A5.pos = 26; A5.route = { r: 5, dir: 1, k: -1 }; A5.inJail = false; g5.moveBy(A5, 7, 3);
-      assert.strictEqual(A5.pos, 35); assert(!A5.inJail, 'cắt góc thì né ô Vào tù');
-    }
   }
   assert.strictEqual(setup({ boardSize: 100 }).g.B.size, 40, 'cỡ lạ thì về 40');
-  console.log('✔ Bàn 40/60/80 ô (chữ thập qua tâm, 4 đường cắt góc, tự rẽ khi dừng ở cửa)'); }
+  assert.strictEqual(setup({ boardSize: 80 }).g.B.size, 40, 'bàn 80 đã bỏ: về 40');
+  console.log('✔ Bàn 40/60 ô (chữ thập qua tâm, tự rẽ khi dừng ở cửa)'); }
 
-// Giới hạn số nhà (tuỳ chọn): kho chung 8 nhà + 3 khách sạn mỗi người, bàn 60 ×1,5, bàn 80 ×2
+// Giới hạn số nhà (tuỳ chọn): kho chung cố định theo cỡ bàn, bàn 40: 32 nhà + 12 khách sạn, bàn 60: 48 + 18
 { assert.strictEqual(setup().g.stockLeft(), null, 'mặc định không giới hạn');
-  assert.deepStrictEqual(setup({ houseLimit: true }).g.stockCap(), { houses: 24, hotels: 9 });
-  assert.deepStrictEqual(setup({ houseLimit: true, boardSize: 60 }).g.stockCap(), { houses: 36, hotels: 14 });
-  assert.deepStrictEqual(setup({ houseLimit: true, boardSize: 80 }).g.stockCap(), { houses: 48, hotels: 18 });
+  assert.deepStrictEqual(setup({ houseLimit: true }).g.stockCap(), { houses: 32, hotels: 12 });
+  assert.deepStrictEqual(setup({ houseLimit: true, boardSize: 60 }).g.stockCap(), { houses: 48, hotels: 18 });
+  { const g6 = new Game([1, 2, 3, 4, 5, 6].map(k => ({ id: 'p' + k, name: 'P' + k })), { events: false, houseLimit: true });
+    assert.deepStrictEqual(g6.stockCap(), { houses: 32, hotels: 12 }, 'không phụ thuộc số người'); }
   const { g, A, B } = setup({ houseLimit: true });
-  for (const i of [6, 8, 9, 11, 13, 14]) { g.props[i].owner = B.id; g.props[i].houses = 4; }
+  for (const i of [6, 8, 9, 11, 13, 14, 16, 18]) { g.props[i].owner = B.id; g.props[i].houses = 4; }
   assert.strictEqual(g.stockLeft().houses, 0);
   g.turn = g.newTurn(); A.pos = 1; g.land(A, 5); g.afterAction();
   assert.strictEqual(g.handle(A.id, { type: 'buy' }), null);
@@ -824,7 +804,7 @@ function setup(opts = {}) {
   assert(j.buildCosts.every(c => c == null), 'kho hết nhà: không cấp nào xây được'); assert.strictEqual(j.buildStockErr, 'Kho ngân hàng đã hết nhà');
   assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 1 }), 'Kho ngân hàng đã hết nhà');
   g.props[6].houses = 5;   // lên khách sạn: trả 4 nhà về kho
-  assert.deepStrictEqual([g.stockLeft().houses, g.stockLeft().hotels], [4, 8]);
+  assert.deepStrictEqual([g.stockLeft().houses, g.stockLeft().hotels], [4, 11]);
   assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 2 }), null);
   assert.strictEqual(g.stockLeft().houses, 2);
   // bán khách sạn khi kho chỉ còn 2 nhà: hạ thẳng xuống Nhà phố, nhận tiền 3 cấp
@@ -834,9 +814,9 @@ function setup(opts = {}) {
   // hết khách sạn
   const { g: g2 } = setup({ houseLimit: true });
   const props = Object.keys(g2.props).map(Number).filter(i => g2.B.T[i].type === 'property');
-  props.slice(0, 9).forEach(i => { g2.props[i].houses = 5; });
-  assert.strictEqual(g2.stockErr(props[9], 4, 5), 'Kho ngân hàng đã hết khách sạn');
-  assert.strictEqual(g2.stockErr(props[9], 0, 1), null);
+  props.slice(0, 12).forEach(i => { g2.props[i].houses = 5; });
+  assert.strictEqual(g2.stockErr(props[12], 4, 5), 'Kho ngân hàng đã hết khách sạn');
+  assert.strictEqual(g2.stockErr(props[12], 0, 1), null);
   console.log('✔ Giới hạn số nhà: kho chung, hết nhà/khách sạn, bán khách sạn khi kho thiếu'); }
 
 console.log('Tất cả luật OK');

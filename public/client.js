@@ -65,7 +65,7 @@ const pName = (p) => `${zEmoji(p.zodiac)} ${esc(p.name)}`;
 const isMyTurn = () => S && S.game && S.game.players[S.game.cur].id === me.id && !S.game.winner;
 const tileColor = (t) => (t.type === 'property' ? BOARD.groups[t.group].color : t.type === 'airport' ? '#555' : '#9ad');
 
-// Bàn cờ theo số ô của ván (40/60/80/100): đổi dữ liệu ô; bàn 3D cũ khác cỡ thì dựng lại
+// Bàn cờ theo số ô của ván (40/60): đổi dữ liệu ô; bàn 3D cũ khác cỡ thì dựng lại
 function useBoardSize(n) {
   if (!BOARD || !BOARD.boards || !BOARD.boards[n] || BOARD.size === n) return;
   Object.assign(BOARD, BOARD.boards[n]);

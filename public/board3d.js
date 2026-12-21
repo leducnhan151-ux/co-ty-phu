@@ -12,7 +12,7 @@ import { drawNote, noteCanvas, breakdown } from './money.js';
 
 const C = 1.6;                 // cạnh ô góc
 const W = 1;                   // bề ngang ô thường
-// Bàn cờ: vòng ngoài luôn là bàn 40 ô. Bàn 60/80 có thêm đường tắt xuyên giữa bàn (các nhánh từ cửa vào
+// Bàn cờ: vòng ngoài luôn là bàn 40 ô. Bàn 60 có thêm đường tắt xuyên giữa bàn (các nhánh từ cửa vào
 // chạy thẳng vào bùng binh ở tâm). Đặt bằng setBoardLayout trước khi dựng bàn.
 export let N = 40, Q = 10;     // tổng số ô, số ô mỗi cạnh vòng ngoài (kể cả 1 góc)
 const SIZE = 2 * C + 9 * W;    // 12.2
@@ -30,12 +30,10 @@ function doorPoint(i) {
   if (i % 10 === 0) { const sx = i === 0 || i === 30 ? 1 : -1, sz = i === 0 || i === 10 ? 1 : -1; return [sx * e, sz * e]; }
   const g = tileGeom(i); return [g.cx + g.n[0] * C / 2, g.cz + g.n[1] * C / 2];
 }
-let CHORDS = false;             // bàn 80: có 4 đường cắt góc
 export function setBoardLayout(roads) {
   ROADS = roads || []; ROADGEOM = new Map();
   N = 40 + ROADS.reduce((t, r) => t + r.tiles.length, 0);
-  CHORDS = ROADS.some(r => r.oneway);
-  HUB = ROADS.some(r => !r.oneway) ? 0.95 : 0;
+  HUB = ROADS.length ? 0.95 : 0;
   const put = (ti, cx, cz, d, depth, door, arm) => {
     const n = d, t = [-n[1], n[0]];
     const hw = Math.abs(t[0]) * ROAD_W / 2 + Math.abs(n[0]) * depth / 2, hd = Math.abs(t[1]) * ROAD_W / 2 + Math.abs(n[1]) * depth / 2;
@@ -43,13 +41,6 @@ export function setBoardLayout(roads) {
       corner: false, w: ROAD_W, h: depth, s: 0.78, road: true, door, arm });
   };
   for (const r of ROADS) {
-    if (r.oneway) {   // đường cắt góc: thẳng từ cửa a tới cửa b, lùi 2 đầu cho khỏi chạm ô vòng ngoài
-      const [px, pz] = doorPoint(r.a), [qx, qz] = doorPoint(r.b), len = Math.hypot(qx - px, qz - pz), d = [(qx - px) / len, (qz - pz) / len];
-      const gap = ROAD_W / 2 + 0.02, depth = (len - 2 * gap) / r.tiles.length;
-      const arm = { px, pz, qx, qz, d, gap, len, chord: true };
-      r.tiles.forEach((ti, k) => { const along = gap + depth * (k + 0.5); put(ti, px + d[0] * along, pz + d[1] * along, d, depth, r.a, arm); });
-      continue;
-    }
     const half = r.tiles.length / 2;
     [[r.a, r.tiles.slice(0, half)], [r.b, r.tiles.slice(half).reverse()]].forEach(([door, tiles]) => {
       const [px, pz] = doorPoint(door), len = Math.hypot(px, pz), d = [-px / len, -pz / len];
@@ -59,13 +50,13 @@ export function setBoardLayout(roads) {
     });
   }
 }
-// các nhánh đường tắt (mỗi cửa 1 nhánh; đường cắt góc tính 1 nhánh theo cửa a)
+// các nhánh đường tắt (mỗi cửa 1 nhánh)
 function roadArms() { const m = new Map(); for (const g of ROADGEOM.values()) m.set(g.door, g.arm); return [...m.values()]; }
 // Sông Sài Gòn (bàn có đường tắt): dòng sông uốn lượn vòng quanh bùng binh, các nhánh đường tắt bắc cầu qua sông.
 // Tâm dòng sông ở bán kính rc(θ) = R + A·sin(k(θ-θ0)); tại mỗi nhánh (cầu) độ uốn = 0 nên cầu vuông góc với sông.
 function riverSpec() {
   if (!HUB) return null;
-  const angs = roadArms().filter(a => !a.chord).map(a => Math.atan2(-a.d[1], -a.d[0])).sort((x, y) => x - y);
+  const angs = roadArms().map(a => Math.atan2(-a.d[1], -a.d[0])).sort((x, y) => x - y);
   const k = angs.length, th0 = angs[0], R = 2.1, Wd = 0.7, A = 0.13;
   const rc = th => R + A * Math.sin(k * (th - th0));
   return { angs, R, Wd, A, k, rc, rin: th => rc(th) - Wd / 2, rout: th => rc(th) + Wd / 2, gap: ROAD_W / 2 + 0.13 };
@@ -582,7 +573,7 @@ export class Board3D {
     scene.add(this.highlight);
 
     // chỗ xúc xắc nằm: giữa bàn phía dưới; có đường tắt thì dời vào khe trống bên phải
-    [this.diceX, this.diceZ] = !ROADS.length ? [0, 3.0] : CHORDS ? [3.55, 3.6] : [2.45, 3.45];
+    [this.diceX, this.diceZ] = !ROADS.length ? [0, 3.0] : [2.45, 3.45];
     // Xúc xắc
     const faceMats = DIE_FACES.map(v => new THREE.MeshStandardMaterial({ map: diceFaceTexture(v), roughness: 0.4 }));
     this.dice = [0, 1].map(k => {
@@ -600,14 +591,14 @@ export class Board3D {
 
     // Hai chồng thẻ 3D đặt trên ô Cơ hội / Khí vận giữa bàn
     // chỗ đặt 2 chồng thẻ: bàn có đường chéo thì đặt vào khe giữa nhánh thẳng và nhánh chéo
-    const dk = CHORDS ? [3.72, -3.72] : [2.75, -2.75];
+    const dk = [2.75, -2.75];
     this.deckPos = { chance: new THREE.Vector3(-dk[0], 0, dk[1]), chest: new THREE.Vector3(dk[0], 0, dk[1]) };
     for (const deck of ['chance', 'chest']) {
       const side = mat(deck === 'chance' ? '#b71c1c' : '#c9a800');
       const topM = new THREE.MeshStandardMaterial({ map: cardBackTexture(deck), roughness: 0.6 });
       const pile = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.76), [side, side, topM, side, side, side]);
       pile.position.copy(this.deckPos[deck]).setY(0.06);
-      pile.rotation.y = CHORDS ? (deck === 'chance' ? 1 : -1) * Math.PI / 4 : Math.PI / 4; pile.scale.setScalar(CHORDS ? 0.66 : 1);
+      pile.rotation.y = Math.PI / 4;
       pile.castShadow = true;
       scene.add(pile);
     }
@@ -983,19 +974,12 @@ export class Board3D {
       ctx.restore();
     };
     const dp = this.deckPos;
-    if (CHORDS) {   // bàn có đường cắt góc: ô thẻ nhỏ hơn, nằm ở góc ngoài đường cắt góc
-      ctx.save(); ctx.translate(...at(dp.chance.x, dp.chance.z)); ctx.scale(0.64, 0.64); ctx.translate(...at(dp.chance.x, dp.chance.z).map(v => -v));
-      deck(dp.chance.x, dp.chance.z, '#e53935', '#fff', '?', 'CƠ HỘI'); ctx.restore();
-      ctx.save(); ctx.translate(...at(dp.chest.x, dp.chest.z)); ctx.scale(0.64, 0.64); ctx.translate(...at(dp.chest.x, dp.chest.z).map(v => -v));
-      deck(dp.chest.x, dp.chest.z, '#f7d417', INK, '★', 'KHÍ VẬN'); ctx.restore();
-    } else {
-      deck(dp.chance.x, dp.chance.z, '#e53935', '#fff', '?', 'CƠ HỘI');
-      deck(dp.chest.x, dp.chest.z, '#f7d417', INK, '★', 'KHÍ VẬN');
-    }
+    deck(dp.chance.x, dp.chance.z, '#e53935', '#fff', '?', 'CƠ HỘI');
+    deck(dp.chest.x, dp.chest.z, '#f7d417', INK, '★', 'KHÍ VẬN');
 
     // Tiền giấy bay quanh linh vật
     (!ROADS.length ? [[-1.7, -1.5, -0.5, 500], [1.6, -1.2, 0.4, 100], [-1.2, -3.4, 0.3, 50], [1.3, -3.5, -0.35, 1000], [2.6, -0.4, 0.6, 10]]
-      : CHORDS ? [] : [[-3.2, -1.0, -0.4, 500], [3.2, -1.05, 0.4, 100], [-1.4, -3.6, 0.3, 50], [1.4, -3.7, -0.35, 1000]])
+      : [[-3.2, -1.0, -0.4, 500], [3.2, -1.05, 0.4, 100], [-1.4, -3.6, 0.3, 50], [1.4, -3.7, -0.35, 1000]])
       .forEach(([x, z, r, v]) => {
         ctx.save(); ctx.translate(...at(x, z)); ctx.rotate(r);
         ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6;
@@ -1003,12 +987,12 @@ export class Board3D {
         ctx.restore();
       });
     // Linh vật và logo: bàn không có đường tắt thì ở giữa; có đường tắt thì dời vào khe phía dưới
-    const LG = !ROADS.length ? { m: [0, -2.2, 1.05], l: [0, 1.25, 1] } : CHORDS ? { m: [2.85, 1.45, 0.6], l: [-3.62, 3.55, 0.38] } : { m: [2.5, 1.75, 0.85], l: [-2.8, 3.05, 0.5] };
+    const LG = !ROADS.length ? { m: [0, -2.2, 1.05], l: [0, 1.25, 1] } : { m: [2.5, 1.75, 0.85], l: [-2.8, 3.05, 0.5] };
     drawMascot(ctx, ...at(LG.m[0], LG.m[1]), LG.m[2] * PX);
 
     // Logo
     ctx.save();
-    ctx.translate(...at(LG.l[0], LG.l[1])); ctx.scale(LG.l[2], LG.l[2]); ctx.rotate(CHORDS ? Math.PI / 4 : -0.06);
+    ctx.translate(...at(LG.l[0], LG.l[1])); ctx.scale(LG.l[2], LG.l[2]); ctx.rotate(-0.06);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `900 ${0.95 * PX}px ${FONT}`;
     ctx.lineJoin = 'round'; ctx.lineWidth = 0.12 * PX; ctx.strokeStyle = '#fff';
@@ -1069,14 +1053,14 @@ export class Board3D {
       ctx.strokeStyle = '#e4ddcb'; ctx.lineWidth = (ROAD_W + 0.12) * PX;
       ctx.beginPath(); ctx.moveTo(x0, z0); ctx.lineTo(x1, z1); ctx.stroke();
     }
-    // vạch màu ở miệng mỗi cửa vào (đường cắt góc: chỉ cửa a)
+    // vạch màu ở miệng mỗi cửa vào
     for (const a of arms) {
       const [x0, z0] = P(a.px + a.d[0] * (a.gap - 0.06), a.pz + a.d[1] * (a.gap - 0.06));
       ctx.save(); ctx.translate(x0, z0); ctx.rotate(Math.atan2(a.d[1], a.d[0]));
       ctx.fillStyle = '#00a884'; ctx.fillRect(-0.06 * PX, -(ROAD_W / 2 + 0.11) * PX, 0.12 * PX, (ROAD_W + 0.22) * PX);
       ctx.restore();
     }
-    const rvArms = arms.filter(a => !a.chord);
+    const rvArms = arms;
     // mặt cầu bê tông ở đoạn vượt sông, có vạch lan can 2 bên
     for (const a of rvArms) {
       const th = Math.atan2(-a.d[1], -a.d[0]), u = [Math.cos(th), Math.sin(th)], r0 = rv.rin(th) - 0.12, r1 = rv.rout(th) + 0.12;
@@ -1726,7 +1710,7 @@ export class Board3D {
     });
     trunk.castShadow = crown.castShadow = true; scene.add(trunk, crown);
 
-    // ghe: chạy tới lui trong 1 đoạn sông (bàn 80: cách 1 đoạn có 1 ghe)
+    // ghe: chạy tới lui trong 1 đoạn sông 
     const hullShape = new THREE.Shape([[-0.17, -0.055], [0.09, -0.055], [0.2, 0], [0.09, 0.055], [-0.17, 0.055]].map(([x, y]) => new THREE.Vector2(x, y)));
     const hullG = new THREE.ExtrudeGeometry(hullShape, { depth: 0.07, bevelEnabled: false }); hullG.rotateX(Math.PI / 2); hullG.translate(0, 0.075, 0);
     const cabG = new THREE.BoxGeometry(0.11, 0.07, 0.085), roofG = new THREE.BoxGeometry(0.14, 0.02, 0.11);
@@ -1758,10 +1742,10 @@ export class Board3D {
     const plates = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.23, 0.025), [edge, edge, edge, edge, face, face], arms.length);
     const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6), new THREE.MeshStandardMaterial({ color: '#90a4ae', metalness: 0.4 }), arms.length);
     arms.forEach((a, i) => {
-      // đặt bên lề đường ngay sau cửa; đường cắt góc đặt phía ngoài (xa tâm bàn)
+      // đặt bên lề đường ngay sau cửa
       const t = [-a.d[1], a.d[0]], off = ROAD_W / 2 + 0.2, al = a.gap + 0.25;
       const cand = [1, -1].map(sg => [a.px + a.d[0] * al + t[0] * off * sg, a.pz + a.d[1] * al + t[1] * off * sg]);
-      const [px, pz] = a.chord ? cand.sort((u, v) => Math.hypot(...v) - Math.hypot(...u))[0] : cand[0];
+      const [px, pz] = cand[0];
       q.setFromAxisAngle(up, Math.atan2(a.d[0], a.d[1]));
       poles.setMatrixAt(i, m4.compose(new THREE.Vector3(px, 0.21, pz), q, one));
       plates.setMatrixAt(i, m4.compose(new THREE.Vector3(px, 0.47, pz), q, one));

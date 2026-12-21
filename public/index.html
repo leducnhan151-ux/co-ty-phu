@@ -35,7 +35,6 @@
         <div id="sizePick">
           <button data-size="40"><b>40 ô</b><small>Bàn chuẩn · ván nhanh</small></button>
           <button data-size="60"><b>60 ô</b><small>+ đường tắt chữ thập · 12 nhóm màu</small></button>
-          <button data-size="80"><b>80 ô</b><small>+ chữ thập và 4 đường cắt góc · 16 nhóm màu</small></button>
         </div>
       </div>
       <p class="muted">Gửi mã phòng hoặc đường link cho bạn bè:</p>
@@ -57,7 +56,7 @@
         <label class="check"><input type="checkbox" data-set="buyout"> 🔁 Mua lại đất người khác (giá gấp đôi)</label>
         <label class="check"><input type="checkbox" data-set="autoEnd"> ⏭️ Đi xong tự kết thúc lượt sau 3 giây</label>
         <label class="check"><input type="checkbox" data-set="auction"> 🔨 Cho phép chủ đất đem đất ra đấu giá</label>
-        <label class="check"><input type="checkbox" data-set="houseLimit"> 🏘️ Giới hạn số nhà: ngân hàng có 8 nhà + 3 khách sạn mỗi người chơi (bàn 60 ô ×1,5, 80 ô ×2)</label>
+        <label class="check"><input type="checkbox" data-set="houseLimit"> 🏘️ Giới hạn số nhà: ngân hàng có 32 nhà + 12 khách sạn (bàn 60 ô: 48 nhà + 18 khách sạn)</label>
         <label class="row2">Giới hạn ván
           <select data-set="limit">
             <option value="0">Không giới hạn</option>
@@ -147,9 +146,9 @@
       <details class="panel rules">
         <summary>📖 Luật chơi</summary>
         <ul>
-          <li>Mỗi người bắt đầu với <b>1.500tr</b>. Đi qua Bắt đầu nhận <b>200tr</b> (bàn 40 ô). Tiền khởi đầu / lương: 60 ô 1.700/200tr · 80 ô 1.900/200tr.</li>
-          <li><b>🗺️ Bàn 60/80 ô:</b> vòng ngoài vẫn là bàn 40 ô, thêm đường tắt xuyên giữa bàn qua bùng binh. 60 ô: chữ thập nối 4 bến xe giữa cạnh (bến đối diện nối nhau). 80 ô: thêm 4 đường cắt góc một chiều (ô 36→4, 6→14, 16→24, 26→34) né các ô góc; cắt góc Bắt đầu vẫn nhận lương. Dừng đúng cửa vào (có vạch xanh và biển ĐƯỜNG TẮT) thì lượt sau tự rẽ vào đường tắt; đi hết thì ra ở cửa bên kia rồi đi tiếp vòng ngoài. Đi ngang qua cửa thì vẫn đi thẳng, trừ lượt tung đôi: đi ngang qua cửa thì rẽ luôn vào đường tắt. Vừa từ đường tắt ra mà dừng đúng cửa thì không rẽ lại.</li>
-          <li><b>🏘️ Giới hạn số nhà (tuỳ chọn):</b> ngân hàng có kho chung 8 nhà + 3 khách sạn cho mỗi người chơi (bàn 60 ô ×1,5, bàn 80 ô ×2). Nhà cấp 4 → Cao ốc mỗi cấp dùng 1 nhà; lên Khách sạn trả 4 nhà về kho và lấy 1 khách sạn. Kho hết thì không ai xây được, chờ có người bán nhà hoặc phá sản. Bán khách sạn mà kho không đủ 4 nhà thì hạ xuống mức kho cho phép. Bến xe, công ty không tính.</li>
+          <li>Mỗi người bắt đầu với <b>1.500tr</b>. Đi qua Bắt đầu nhận <b>200tr</b> (bàn 40 ô). Bàn 60 ô: tiền khởi đầu 1.700tr, lương 200tr.</li>
+          <li><b>🗺️ Bàn 60 ô:</b> vòng ngoài vẫn là bàn 40 ô, thêm đường tắt chữ thập xuyên giữa bàn qua bùng binh, nối 4 bến xe giữa cạnh (bến đối diện nối nhau). Dừng đúng cửa vào (có vạch xanh và biển ĐƯỜNG TẮT) thì lượt sau tự rẽ vào đường tắt; đi hết thì ra ở cửa bên kia rồi đi tiếp vòng ngoài. Đi ngang qua cửa thì vẫn đi thẳng, trừ lượt tung đôi: đi ngang qua cửa thì rẽ luôn vào đường tắt. Vừa từ đường tắt ra mà dừng đúng cửa thì không rẽ lại.</li>
+          <li><b>🏘️ Giới hạn số nhà (tuỳ chọn):</b> ngân hàng có kho chung 32 nhà + 12 khách sạn (bàn 60 ô: 48 nhà + 18 khách sạn), không phụ thuộc số người chơi. Nhà cấp 4 → Cao ốc mỗi cấp dùng 1 nhà; lên Khách sạn trả 4 nhà về kho và lấy 1 khách sạn. Kho hết thì không ai xây được, chờ có người bán nhà hoặc phá sản. Bán khách sạn mà kho không đủ 4 nhà thì hạ xuống mức kho cho phép. Bến xe, công ty không tính.</li>
           <li>2 xúc xắc: tung đôi được đi tiếp, đôi 3 lần liên tiếp thì vào tù. 1 xúc xắc: tung ra 6 tương tự.</li>
           <li>Dừng ở đất trống: mua hoặc bỏ qua. Dừng ở đất người khác: trả tiền thuê, rồi có thể <b>mua lại</b> với giá gấp đôi (đất + công trình, trừ Khách sạn).</li>
           <li><b>Xây dần từng cấp:</b> mua đất xong được xây Nhà cấp 4 hoặc lên thẳng Nhà phố; mỗi lần sau dừng ở đất của mình được nâng thêm 1 cấp: Biệt thự → Cao ốc → Khách sạn.</li>
