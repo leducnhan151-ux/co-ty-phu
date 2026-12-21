@@ -34,6 +34,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     clock: () => clock,
     diceCount: gi % 2 ? 1 : 2,
     quickWin: gi % 3 !== 0,
+    houseLimit: gi % 2 === 0,
     events: gi % 4 !== 0,
     buyout: gi % 5 !== 0,
     auction: gi % 6 !== 0,
@@ -322,6 +323,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       const n = g.decks[deck].length + g.players.reduce((a, pl) => a + pl.heldCards.filter(h => h.deck === deck).length + pl.jailCards.filter(d => d === deck).length, 0);
       assert.strictEqual(n, list.length, 'mất hoặc thừa thẻ ' + deck);
     }
+    if (g.settings.houseLimit) { const st = g.stockLeft(); assert(st.houses >= 0 && st.hotels >= 0, 'kho nhà âm'); seen.stockOut = (seen.stockOut || 0) + (st.houses === 0 ? 1 : 0); }
     for (const pl of g.players) assert(pl.heldCards.length <= 2 && pl.heldCards.every(h => h.turnsLeft >= 0), 'thẻ để dành sai');
     for (const pl of g.players) {
       assert(pl.pos >= 0 && pl.pos < g.B.size, 'vị trí sai');

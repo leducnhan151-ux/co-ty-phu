@@ -64,6 +64,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | 🔁 Mua lại đất (giá gấp đôi) | Bật |
 | 🔨 Cho phép chủ đất đem đất ra đấu giá | Bật |
 | ⏭️ Đi xong tự kết thúc lượt sau 3 giây | Bật |
+| 🏘️ Giới hạn số nhà (kho chung của ngân hàng) | Tắt |
 | Giới hạn ván: 10/15/20/30 vòng hoặc 30/45/60/90 phút | Không giới hạn |
 | Thời gian mỗi lượt: 30/60/90/120 giây | 60 giây |
 
@@ -126,10 +127,11 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.
 - Thế chấp nhận nửa giá đất (phải hạ hết công trình trước). Chuộc lại mất nửa giá đất + 10%. Hạ 1 cấp công trình nhận nửa giá xây.
 - Nợ tiền: phải hạ cấp nhà, thế chấp hoặc vay ngân hàng để trả. Không trả được thì phá sản, tài sản chuyển cho chủ nợ (hoặc về ngân hàng).
+- **Giới hạn số nhà (tuỳ chọn):** ngân hàng có kho chung 8 nhà + 3 khách sạn cho mỗi người chơi lúc bắt đầu (bàn 60 ô ×1,5, bàn 80 ô ×2; 4 người bàn 40 = 32 nhà, 12 khách sạn như luật gốc). Nhà cấp 4 → Cao ốc mỗi cấp dùng 1 nhà; lên Khách sạn trả 4 nhà về kho, lấy 1 khách sạn. Kho hết thì không ai xây được cho tới khi có người bán nhà, bị siết hoặc phá sản. Bán khách sạn mà kho không đủ 4 nhà thì hạ thẳng xuống mức kho cho phép (nhận lại tiền các cấp bị hạ). Bến xe, công ty không tính. Số nhà/khách sạn còn trong kho hiện cạnh số vòng.
 - Người cuối cùng còn trụ lại thắng. Chủ phòng có thể kết thúc sớm, khi đó người có tổng tài sản cao nhất thắng.
 - Nếu một người mất kết nối đúng lượt của họ, người khác có thể bấm "Bỏ lượt" để ván không bị kẹt.
 
-**Chưa có:** bot (máy chơi thay), lưu ván, giới hạn số nhà của ngân hàng.
+**Chưa có:** bot (máy chơi thay), lưu ván.
 
 ## Cấu trúc code
 

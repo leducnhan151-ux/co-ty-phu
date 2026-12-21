@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS = {
   turnSeconds: 60,     // 0 = không giới hạn thời gian mỗi lượt
   autoEnd: true,       // đi xong tự kết thúc lượt sau 3 giây
   boardSize: 40,       // số ô bàn cờ: 40/60/80/100
+  houseLimit: false,   // kho nhà chung của ngân hàng: 8 nhà + 3 khách sạn mỗi người (bàn 60 ×1,5, bàn 80 ×2)
 };
 const AUTO_END_MS = 3000;
 const SPIN_MS = 5000;         // xúc xắc quay tối đa 5 giây rồi tự dừng
@@ -76,7 +77,7 @@ function normalizeSettings(input = {}, base = DEFAULT_SETTINGS) {
   pick('limitRounds', [0, 10, 15, 20, 30]);
   pick('limitMinutes', [0, 30, 45, 60, 90]);
   pick('turnSeconds', [0, 30, 60, 90, 120]);
-  for (const k of ['quickWin', 'events', 'buyout', 'auction', 'autoEnd']) if (k in input) s[k] = !!input[k];
+  for (const k of ['quickWin', 'events', 'buyout', 'auction', 'autoEnd', 'houseLimit']) if (k in input) s[k] = !!input[k];
   if (s.limitRounds && s.limitMinutes) {
     // chỉ dùng một kiểu giới hạn: kiểu vừa được chọn
     if ('limitRounds' in input && Number(input.limitRounds)) s.limitMinutes = 0; else s.limitRounds = 0;
@@ -149,6 +150,7 @@ class Game {
       stats: { rentPaid: 0, rentGot: 0, jail: 0, bought: 0, buildSpent: 0, borrowed: 0, interest: 0,
         cards: 0, passGo: 0, maxMoney: this.B.startMoney, auctionsWon: 0, auctionsSold: 0, donated: 0, received: 0, p2pLent: 0, p2pBorrowed: 0, seized: 0, buyouts: 0, trades: 0, taxPaid: 0 },
     })));
+    this.stockN = this.players.length;   // số người lúc bắt đầu: quyết định cỡ kho nhà
     this.props = {};
     this.B.T.forEach((t, i) => {
       if (OWNABLE.includes(t.type)) this.props[i] = { owner: null, houses: 0, mortgaged: false };
@@ -976,7 +978,32 @@ class Game {
   }
 
   freeBuildTiles(p) {
-    return this.tilesOf(p.id).filter(i => this.B.T[i].type === 'property' && !this.props[i].mortgaged && this.props[i].houses < this.maxLevel());
+    return this.tilesOf(p.id).filter(i => this.B.T[i].type === 'property' && !this.props[i].mortgaged && this.props[i].houses < this.maxLevel()
+      && !this.stockErr(i, this.props[i].houses, this.props[i].houses + 1));
+  }
+
+  // ---------- Kho nhà chung (tuỳ chọn houseLimit) ----------
+  // Cấp 1-4 trên đất thành phố dùng 1 nhà mỗi cấp; Khách sạn (và các tầng trên) dùng 1 khách sạn, trả 4 nhà về kho.
+  // Bến xe/công ty không tính. Số còn lại tính từ trạng thái các ô nên bán, siết, phá sản đều tự trả về kho.
+  stockCap() {
+    if (!this.settings.houseLimit) return null;
+    const n = this.stockN || this.players.length, f = { 60: 1.5, 80: 2 }[this.B.size] || 1;
+    return { houses: Math.round(8 * n * f), hotels: Math.round(3 * n * f) };
+  }
+  stockLeft() {
+    const cap = this.stockCap(); if (!cap) return null;
+    let h = 0, k = 0;
+    for (const [i, s] of Object.entries(this.props)) if (this.B.T[i].type === 'property') { if (s.houses >= HOTEL) k++; else h += s.houses; }
+    return { houses: cap.houses - h, hotels: cap.hotels - k, cap };
+  }
+  // lỗi nếu kho không đủ để đổi ô idx từ cấp a lên cấp b
+  stockErr(idx, a, b) {
+    if (this.B.T[idx].type !== 'property') return null;
+    const left = this.stockLeft(); if (!left) return null;
+    const use = l => (l >= HOTEL ? [0, 1] : [l, 0]), [ha, ka] = use(a), [hb, kb] = use(b);
+    if (kb - ka > left.hotels) return 'Kho ngân hàng đã hết khách sạn';
+    if (hb - ha > left.houses) return left.houses > 0 ? `Kho ngân hàng chỉ còn ${left.houses} nhà` : 'Kho ngân hàng đã hết nhà';
+    return null;
   }
 
   freeBuild(p, idx) {
@@ -1700,6 +1727,7 @@ class Game {
     if (!Number.isInteger(level) || level < 1 || level > this.tileMax(idx)) return t.type === 'property' && level > HOTEL ? `Từ vòng ${TOWER_ROUND} mới được nâng tầng khách sạn` : 'Cấp không hợp lệ';
     if (level <= s.houses) return `Đã có ${this.lvName(idx)}`;
     if (level > this.buildLimit(idx)) return `Lần này chỉ xây được tới ${this.lvName(idx, this.buildLimit(idx))}`;
+    const se = this.stockErr(idx, s.houses, level); if (se) return se;
     const cost = this.buildCost(idx, level);
     if (p.money < cost) return 'Không đủ tiền';
     if (t.type === 'property' && level > HOTEL && this.quizPass !== idx) {   // nâng tầng khách sạn: phải trả lời đúng 1 câu
@@ -1723,10 +1751,16 @@ class Game {
     const t = this.B.T[idx], s = this.props[idx];
     if (!s.houses) return 'Không có công trình để bán';
     if (this.isPledged(idx)) return 'Đất đang cầm cố cho ngân hàng, trả hết khoản vay trước';
-    const refund = this.lvCost(idx, s.houses) / 2;
-    s.houses--;
+    let to = s.houses - 1;
+    // bán khách sạn mà kho không đủ 4 nhà: hạ xuống mức kho cho phép (luật gốc)
+    const left = t.type === 'property' && s.houses === HOTEL ? this.stockLeft() : null;
+    const short = !!left && left.houses < HOTEL - 1;
+    if (short) to = Math.max(0, left.houses);
+    let refund = 0;
+    for (let l = s.houses; l > to; l--) refund += this.lvCost(idx, l) / 2;
+    s.houses = to;
     p.money += refund;
-    this.addLog(`${p.name} hạ ${t.name} xuống ${this.lvName(idx)}, nhận ${refund}tr.`);
+    this.addLog(`${p.name} hạ ${t.name} xuống ${this.lvName(idx)}, nhận ${refund}tr.${short ? ` (kho chỉ còn ${Math.max(0, left.houses)} nhà)` : ''}`);
     this.clearDebt(p);
     return null;
   }
@@ -1980,7 +2014,9 @@ class Game {
       buyoutPrice: this.turn.pending && this.turn.pending.kind === 'buyout' ? this.buyoutPrice(this.turn.pending.tile) : null,
       maxLevel: this.maxLevel(), needPledge: this.needPledge(),
       pledged: Object.keys(this.props).filter(i => this.isPledged(i)).map(Number),
-      buildCosts: this.turn.buildTile != null ? Array.from({ length: this.tileMax(this.turn.buildTile) }, (_, k) => k + 1).map(l => (l > this.props[this.turn.buildTile].houses && l <= this.buildLimit(this.turn.buildTile) ? this.buildCost(this.turn.buildTile, l) : null)) : null,
+      buildCosts: this.turn.buildTile != null ? Array.from({ length: this.tileMax(this.turn.buildTile) }, (_, k) => k + 1).map(l => (l > this.props[this.turn.buildTile].houses && l <= this.buildLimit(this.turn.buildTile) && !this.stockErr(this.turn.buildTile, this.props[this.turn.buildTile].houses, l) ? this.buildCost(this.turn.buildTile, l) : null)) : null,
+      buildStockErr: this.turn.buildTile != null ? this.stockErr(this.turn.buildTile, this.props[this.turn.buildTile].houses, this.props[this.turn.buildTile].houses + 1) : null,
+      stock: (l => (l ? { houses: l.houses, hotels: l.hotels, capHouses: l.cap.houses, capHotels: l.cap.hotels } : null))(this.stockLeft()),
       tileRent: this.tileRent,
       dice: this.dice,
       seq: this.seq,

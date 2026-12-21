@@ -430,6 +430,7 @@ function tickClocks() {
   let rt = `Vòng ${g.round}${st.limitRounds ? '/' + st.limitRounds : ''}`;
   if (st.limitMinutes) rt += ` · còn ${mmss(st.limitMinutes * 60000 - (g.elapsedMs + (now - stateAt)))}`;
   if (g.pot) rt += ` · 💰 Hũ ${money(g.pot)}`;
+  if (g.stock) rt += ` · 🏠 ${g.stock.houses}/${g.stock.capHouses} · 🏨 ${g.stock.hotels}/${g.stock.capHotels}`;
   $('roundText').textContent = g.winner ? '' : rt;
   const sc = document.querySelector('#creditBox .seizeClock');
   if (sc && seizeDeadline) sc.textContent = `Còn ${Math.max(0, Math.ceil((seizeDeadline - now) / 1000))} giây, hết giờ sẽ ${seizeStage === 'choose' ? 'tự đòi tiền nếu con nợ đủ tiền mặt, không thì tự siết đất' : 'tự siết ô tương xứng nhất'}.`;
@@ -928,7 +929,7 @@ function renderBuildBox(g, cur, mine) {
       const quiz = t.type === 'property' && lv > BOARD.hotel, failed = quiz && g.turn.buildQuizFail === i;
       return `<button data-lv="${lv}" ${cur.money >= cost && !failed ? '' : 'disabled'}>
         <b>${quiz ? '🧠 ' : ''}${lvName(i, lv)}</b><span>${failed ? 'trả lời sai, lượt sau thử lại' : `${money(cost)} · thuê ${rentAt(lv)}${quiz ? ' · trả lời đúng 1 câu mới xây' : ''}`}</span></button>`;
-    }).join('')}</div>`;
+    }).join('')}${g.buildStockErr ? `<div class="bt">🏘️ ${esc(g.buildStockErr)}</div>` : ''}</div>`;
   box.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => act('buildTo', { tile: i, level: Number(b.dataset.lv) })));
   box.classList.remove('hidden');
 }

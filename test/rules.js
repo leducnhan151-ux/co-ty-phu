@@ -810,4 +810,33 @@ function setup(opts = {}) {
   assert.strictEqual(setup({ boardSize: 100 }).g.B.size, 40, 'cỡ lạ thì về 40');
   console.log('✔ Bàn 40/60/80 ô (chữ thập qua tâm, 4 đường cắt góc, tự rẽ khi dừng ở cửa)'); }
 
+// Giới hạn số nhà (tuỳ chọn): kho chung 8 nhà + 3 khách sạn mỗi người, bàn 60 ×1,5, bàn 80 ×2
+{ assert.strictEqual(setup().g.stockLeft(), null, 'mặc định không giới hạn');
+  assert.deepStrictEqual(setup({ houseLimit: true }).g.stockCap(), { houses: 24, hotels: 9 });
+  assert.deepStrictEqual(setup({ houseLimit: true, boardSize: 60 }).g.stockCap(), { houses: 36, hotels: 14 });
+  assert.deepStrictEqual(setup({ houseLimit: true, boardSize: 80 }).g.stockCap(), { houses: 48, hotels: 18 });
+  const { g, A, B } = setup({ houseLimit: true });
+  for (const i of [6, 8, 9, 11, 13, 14]) { g.props[i].owner = B.id; g.props[i].houses = 4; }
+  assert.strictEqual(g.stockLeft().houses, 0);
+  g.turn = g.newTurn(); A.pos = 1; g.land(A, 5); g.afterAction();
+  assert.strictEqual(g.handle(A.id, { type: 'buy' }), null);
+  let j = g.toJSON();
+  assert(j.buildCosts.every(c => c == null), 'kho hết nhà: không cấp nào xây được'); assert.strictEqual(j.buildStockErr, 'Kho ngân hàng đã hết nhà');
+  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 1 }), 'Kho ngân hàng đã hết nhà');
+  g.props[6].houses = 5;   // lên khách sạn: trả 4 nhà về kho
+  assert.deepStrictEqual([g.stockLeft().houses, g.stockLeft().hotels], [4, 8]);
+  assert.strictEqual(g.handle(A.id, { type: 'buildTo', tile: 1, level: 2 }), null);
+  assert.strictEqual(g.stockLeft().houses, 2);
+  // bán khách sạn khi kho chỉ còn 2 nhà: hạ thẳng xuống Nhà phố, nhận tiền 3 cấp
+  const m0 = B.money, refund = [5, 4, 3].reduce((t, l) => t + g.lvCost(6, l) / 2, 0);
+  assert.strictEqual(g.sellHouse(B, 6), null);
+  assert.strictEqual(g.props[6].houses, 2); assert.strictEqual(B.money, m0 + refund); assert.strictEqual(g.stockLeft().houses, 0);
+  // hết khách sạn
+  const { g: g2 } = setup({ houseLimit: true });
+  const props = Object.keys(g2.props).map(Number).filter(i => g2.B.T[i].type === 'property');
+  props.slice(0, 9).forEach(i => { g2.props[i].houses = 5; });
+  assert.strictEqual(g2.stockErr(props[9], 4, 5), 'Kho ngân hàng đã hết khách sạn');
+  assert.strictEqual(g2.stockErr(props[9], 0, 1), null);
+  console.log('✔ Giới hạn số nhà: kho chung, hết nhà/khách sạn, bán khách sạn khi kho thiếu'); }
+
 console.log('Tất cả luật OK');
