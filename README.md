@@ -70,6 +70,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 ## Luật đã cài
 
+- **Bảng mua đất / nâng cấp:** dừng ở ô mua được thì hiện một bảng gồm các thẻ cấp nhà có hình 3D. Chọn thẻ để xem tiền thuê, tổng tiền và tiền mặt còn lại rồi bấm một nút: mua đất kèm xây luôn (tối đa Nhà phố), mua lại đất người khác, hoặc nâng 1 cấp đất của mình. Cấp chưa chọn được thì mờ và ghi lý do. Nhấn giữ nút 👁 để nhìn bàn cờ phía sau.
 - **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60 ô thêm **đường tắt** xuyên giữa bàn, các nhánh gặp nhau ở **bùng binh** giữa bàn (gấu trúc giữ hũ ngồi trên bùng binh; bùng binh không tính là ô). Giữa bàn là **sông Sài Gòn** chảy vòng quanh cù lao bùng binh: mặt nước gợn sóng, ghe chạy, mỗi nhánh đường tắt là một cầu dây văng bắc qua sông (chỉ là trang trí, không đổi luật).
 
   | Bàn | Đường tắt | Nhóm màu | Công ty | Tiền khởi đầu | Qua Bắt đầu |
@@ -136,6 +137,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 | File | Nội dung |
 |---|---|
+| `public/thumbs.js` | Ảnh thu nhỏ 3D của công trình và con giáp, chụp từ đúng mô hình trên bàn |
 | `board.js` | Bàn 40 ô đường Sài Gòn và bộ sinh bàn 60 ô có đường tắt (`makeBoard`), giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
 | `quiz.js` | Câu hỏi Olympia & nâng tầng (Toán, Lý, Hóa, Văn, Sử lớp 12; gói 40/60/80) và bảng thưởng |
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |

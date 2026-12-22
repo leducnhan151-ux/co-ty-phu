@@ -208,7 +208,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       assert.strictEqual(g.handle(p.id, { type: 'roll' }), null);
     } else if (ph === 'buy') {
       const t = g.B.T[g.turn.pending.tile];
-      assert.strictEqual(p.money >= t.price && Math.random() < 0.6 ? g.handle(p.id, { type: 'buy' }) : g.handle(p.id, { type: 'skip' }), null);
+      assert.strictEqual(p.money >= t.price && Math.random() < 0.6 ? g.handle(p.id, { type: 'buy', ...(Math.random() < 0.5 ? { level: Math.max(...g.toJSON().build.opts.filter(o => !o.why).map(o => o.lv)) } : {}) }) : g.handle(p.id, { type: 'skip' }), null);
     } else if (ph === 'buyout') {
       seen.buyout++;
       const owner = g.props[g.turn.pending.tile].owner;

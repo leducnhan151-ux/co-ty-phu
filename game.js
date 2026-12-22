@@ -249,7 +249,7 @@ class Game {
       case 'creditDue': err = this.creditDue(p, Number(a.id), a.how); break;
       case 'collectorShow': err = this.collectorShow(p, Number(a.id), Number(a.level)); break;
       case 'collectorHire': err = this.collectorHire(p, Number(a.id), Number(a.who), Number(a.rounds)); break;
-      case 'buy': err = this.buy(p); break;
+      case 'buy': err = this.buy(p, a.level); break;
       case 'cardDraw': err = this.cardDraw(p); break;
       case 'cardKeep': err = this.cardKeep(p); break;
       case 'cardOpen': err = this.cardOpen(p, Number(a.i)); break;
@@ -513,11 +513,17 @@ class Game {
     else this.turn.phase = (this.turn.extraRoll && !p.inJail) ? 'roll' : 'done';
   }
 
-  buy(p) {
+  // level (tuỳ chọn): mua đất và xây luôn tới cấp đó trong một lần (0 = chỉ mua đất, không hỏi xây nữa)
+  buy(p, level) {
     const pd = this.turn.pending;
     if (!pd || pd.kind !== 'buy') return 'Không có đất để mua';
     const t = this.B.T[pd.tile];
     if (p.money < t.price) return 'Không đủ tiền để mua';
+    if (level != null) {   // kiểm tra trọn gói trước khi trừ tiền
+      if (!Number.isInteger(level) || level < 0 || level > (t.type === 'property' ? BUY_BUILD_MAX : 0)) return 'Cấp không hợp lệ';
+      const se = this.stockErr(pd.tile, 0, level); if (se) return se;
+      if (p.money < t.price + this.buildCost(pd.tile, level)) return 'Không đủ tiền để mua và xây';
+    }
     p.money -= t.price;
     this.props[pd.tile].owner = p.id;
     p.stats.bought++;
@@ -526,6 +532,8 @@ class Game {
     this.nag(p, 'buy');
     if (t.type === 'property') { this.turn.buildTile = pd.tile; this.turn.buildMax = BUY_BUILD_MAX; } // mua xong được xây luôn, tối đa Nhà phố
     this.turn.pending = null;
+    if (level > 0) this.buildTo(p, pd.tile, level);
+    else if (level === 0) this.turn.buildTile = null;
     this.afterAction();
     return null;
   }
@@ -1709,6 +1717,34 @@ class Game {
     return this.ev('cheapBuild') ? Math.round(cost / 2) : cost;
   }
 
+  // Bảng mua/nâng cấp của người đang đi: mọi cấp của ô kèm giá cộng dồn, tiền thuê thật và lý do chưa chọn được
+  buildView() {
+    const pd = this.turn.pending, p = this.current();
+    const kind = pd ? pd.kind : this.turn.buildTile != null ? 'build' : null;
+    if (this.winner || !['buy', 'buyout', 'build'].includes(kind)) return null;
+    const i = pd ? pd.tile : this.turn.buildTile, t = this.B.T[i], s = this.props[i], now = s.houses;
+    const base = kind === 'buy' ? t.price : kind === 'buyout' ? this.buyoutPrice(i) : 0;
+    const limit = kind === 'buy' ? (t.type === 'property' ? BUY_BUILD_MAX : 0) : kind === 'buyout' ? now : this.buildLimit(i);
+    const few = t.type === 'airport' ? this.busCount(p.id) < 2 && 'Cần từ 2 bến xe' : t.type === 'utility' ? this.utilCount(p.id) < 2 && 'Cần từ 2 công ty' : null;
+    const opts = [], keep = s.owner;
+    s.owner = p.id;   // tính thử tiền thuê như thể đã là đất của mình
+    for (let l = kind === 'buy' ? 0 : now; l <= this.tileMax(i); l++) {
+      s.houses = now;
+      const cost = base + (l > now ? this.buildCost(i, l) : 0), stock = l > now ? this.stockErr(i, now, l) : null;
+      let why = null;
+      if (l === now && kind === 'build') why = 'Đang có';
+      else if (l > now && few) why = few;
+      else if (l > limit) why = 'Chưa mở';
+      else if (stock) why = stock;
+      else if (kind === 'build' && l > HOTEL && t.type === 'property' && this.turn.buildQuizFail === i) why = 'Sai câu hỏi, chờ lượt sau';
+      else if (p.money < cost) why = `Thiếu ${cost - p.money}tr`;
+      s.houses = l;
+      opts.push({ lv: l, cost, rent: this.rentFor(i, 1), why });
+    }
+    s.houses = now; s.owner = keep;
+    return { kind, tile: i, now, base, from: kind === 'buyout' ? keep : null, cheap: !!this.ev('cheapBuild'), opts };
+  }
+
   // Cấp cao nhất được xây lượt này: vừa mua thì tới Nhà phố, dừng ở đất mình thì +1 cấp
   buildLimit(idx) { return Math.max(this.props[idx].houses + 1, this.turn.buildMax || 0); }
 
@@ -2012,6 +2048,7 @@ class Game {
       buyoutPrice: this.turn.pending && this.turn.pending.kind === 'buyout' ? this.buyoutPrice(this.turn.pending.tile) : null,
       maxLevel: this.maxLevel(), needPledge: this.needPledge(),
       pledged: Object.keys(this.props).filter(i => this.isPledged(i)).map(Number),
+      build: this.buildView(),
       buildCosts: this.turn.buildTile != null ? Array.from({ length: this.tileMax(this.turn.buildTile) }, (_, k) => k + 1).map(l => (l > this.props[this.turn.buildTile].houses && l <= this.buildLimit(this.turn.buildTile) && !this.stockErr(this.turn.buildTile, this.props[this.turn.buildTile].houses, l) ? this.buildCost(this.turn.buildTile, l) : null)) : null,
       buildStockErr: this.turn.buildTile != null ? this.stockErr(this.turn.buildTile, this.props[this.turn.buildTile].houses, this.props[this.turn.buildTile].houses + 1) : null,
       stock: (l => (l ? { houses: l.houses, hotels: l.hotels, capHouses: l.cap.houses, capHotels: l.cap.hotels } : null))(this.stockLeft()),

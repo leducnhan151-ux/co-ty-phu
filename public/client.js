@@ -376,15 +376,6 @@ function renderHud() {
       const full = cur.heldCards.length >= 2;
       btn(`🃏 Bốc thẻ ${name} ngay`, () => act('cardDraw'), 'primary');
       btn(full ? '📥 Để dành (đã giữ đủ 2 thẻ)' : `📥 Để dành, mở sau (đang giữ ${cur.heldCards.length}/2)`, () => act('cardKeep'), `keepBtn ${pd.deck}`, full);
-    } else if (ph === 'buy') {
-      const t = BOARD.tiles[pd.tile];
-      btn(`Mua ${t.name} (${money(t.price)})`, () => act('buy'), 'gold', cur.money < t.price);
-      btn('Bỏ qua', () => act('skip'));
-    } else if (ph === 'buyout') {
-      const t = BOARD.tiles[pd.tile];
-      const owner = playerById(g.props[pd.tile].owner);
-      btn(`🔁 Mua lại ${t.name} từ ${owner.name} (${money(g.buyoutPrice)})`, () => act('buyout'), 'gold', cur.money < g.buyoutPrice);
-      btn('Không mua lại', () => act('skip'));
     } else if (ph === 'done') {
       btn('Kết thúc lượt ➜', () => act('endTurn'), 'primary', cur.money < 0).id = 'endBtn';
       if (autoEndDeadline) btn('✋ Chờ đã', () => act('holdTurn'));
@@ -426,6 +417,8 @@ function tickClocks() {
     $('timerText').textContent = `⏱️ ${Math.max(0, Math.ceil(left / 1000))} giây`;
     if (isMyTurn() && left < 5500 && left > 0 && Math.ceil(left / 1000) !== tickClocks.lastBeep) { tickClocks.lastBeep = Math.ceil(left / 1000); play('tick'); }
   } else bar.classList.add('hidden');
+  const bc = document.querySelector('#buildBox .bpClock'), bcEnd = autoEndDeadline || turnDeadline;
+  if (bc) bc.textContent = bcEnd ? `${Math.max(0, Math.ceil((bcEnd - now) / 1000))}s` : '';
   const st = g.settings;
   let rt = `Vòng ${g.round}${st.limitRounds ? '/' + st.limitRounds : ''}`;
   if (st.limitMinutes) rt += ` · còn ${mmss(st.limitMinutes * 60000 - (g.elapsedMs + (now - stateAt)))}`;
@@ -911,28 +904,71 @@ function renderPot(g) {
   }, 90);
 }
 
-// Hộp chọn cấp xây (khi vừa mua/dừng ở đất của mình)
+// Bảng mua đất / mua lại / nâng cấp: chọn thẻ cấp nhà có hình, xem tổng tiền + tiền thuê + tiền còn lại, bấm 1 nút
+const bp = { key: '', html: '', sel: 0, thumbs: null, loading: false };
+const inkOn = hex => { const n = parseInt(hex.slice(1).replace(/^(.)(.)(.)$/, '$1$1$2$2$3$3'), 16); return ((n >> 16) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000 > 150 ? '#1d2a24' : '#fff'; };
+function loadThumbs() {
+  if (bp.thumbs || bp.loading) return;
+  bp.loading = true;
+  import('./thumbs.js').then(m => { bp.thumbs = m; render(); }).catch(() => {});
+}
 function renderBuildBox(g, cur, mine) {
-  const box = $('buildBox');
-  const i = g.turn.buildTile;
-  if (!mine || g.winner || i == null || g.turn.pending || g.auction) { box.classList.add('hidden'); return; }
-  const t = BOARD.tiles[i], s = g.props[i];
-  const cheap = g.event && g.event.key === 'cheapBuild';
-  const bus = t.type === 'airport';
-  const busBase = bus ? 25 * 2 ** (Object.keys(g.props).filter(k => BOARD.tiles[k].type === 'airport' && g.props[k].owner === s.owner).length - 1) : 0;
-  const util = t.type === 'utility', up = s.houses || bus || util;
-  const rentAt = lv => bus ? money(Math.round(busBase * BOARD.busMult[lv])) : util ? `${[4, 10, 20][Object.keys(g.props).filter(k => BOARD.tiles[k].type === 'utility' && g.props[k].owner === s.owner).length - 1] * BOARD.utilMult[lv]} × xúc xắc` : money(t.rent[lv]);
-  box.innerHTML = `<div class="bt">🏗️ ${up ? 'Nâng cấp' : 'Xây'} ${esc(t.name)} · hiện có: ${lvName(i, s.houses)} · ${up ? 'mỗi lần dừng lên 1 cấp' : 'vừa mua: xây tới Nhà phố'}${cheap ? ' · 🧱 đang giảm 50%' : ''}</div><div class="bl">${
-    (g.buildCosts || []).map((cost, k) => {
-      const lv = k + 1;
-      if (cost == null) return '';
-      const quiz = t.type === 'property' && lv > BOARD.hotel, failed = quiz && g.turn.buildQuizFail === i;
-      return `<button data-lv="${lv}" ${cur.money >= cost && !failed ? '' : 'disabled'}>
-        <b>${quiz ? '🧠 ' : ''}${lvName(i, lv)}</b><span>${failed ? 'trả lời sai, lượt sau thử lại' : `${money(cost)} · thuê ${rentAt(lv)}${quiz ? ' · trả lời đúng 1 câu mới xây' : ''}`}</span></button>`;
-    }).join('')}${g.buildStockErr ? `<div class="bt">🏘️ ${esc(g.buildStockErr)}</div>` : ''}</div>`;
-  box.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => act('buildTo', { tile: i, level: Number(b.dataset.lv) })));
+  const box = $('buildBox'), v = g.build;
+  if (!mine || g.winner || !v || g.auction || g.quiz) { box.classList.add('hidden'); bp.key = bp.html = ''; return; }
+  const i = v.tile, t = BOARD.tiles[i], isP = t.type === 'property', color = isP ? BOARD.groups[t.group].color : t.type === 'airport' ? '#1e88e5' : '#00838f';
+  const opts = v.opts.filter(o => v.kind !== 'buyout' ? o.lv <= Math.max(BOARD.hotel, v.now) || v.now >= BOARD.hotel : o.lv === v.now);
+  const key = [g.round, cur.id, v.kind, i, v.now].join('|');
+  if (key !== bp.key) {   // mở bảng mới: chọn sẵn "chỉ mua đất", hoặc cấp kế tiếp nếu là nâng cấp
+    bp.key = key; box.classList.remove('peek');
+    const first = v.kind === 'build' ? opts.find(o => o.lv > v.now) : opts[0];
+    bp.sel = first ? first.lv : v.now;
+  }
+  loadThumbs();
+  const o = opts.find(x => x.lv === bp.sel) || opts[0], rent = r => (t.type === 'utility' ? `${r} × xúc xắc` : money(r));
+  const quiz = l => isP && l > BOARD.hotel && l > v.now;
+  const name = l => (isP && l === 0 ? 'Đất' : lvName(i, l));
+  const title = v.kind === 'buy' ? 'Đất chưa có chủ' : v.kind === 'buyout' ? `Mua lại từ ${pName(playerById(v.from))}` : 'Đất của bạn';
+  const slim = v.kind === 'build' && opts.every(x => x.why);
+  const verb = v.kind === 'buy' ? (o.lv ? `Mua + xây ${name(o.lv)}` : 'Mua') : v.kind === 'buyout' ? 'Mua lại' : quiz(o.lv) ? '🧠 Trả lời để nâng tầng' : `${isP && !v.now ? 'Xây' : 'Nâng lên'} ${name(o.lv)}`;
+  const cards = slim ? '' : `<div class="bpCards n${opts.length}" role="radiogroup" aria-label="Chọn cấp xây">${opts.map(x => {
+    const own = v.kind === 'build' && x.lv === v.now, url = bp.thumbs ? bp.thumbs.buildingThumb(t, x.lv, color) : '';
+    const step = own ? 'Đang có' : x.why || (x.lv === v.now ? money(x.cost) : `+${money(x.cost - (v.kind === 'build' ? 0 : v.base))}`);
+    return `<button role="radio" aria-checked="${x === o}" data-lv="${x.lv}" class="${x === o ? 'on' : ''}${own ? ' own' : ''}" ${x.why ? 'disabled' : ''}>
+      ${url ? `<img src="${url}" alt="">` : `<i>${x.lv ? '🏠' : '🚩'}</i>`}<b>${name(x.lv)}</b><small>${step}</small></button>`;
+  }).join('')}</div>`;
+  const why = slim ? (opts.find(x => x.lv > v.now) || {}).why : o.why;
+  const html = `<div class="bpHead" style="background:${color};color:${inkOn(color)}"><b>${esc(t.name)}</b><span>${title}</span>${v.cheap ? '<em>🧱 Xây giảm 50%</em>' : ''}<i class="bpClock"></i></div>
+    ${cards}${slim ? `<div class="bpWhy">Chưa nâng cấp được: ${esc(why || '')}</div>` : `<div class="bpSum">
+      <div><small>Tiền thuê thu được</small><b>${rent(o.rent)}</b></div>
+      <div><small>Tổng trả</small><b>${money(o.cost)}</b></div>
+      <div><small>Tiền mặt còn</small><b class="${cur.money < o.cost ? 'neg' : ''}">${money(cur.money - o.cost)}</b></div></div>
+    <div class="bpBtns"><button class="bpPeek" title="Nhấn giữ để nhìn bàn cờ">👁 <span>Giữ<span> để xem bàn</span></span></button>
+      ${v.kind === 'build' ? '' : `<button class="bpSkip">${v.kind === 'buyout' ? 'Không mua' : 'Bỏ qua'}</button>`}
+      <button class="bpGo" ${o.why ? 'disabled' : ''}>${o.why ? esc(o.why) : `${verb} · ${money(o.cost)}`}</button></div>`}`;
+  box.classList.toggle('slim', slim);
+  if (html !== bp.html) {
+    const old = box.querySelector('.bpCards'), sx = old ? old.scrollLeft : 0, focus = box.contains(document.activeElement) && document.activeElement.dataset.lv;
+    bp.html = html; box.innerHTML = html;
+    const c = box.querySelector('.bpCards'); if (c) c.scrollLeft = sx;
+    if (focus) { const f = box.querySelector(`[data-lv="${focus}"]`); if (f) f.focus({ preventScroll: true }); }
+  }
   box.classList.remove('hidden');
 }
+{ const box = $('buildBox'), unpeek = () => box.classList.remove('peek');
+  box.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) holdIfCounting();   // đang chọn thì không tự kết thúc lượt
+    if (e.target.closest('.bpPeek')) { e.preventDefault(); box.classList.add('peek'); }
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, unpeek);
+  box.addEventListener('contextmenu', e => { if (e.target.closest('.bpPeek')) e.preventDefault(); });
+  box.addEventListener('keydown', e => { if (e.target.closest('.bpPeek') && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); box.classList.add('peek'); } });
+  box.addEventListener('keyup', unpeek);
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'), v = S && S.game && S.game.build; if (!b || !v) return;
+    if (b.dataset.lv) { bp.sel = Number(b.dataset.lv); render(); }
+    else if (b.classList.contains('bpSkip')) act('skip');
+    else if (b.classList.contains('bpGo')) act(v.kind === 'buy' ? 'buy' : v.kind === 'buyout' ? 'buyout' : 'buildTo', v.kind === 'buyout' ? {} : { tile: v.tile, level: bp.sel });
+  }); }
 
 function renderLog() {
   const g = S.game;

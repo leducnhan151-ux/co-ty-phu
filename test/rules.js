@@ -819,4 +819,33 @@ function setup(opts = {}) {
   assert.strictEqual(g2.stockErr(props[12], 0, 1), null);
   console.log('✔ Giới hạn số nhà: kho chung, hết nhà/khách sạn, bán khách sạn khi kho thiếu'); }
 
+// Mua đất kèm xây trong một lần, và bảng mua/nâng cấp (buildView)
+{ const { g, A, B } = setup({ quickWin: false });
+  A.pos = 1; g.turn = g.newTurn(); g.land(A, 5); g.afterAction();
+  let v = g.toJSON().build;
+  assert.strictEqual(v.kind, 'buy'); assert.strictEqual(v.tile, 1); assert.strictEqual(g.props[1].owner, null, 'tính thử không đổi chủ');
+  assert.deepStrictEqual(v.opts.slice(0, 3).map(o => [o.lv, o.cost, o.why]), [[0, 60, null], [1, 110, null], [2, 160, null]]);
+  assert.strictEqual(v.opts[3].why, 'Chưa mở'); assert.strictEqual(v.opts[1].rent, g.B.T[1].rent[1]);
+  const m0 = A.money;
+  assert(g.handle(A.id, { type: 'buy', level: 3 })); assert(g.handle(A.id, { type: 'buy', level: 1.5 })); assert(g.handle(A.id, { type: 'buy', level: '2' }));
+  A.money = 150; assert.strictEqual(g.handle(A.id, { type: 'buy', level: 2 }), 'Không đủ tiền để mua và xây');
+  assert.strictEqual(g.props[1].owner, null); assert.strictEqual(A.money, 150, 'lỗi thì không trừ tiền'); assert.strictEqual(g.toJSON().build.opts[2].why, 'Thiếu 10tr');
+  A.money = m0; assert.strictEqual(g.handle(A.id, { type: 'buy', level: 2 }), null);
+  assert.strictEqual(g.props[1].houses, 2); assert.strictEqual(A.money, m0 - 160); assert.strictEqual(g.turn.buildTile, null); assert.strictEqual(g.toJSON().build, null);
+  // chỉ mua đất: không hỏi xây nữa; đủ nhóm màu thì tiền thuê đất trống hiện gấp đôi
+  A.pos = 3; g.turn = g.newTurn(); g.land(A, 5); g.afterAction();
+  assert.strictEqual(g.toJSON().build.opts[0].rent, g.B.T[3].rent[0] * 2);
+  assert.strictEqual(g.handle(A.id, { type: 'buy', level: 0 }), null); assert.strictEqual(g.turn.buildTile, null);
+  // dừng lại ở đất mình: thẻ đầu là cấp đang có, chỉ cấp kế tiếp chọn được
+  A.pos = 1; g.turn = g.newTurn(); g.land(A, 5); g.afterAction(); v = g.toJSON().build;
+  assert.strictEqual(v.kind, 'build'); assert.deepStrictEqual(v.opts.map(o => o.why).slice(0, 3), ['Đang có', null, 'Chưa mở']);
+  // mua lại đất người khác
+  g.props[6].owner = B.id; g.props[6].houses = 1; A.pos = 6; g.turn = g.newTurn(); g.land(A, 5); g.afterAction(); v = g.toJSON().build;
+  assert.strictEqual(v.kind, 'buyout'); assert.strictEqual(v.from, B.id); assert.strictEqual(v.opts[0].cost, g.buyoutPrice(6)); assert.strictEqual(v.opts[0].why, null);
+  assert.strictEqual(g.props[6].owner, B.id); assert.strictEqual(g.props[6].houses, 1);
+  // bến xe: chưa đủ 2 bến thì các cấp trên bị khoá
+  A.pos = 5; g.turn = g.newTurn(); g.land(A, 5); g.afterAction(); v = g.toJSON().build;
+  assert.strictEqual(v.opts[0].why, null); assert(g.handle(A.id, { type: 'buy', level: 1 })); assert.strictEqual(g.handle(A.id, { type: 'buy', level: 0 }), null);
+  console.log('✔ Mua đất kèm xây một lần, bảng mua/nâng cấp'); }
+
 console.log('Tất cả luật OK');
