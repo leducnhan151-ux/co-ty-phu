@@ -29,9 +29,34 @@ function toast(msg) {
   toast.timer = setTimeout(() => t.classList.add('hidden'), 3000);
 }
 let curScreen = null;
+let homeStop = null, homeTimer = 0;
+// Cảnh 3D màn đầu vào: chỉ chạy khi đang ở màn này (chờ một chút để người đang vào lại ván không phải tải thừa)
+function home3d(on) {
+  clearTimeout(homeTimer);
+  if (!on) { if (homeStop) homeStop(); homeStop = null; return; }
+  if (homeStop || !BOARD || !BOARD.boards) return;
+  homeTimer = setTimeout(() => import('./home3d.js').then(m => {
+    if (homeStop || curScreen !== 'home') return;
+    homeStop = m.startHome($('home3d'), BOARD); $('home3d').classList.add('on');
+  }).catch(e => console.warn('Không dựng được cảnh 3D màn đầu vào', e)), me ? 1500 : 60);
+}
+const QUICK = [
+  ['🎲', 'Tung xúc xắc, đi theo tổng', 'Tung đôi được đi tiếp, đôi 3 lần liền thì vào tù. Qua ô Bắt đầu nhận 200tr.'],
+  ['🏠', 'Dừng ô trống: mua đất, xây nhà', 'Mua xong được xây luôn tới Nhà phố. Mỗi lần quay lại ô của mình được lên thêm 1 cấp.'],
+  ['💸', 'Dừng ô người khác: trả tiền thuê', 'Trả xong có thể mua lại ô đó với giá gấp đôi, trừ khi đã là Khách sạn.'],
+  ['🏆', 'Thắng khi gom đủ', 'Trọn 3 nhóm màu, hoặc trọn 1 cạnh bàn, hoặc là người cuối cùng chưa phá sản.'],
+  ['🏦', 'Hết tiền thì xoay', 'Hạ cấp nhà, thế chấp đất, vay ngân hàng hoặc vay bạn. Vẫn thiếu thì phá sản.'],
+];
+function quickRules() {
+  modal = { kind: 'quick' }; $('modalBody').classList.remove('wideModal');
+  $('modalBody').innerHTML = `<div class="mhead" style="background:#0f5a3f">⚡ Luật nhanh 30 giây</div><div class="mcontent"><ol class="qrules">${QUICK.map(([i, t, d]) => `<li><i>${i}</i><div><b>${t}</b><span>${d}</span></div></li>`).join('')}</ol>
+    <p class="muted">Tới lượt bạn, game luôn hiện nút để bấm. Luật đầy đủ nằm ở mục 📖 Luật chơi trong ván.</p><div class="mbtns"><button class="primary" data-close>Đã hiểu</button></div></div>`;
+  wireModal(); $('modal').classList.remove('hidden');
+}
 function show(screen) {
   ['home', 'lobby', 'game'].forEach(s => $(s).classList.toggle('hidden', s !== screen));
-  if (screen !== curScreen) { curScreen = screen; scrollTo(0, 0); }   // đổi màn (vd. vào ván trên điện thoại): về đầu trang để thấy bàn cờ
+  if (screen !== curScreen) { curScreen = screen; scrollTo(0, 0); if (modal && modal.kind === 'quick') closeModal(); }   // đổi màn (vd. vào ván trên điện thoại): về đầu trang để thấy bàn cờ
+  home3d(screen === 'home');
 }
 function saveSession(res) {
   me = { code: res.code, id: res.id, token: res.token };
@@ -61,6 +86,8 @@ function act(type, extra = {}) {
 function playerById(id) { return S.game.players.find(p => p.id === id); }
 function memberById(id) { return S.members.find(m => m.id === id); }
 const zEmoji = (z) => (BOARD.zodiac[z] || BOARD.zodiac[0]).emoji;
+// tượng con giáp 3D (chưa tải xong hoặc máy không có 3D thì dùng emoji)
+const zPic = (z, cls) => { const u = bp.thumbs && bp.thumbs.figureThumb(z); return u ? `<img class="${cls}" src="${u}" alt="">` : `<span class="${cls}">${zEmoji(z)}</span>`; };
 const pName = (p) => `${zEmoji(p.zodiac)} ${esc(p.name)}`;
 const isMyTurn = () => S && S.game && S.game.players[S.game.cur].id === me.id && !S.game.winner;
 const tileColor = (t) => (t.type === 'property' ? BOARD.groups[t.group].color : t.type === 'airport' ? '#555' : '#9ad');
@@ -175,16 +202,17 @@ function renderLobby() {
   show('lobby');
   $('roomCode').textContent = S.code;
   $('memberList').innerHTML = S.members.map(m => `
-    <li><span class="dot" style="background:${m.color}"></span><span style="font-size:20px">${zEmoji(m.zodiac)}</span>
+    <li><span class="dot" style="background:${m.color}"></span>${zPic(m.zodiac, 'zm')}
     <b>${esc(m.name)}</b>${m.id === S.hostId ? ' 👑' : ''}${m.id === me.id ? ' (bạn)' : ''}
     ${m.connected ? '' : '<span class="offline">mất kết nối</span>'}</li>`).join('');
+  loadThumbs();
   $('zodiacGrid').innerHTML = BOARD.zodiac.map((z, i) => {
     const owner = S.members.find(m => m.zodiac === i);
     const mine = owner && owner.id === me.id;
     const taken = owner && !mine;
     return `<button class="zbtn${mine ? ' mine' : ''}" data-z="${i}" ${taken ? 'disabled' : ''}
       title="${esc(z.name)} (${esc(z.animal)})${taken ? ' - ' + esc(owner.name) + ' đã chọn' : ''}">
-      <span class="ze">${z.emoji}</span>${esc(z.name)} · ${esc(z.animal)}
+      ${zPic(i, 'zp')}<b>${esc(z.name)}</b><small>${esc(z.animal)}</small>
       ${taken ? `<span class="ztaken" style="background:${owner.color}"></span>` : ''}</button>`;
   }).join('');
   const isHost = S.hostId === me.id;
@@ -910,7 +938,7 @@ const inkOn = hex => { const n = parseInt(hex.slice(1).replace(/^(.)(.)(.)$/, '$
 function loadThumbs() {
   if (bp.thumbs || bp.loading) return;
   bp.loading = true;
-  import('./thumbs.js').then(m => { bp.thumbs = m; render(); }).catch(() => {});
+  import('./thumbs.js').then(m => { bp.thumbs = m; if (S) render(); }).catch(() => {});
 }
 function renderBuildBox(g, cur, mine) {
   const box = $('buildBox'), v = g.build;
@@ -1375,6 +1403,13 @@ function getName() {
   localStorage.setItem('ctp_name', n);
   return n;
 }
+$('quickRulesBtn').addEventListener('click', quickRules);
+// Mở từ link mời: nút vào phòng thành nút chính. Enter ở ô nào thì bấm nút của ô đó
+const invited = () => $('codeInput').value.trim().length === 5;
+const syncJoin = () => { $('joinBtn').classList.toggle('primary', invited()); $('joinBtn').classList.toggle('gold', !invited()); $('createBtn').classList.toggle('primary', !invited()); };
+$('codeInput').addEventListener('input', syncJoin); syncJoin();
+$('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $(invited() ? 'joinBtn' : 'createBtn').click(); });
 $('createBtn').addEventListener('click', () => {
   const name = getName(); if (!name) return;
   socket.emit('create', { name }, res => { if (res.error) return toast(res.error); saveSession(res); });

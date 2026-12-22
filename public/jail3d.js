@@ -211,7 +211,7 @@ export class JailFx {
   onGame(game) {
     const B = this.B, zod = B.board.zodiac;
     const jailed = game.players.filter(p => p.inJail && !p.bankrupt);
-    for (const [id, pr] of this.prisoners) if (!jailed.some(p => p.id === id)) { B.scene.remove(pr.acc); pr.acc.userData.cap.removeFromParent(); this.prisoners.delete(id); }
+    for (const [id, pr] of this.prisoners) if (!jailed.some(p => p.id === id)) { B.scene.remove(pr.acc); { const cap = pr.acc.userData.cap, hat = cap.parent && cap.parent.userData.hat; cap.removeFromParent(); if (hat) hat.visible = true; } this.prisoners.delete(id); }
     jailed.forEach(p => { if (!this.prisoners.has(p.id)) this.prisoners.set(p.id, { acc: this.makeAcc(), next: 3 + Math.random() * 4, act: null }); });
     if (!jailed.length) this.digs = 0;
     this.drawBoard(jailed.map(p => ({ id: p.id, name: p.name, jailTurns: p.jailTurns, emoji: (zod[p.zodiac] || zod[0]).emoji })));
@@ -461,6 +461,7 @@ export class JailFx {
       const cap = pr.acc.userData.cap, fig = tk.group.userData.fig;
       if (fig && cap.parent !== fig) { fig.add(cap); cap.position.copy(fig.userData.head); cap.position.y += 0.035; cap.scale.setScalar(0.75); }
       cap.visible = pr.acc.visible;
+      if (fig && fig.userData.hat) fig.userData.hat.visible = !cap.visible;   // đội nón tù thì cất nón lá
       const free = !tk.anim && !tk.queue.length && !(tk.hold > performance.now()) && !tk.arrested;
       if (pr.act) {
         if (!free) { pr.act = null; tk.group.scale.set(1, 1, 1); continue; }

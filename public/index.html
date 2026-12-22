@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cờ Tỷ Phú Việt Nam</title>
+  <title>Cờ Tỷ Phú Sài Gòn</title>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     { "imports": {
@@ -15,14 +15,20 @@
 <body>
   <!-- Màn hình vào phòng -->
   <section id="home" class="screen">
-    <div class="card home-card">
-      <h1>🇻🇳 Cờ Tỷ Phú Việt Nam</h1>
-      <p class="muted">Chơi online cùng bạn bè, 2–5 người</p>
-      <label>Tên của bạn<input id="nameInput" maxlength="16" placeholder="VD: Minh"></label>
-      <button id="createBtn" class="primary">Tạo phòng mới</button>
-      <div class="divider">hoặc</div>
-      <label>Mã phòng<input id="codeInput" maxlength="5" placeholder="VD: AB12C" style="text-transform:uppercase"></label>
-      <button id="joinBtn">Vào phòng</button>
+    <div id="home3d" aria-hidden="true"></div>
+    <div class="homePanel">
+      <h1 class="logo"><span>Cờ Tỷ Phú</span><small>Sài Gòn</small></h1>
+      <p class="homeSub">Rủ bạn bè vào chơi qua một đường link. 2–5 người, không cần tài khoản.</p>
+      <div class="card homeForm">
+        <label for="nameInput">Tên của bạn</label>
+        <input id="nameInput" maxlength="16" placeholder="VD: Minh" autocomplete="nickname">
+        <button id="createBtn" class="primary big">🎲 Tạo phòng mới</button>
+        <div class="joinRow">
+          <input id="codeInput" maxlength="5" placeholder="Mã phòng" aria-label="Mã phòng" autocomplete="off" autocapitalize="characters">
+          <button id="joinBtn" class="gold">Vào phòng</button>
+        </div>
+      </div>
+      <button id="quickRulesBtn" class="ghostBtn">⚡ Luật nhanh 30 giây</button>
     </div>
   </section>
 
