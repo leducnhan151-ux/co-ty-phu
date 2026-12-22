@@ -1,4 +1,5 @@
 /* global io */
+import { setupInstall, installSteps } from './install.js';
 import { play, toggleSfx, toggleMusic, soundState } from './sound.js';
 import { fireworks } from './fx.js';
 import { breakdown, noteURL } from './money.js';
@@ -1438,6 +1439,12 @@ function getName() {
   return n;
 }
 $('quickRulesBtn').addEventListener('click', quickRules);
+setupInstall($('installBtn'), () => {
+  modal = { kind: 'quick' }; $('modalBody').classList.remove('wideModal');
+  $('modalBody').innerHTML = `<div class="mhead" style="background:#0f5a3f">📲 Cài như app</div><div class="mcontent"><ol class="qrules">${installSteps().map((t, i) => `<li><i class="stepNo">${i + 1}</i><div>${t}</div></li>`).join('')}</ol>
+    <div class="mbtns"><button class="primary" data-close>Đã hiểu</button></div></div>`;
+  wireModal(); $('modal').classList.remove('hidden');
+});
 // Mở từ link mời: nút vào phòng thành nút chính. Enter ở ô nào thì bấm nút của ô đó
 const invited = () => $('codeInput').value.trim().length === 5;
 const syncJoin = () => { $('joinBtn').classList.toggle('primary', invited()); $('joinBtn').classList.toggle('gold', !invited()); $('createBtn').classList.toggle('primary', !invited()); };

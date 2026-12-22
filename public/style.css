@@ -37,11 +37,16 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 .joinRow input { flex: 1; min-width: 0; text-transform: uppercase; }
 .joinRow input::placeholder { text-transform: none; }
 .joinRow button { white-space: nowrap; }
+.homeMore { display: flex; flex-wrap: wrap; gap: 8px; }
+.qrules .stepNo { flex: 0 0 30px; height: 30px; border-radius: 50%; background: var(--gold); color: #3b2a00; font-size: 16px; font-weight: 800; line-height: 30px; text-align: center; }
+.qrules .stepNo + div b { display: inline; }
+/* mở như app: kéo xuống không làm tải lại trang giữa ván */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { overscroll-behavior-y: none; } }
 .ghostBtn { align-self: flex-start; min-height: 44px; background: rgba(12,42,31,.8); color: #fff; border-color: rgba(255,255,255,.35); font-weight: 600; }
 .qrules { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 12px; }
 .qrules li { display: flex; gap: 12px; align-items: flex-start; text-align: left; }
 .qrules i { font-style: normal; font-size: 26px; line-height: 1.2; }
-.qrules b { display: block; } .qrules span { font-size: 14px; color: #4b564f; line-height: 1.4; }
+.qrules div > b { display: block; } .qrules span { font-size: 14px; color: #4b564f; line-height: 1.4; }
 @media (max-width: 900px) {
   #home { align-items: flex-end; justify-content: center; padding: 16px 14px 18px; min-height: max(100dvh, 660px); }
   #home3d { bottom: auto; height: 54%; }
@@ -50,7 +55,7 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
   .homePanel::before { content: ''; position: absolute; z-index: -1; left: -20px; right: -20px; top: -60px; bottom: -20px; background: linear-gradient(transparent, rgba(15,61,46,.9) 80px, var(--bg) 150px); }
   .logo { position: relative; } .logo span { font-size: clamp(42px, 14vw, 60px); } .logo small { margin-top: 8px; font-size: 21px; padding: 5px 12px 6px; }
   .homeSub { font-size: 15px; }
-  .ghostBtn { align-self: center; }
+  .homeMore { justify-content: center; } .homeMore .ghostBtn { padding: 0 12px; font-size: 14px; }
 }
 .divider { color: #8a8f88; font-size: 13px; margin: 6px 0; }
 .code { font-size: 40px; font-weight: 800; letter-spacing: 6px; color: var(--accent); }
