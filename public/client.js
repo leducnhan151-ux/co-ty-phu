@@ -64,6 +64,7 @@ function saveSession(res) {
   history.replaceState(null, '', `?room=${res.code}`);
 }
 function clearSession() {
+  yt.seq = 0; yt.off = 0; yt.form = false; yt.seen = false; $('ytFrame').replaceChildren();
   me = null; S = null;
   localStorage.removeItem('ctp_session');
   history.replaceState(null, '', location.pathname);
@@ -193,6 +194,7 @@ function render() {
   renderPlayers();
   renderHud();
   renderLog();
+  renderYt();
   renderChat();
   if (modal && !['trade', 'donate', 'credit'].includes(modal.kind)) openModal(modal);
   celebrate(S.game);
@@ -200,6 +202,7 @@ function render() {
 
 function renderLobby() {
   show('lobby');
+  renderYt();
   $('roomCode').textContent = S.code;
   $('memberList').innerHTML = S.members.map(m => `
     <li><span class="dot" style="background:${m.color}"></span>${zPic(m.zodiac, 'zm')}
@@ -1008,6 +1011,37 @@ function renderLog() {
   el.scrollTop = el.scrollHeight;
 }
 
+// ---------------- YouTube chung cả phòng ----------------
+// Mọi máy cùng phát 1 video, tính giờ từ lúc mở. Ai không muốn nghe thì tắt riêng máy mình.
+const yt = { seq: 0, t0: 0, off: 0, form: false, place: '' };
+const ytSec = () => Math.max(0, Math.floor((performance.now() - yt.t0) / 1000));
+function ytPlay() {
+  const f = document.createElement('iframe');
+  f.src = `https://www.youtube.com/embed/${encodeURIComponent(S.yt.id)}?autoplay=1&playsinline=1&rel=0&start=${ytSec()}`;
+  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
+  f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Video YouTube chung của phòng';
+  $('ytFrame').replaceChildren(f);
+}
+function renderYt() {
+  const v = S.yt, place = S.game ? 'ytGame' : 'ytLobby', moved = place !== yt.place;
+  if (moved) { yt.place = place; $(place).appendChild($('ytBox')); }   // dời khung làm iframe tải lại, nên phát lại đúng giây
+  const fresh = !!v && v.seq !== yt.seq;
+  if (fresh) {
+    yt.t0 = performance.now() - v.sec * 1000; yt.form = false;
+    if (yt.seen && v.byId !== me.id) toast(`🎵 ${v.by} mở YouTube cho cả phòng`);
+  }
+  yt.seq = v ? v.seq : 0; yt.seen = true;
+  const on = !!v && yt.off !== v.seq;
+  if (!on) $('ytFrame').replaceChildren();
+  else if (fresh || moved || !$('ytFrame').firstChild) ytPlay();
+  const vis = (id, x) => $(id).classList.toggle('hidden', !x);
+  vis('ytOpen', !v && !yt.form); vis('ytHead', v); vis('ytFrame', on); vis('ytForm', yt.form);
+  vis('ytFoot', v && !yt.form); vis('ytSync', on);
+  if (!v) return;
+  $('ytBy').textContent = `🎵 ${v.by} mở`;
+  $('ytMine').textContent = on ? 'Tắt ở máy tôi' : '▶ Xem cùng';
+  vis('ytStop', v.byId === me.id || S.hostId === me.id);
+}
 function renderChat() {
   const el = $('chat');
   const last = S.chat[S.chat.length - 1];
@@ -1420,6 +1454,19 @@ $('joinBtn').addEventListener('click', () => {
   if (!code) return toast('Hãy nhập mã phòng');
   socket.emit('join', { code, name }, res => { if (res.error) return toast(res.error); saveSession(res); });
 });
+const ytForm = open => { yt.form = open; renderYt(); if (open) $('ytLink').focus(); };
+$('ytOpen').addEventListener('click', () => ytForm(true));
+$('ytChange').addEventListener('click', () => ytForm(true));
+$('ytLink').addEventListener('keydown', e => { if (e.key === 'Escape') ytForm(false); });
+$('ytForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const link = $('ytLink').value.trim();
+  if (!link) return ytForm(false);
+  socket.emit('youtube', link, res => { if (res.error) return toast(res.error); $('ytLink').value = ''; });
+});
+$('ytSync').addEventListener('click', ytPlay);
+$('ytMine').addEventListener('click', () => { yt.off = yt.off === S.yt.seq ? 0 : S.yt.seq; renderYt(); });
+$('ytStop').addEventListener('click', () => socket.emit('youtube', null, res => { if (res.error) toast(res.error); }));
 $('zodiacGrid').addEventListener('click', e => {
   const b = e.target.closest('[data-z]');
   if (b) socket.emit('pickZodiac', { zodiac: Number(b.dataset.z) }, res => { if (res.error) toast(res.error); });

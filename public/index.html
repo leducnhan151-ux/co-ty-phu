@@ -47,6 +47,15 @@
       <div class="code" id="roomCode"></div>
       <button id="copyBtn">📋 Sao chép link mời</button>
       <ul id="memberList"></ul>
+      <div id="ytLobby"><div id="ytBox">
+        <button id="ytOpen" type="button">🎵 Mở YouTube cho cả phòng</button>
+        <div id="ytHead" class="hidden"><span id="ytBy"></span>
+          <button id="ytSync" type="button" title="Tua về đúng đoạn cả phòng đang xem">🔄 Khớp giờ</button>
+          <button id="ytMine" type="button"></button></div>
+        <div id="ytFrame" class="hidden"></div>
+        <form id="ytForm" class="hidden"><input id="ytLink" inputmode="url" autocomplete="off" maxlength="500" placeholder="Dán link YouTube" aria-label="Link YouTube"><button class="primary">Mở</button></form>
+        <div id="ytFoot" class="hidden"><button id="ytChange" type="button">🎵 Đổi video</button><button id="ytStop" type="button">⏹ Tắt cho cả phòng</button></div>
+      </div></div>
       <label>Chọn con giáp của bạn</label>
       <div id="zodiacGrid"></div>
       <fieldset id="settingsBox">
@@ -136,6 +145,7 @@
     <aside id="side">
       <div id="players"></div>
       <div id="emoteBar" class="panel" aria-label="Gửi biểu cảm"></div>
+      <div id="ytGame"></div>
       <div id="tabs" role="tablist">
         <button data-tab="logPanel" class="on" role="tab">Nhật ký</button>
         <button data-tab="chatPanel" role="tab">Trò chuyện <b id="chatDot" class="hidden">●</b></button>

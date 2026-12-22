@@ -37,6 +37,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 
 - **Bàn cờ 3D** (Three.js): kéo để xoay, cuộn/chụm để phóng to, nút 🎥 để về góc nhìn ban đầu. Quân cờ nhảy từng ô, xúc xắc 3D lăn thật, nhà mọc lên theo cấp. Ô đã mua có viền màu chủ và **tên chủ nhà** (kèm emoji con giáp) ghi trên dải màu đầu ô, nhìn toàn bàn là biết ai sở hữu gì.
 - **Màn đầu vào 3D:** nền là bàn cờ 60 ô thật xoay chậm, con giáp dạo quanh bàn; có nút ⚡ Luật nhanh 30 giây. Điện thoại vẽ khoảng 30 khung hình/giây cho nhẹ máy.
+- **🎵 YouTube chung:** ở phòng chờ hoặc trong ván, ai cũng dán được link để cả phòng xem cùng một đoạn. Mỗi người tắt riêng được ở máy mình; người mở hoặc chủ phòng tắt cho cả phòng.
 - **12 con giáp:** mỗi người chọn 1 con ở phòng chờ, không ai trùng nhau. Quân cờ là tượng 3D kiểu đồ chơi cùng một nét vẽ "đầu to má hồng", mỗi con một món đồ (trâu đội nón lá, mèo cầm cà phê sữa đá, dê ôm bánh mì, gà quàng khăn rằn…); phòng chờ hiện đúng hình các tượng này, quay mặt theo hướng đi, đứng yên thì nhìn về phía người chơi và thở nhẹ.
 - **Xây theo cấp:** Nhà cấp 4 → Nhà phố → Biệt thự → Cao ốc → Khách sạn; từ vòng 100 khách sạn được nâng thêm tối đa 4 tầng, mỗi lần nâng tầng phải trả lời đúng 1 câu hỏi (gói 60, 10 giây; sai thì không xây, không mất tiền, lượt sau thử lại). Cao ốc trở lên: có người dừng ở là cả tòa nhấp nháy, bắn pháo hoa, cư dân nhảy múa ăn mừng. Khách sạn 3D mỗi nhóm màu một kiểu: resort gỗ mái lá (Nâu), khách sạn biển có cây dừa (Xanh nhạt), boutique cửa vòm (Hồng), resort bậc thang (Cam), mái cong Á Đông (Đỏ), kiểu Pháp cổ mái vòm (Vàng), tháp xanh vườn treo (Xanh lá), cao ốc kính neon có sân trực thăng (Xanh đậm).
 - **Tung xúc xắc kiểu bấm dừng:** bấm Tung thì xúc xắc quay (cả bàn đều thấy), bấm **⏹ Dừng** hoặc chờ 5 giây để ra kết quả. Kết quả do server bốc lúc dừng.
@@ -140,6 +141,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 |---|---|
 | `public/home3d.js` | Cảnh 3D màn đầu vào (dùng lại `board3d.js`) |
 | `public/thumbs.js` | Ảnh thu nhỏ 3D của công trình và con giáp, chụp từ đúng mô hình trên bàn |
+| `youtube.js` | Đọc và kiểm tra link YouTube |
 | `board.js` | Bàn 40 ô đường Sài Gòn và bộ sinh bàn 60 ô có đường tắt (`makeBoard`), giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
 | `quiz.js` | Câu hỏi Olympia & nâng tầng (Toán, Lý, Hóa, Văn, Sử lớp 12; gói 40/60/80) và bảng thưởng |
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |

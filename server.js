@@ -16,6 +16,7 @@ const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
 const { makeBoard, BOARD_SIZES } = require('./board');
+const { parseYoutube } = require('./youtube');
 const BOARDS = Object.fromEntries(BOARD_SIZES.map(n => { const b = makeBoard(n); return [n, { size: n, tiles: b.tiles, roads: b.roads, groups: b.groups, startMoney: b.startMoney, go: b.go }]; }));
 app.get('/board.json', (_req, res) => res.json({ boards: BOARDS, size: 40, tiles: TILES, groups: GROUPS, zodiac: ZODIAC, levels: LEVELS, hotel: HOTEL, towerRound: TOWER_ROUND, pledgeRound: PLEDGE_ROUND, busLevels: BUS_LEVELS, busCost: BUS_COST, busMult: BUS_MULT, utilLevels: UTIL_LEVELS, utilCost: UTIL_COST, utilMult: UTIL_MULT, events: EVENTS, emotes: EMOTES, wheel: WHEEL, badges: BADGES, collectors: COLLECTORS, showLevels: SHOW_LEVELS, quizPacks: require('./quiz').PACKS }));
 const server = http.createServer(app);
@@ -44,6 +45,8 @@ function publicRoom(room) {
     members: room.members.map(m => ({ id: m.id, name: m.name, color: m.color, zodiac: m.zodiac, connected: m.connected })),
     game: room.game ? room.game.toJSON() : null,
     chat: room.chat.slice(-40),
+    // video chung: sec = đang ở giây thứ mấy, để người vào sau xem đúng đoạn
+    yt: room.yt ? { seq: room.yt.seq, id: room.yt.id, by: room.yt.by, byId: room.yt.byId, sec: Math.floor(room.yt.start + (Date.now() - room.yt.at) / 1000) } : null,
   };
 }
 
@@ -181,6 +184,22 @@ io.on('connection', socket => {
     if (member.lastEmote && now - member.lastEmote < 1000) return;
     member.lastEmote = now;
     io.to(room.code).emit('emote', { id: member.id, e });
+  });
+
+  // Mở / tắt video YouTube chung cho cả phòng. Ai cũng mở được, tắt chung thì người mở hoặc chủ phòng
+  socket.on('youtube', (link, cb) => {
+    if (typeof cb !== 'function') cb = () => {};
+    if (!room) return cb({ error: 'Bạn chưa vào phòng' });
+    if (link === null) {
+      if (room.yt && room.yt.byId !== member.id && room.hostId !== member.id) return cb({ error: 'Chỉ người mở hoặc chủ phòng tắt được cho cả phòng' });
+      room.yt = null; broadcast(room); return cb({ ok: true });
+    }
+    const v = parseYoutube(link);
+    if (!v) return cb({ error: 'Link này không phải video YouTube' });
+    const now = Date.now();
+    if (room.yt && now - room.yt.at < 3000) return cb({ error: 'Vừa có người đổi video, chờ vài giây nhé' });
+    room.yt = { ...v, seq: room.ytSeq = (room.ytSeq || 0) + 1, by: member.name, byId: member.id, at: now };
+    broadcast(room); cb({ ok: true });
   });
 
   socket.on('chat', (text) => {

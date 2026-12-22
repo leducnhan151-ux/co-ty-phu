@@ -848,4 +848,11 @@ function setup(opts = {}) {
   assert.strictEqual(v.opts[0].why, null); assert(g.handle(A.id, { type: 'buy', level: 1 })); assert.strictEqual(g.handle(A.id, { type: 'buy', level: 0 }), null);
   console.log('✔ Mua đất kèm xây một lần, bảng mua/nâng cấp'); }
 
+{ const { parseYoutube: y } = require('../youtube'), id = 'jfKfPfyJRdk';
+  for (const l of ['https://www.youtube.com/watch?v=' + id + '&list=PL1', 'youtu.be/' + id + '?si=abc', 'https://m.youtube.com/shorts/' + id, 'https://music.youtube.com/watch?v=' + id, 'https://www.youtube.com/live/' + id])
+    assert.deepStrictEqual(y(l), { id, start: 0 }, l);
+  assert.strictEqual(y('https://youtu.be/' + id + '?t=1m30s').start, 90); assert.strictEqual(y('https://youtu.be/' + id + '?t=75').start, 75); assert.strictEqual(y('https://youtu.be/' + id + '?t=abc').start, 0);
+  for (const l of ['', null, {}, 'abc', 'https://evil.com/watch?v=' + id, 'https://youtube.com.evil.com/watch?v=' + id, 'javascript:alert(1)', 'https://youtu.be/"><script>', 'https://www.youtube.com/@kenh']) assert.strictEqual(y(l), null, String(l));
+  console.log('✔ Link YouTube'); }
+
 console.log('Tất cả luật OK');

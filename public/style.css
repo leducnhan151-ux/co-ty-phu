@@ -538,3 +538,18 @@ body.quakeShake #three { animation: quake .09s 18 alternate; }
   #actions .cornerMenu .cc i { font-size: 22px; }
   #actions .cornerMenu .cc b { font-size: 13px; }
 }
+
+/* ---------- YouTube chung cả phòng ---------- */
+#ytBox { display: flex; flex-direction: column; gap: 8px; }
+#ytLobby { margin: 10px 0; }
+#ytGame #ytBox { background: var(--paper); border-radius: 10px; padding: 8px 10px; }
+#ytBox button { min-height: 40px; font-size: 14px; }
+#ytHead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#ytBy { flex: 1; min-width: 80px; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ytFrame { aspect-ratio: 16 / 9; min-height: 200px; border-radius: 8px; overflow: hidden; background: #111; flex-shrink: 0; }
+#ytFrame iframe { width: 100%; height: 100%; border: 0; display: block; }
+#ytForm, #ytFoot { display: flex; gap: 6px; }
+#ytForm input { flex: 1; min-width: 0; font-size: 16px; }
+#ytFoot button { flex: 1; }
+#ytHead.hidden, #ytForm.hidden, #ytFoot.hidden { display: none; }
+@media (pointer: coarse) { #ytBox button, #ytForm input { min-height: 44px; } }
