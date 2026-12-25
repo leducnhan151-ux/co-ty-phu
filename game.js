@@ -18,6 +18,7 @@ const AUCTION_BID_MS = 7000;  // mỗi lần trả giá, đồng hồ còn ít n
 const BANK_AUCTION_ROUND = 40;   // từ vòng này, đất trống bị bỏ qua thì ngân hàng đem đấu giá
 const BANK_AUCTION_CUT = 20;     // % giá trúng chia cho người đạp vô mà không mua, còn lại vào hũ
 const BANK_BUILD_MAX = 3;        // trúng đấu giá của ngân hàng: được xây ngay tới Biệt thự
+const RENO_MAX = 3;            // số bậc tân trang nhà (thẻ sửa chữa)
 const BLACKOUT_ROUNDS = 3;       // thẻ Cúp điện: ô bị cúp không thu tiền thuê thêm 3 vòng nữa
 const SEASON_ROUNDS = 10, SEASONS = 5;   // cứ 10 vòng đổi mùa trên bàn (chỉ là hình ảnh)
 const BANK_BUILD_MS = 15000;     // thời gian chọn cấp xây sau khi trúng
@@ -434,6 +435,7 @@ class Game {
   checkBadges() {
     if (this.winner) return;
     this.watchSets();
+    for (const s of Object.values(this.props)) if (s.reno && !s.houses) delete s.reno;   // hết nhà thì hết tân trang
     for (const p of this.active()) {
       const mine = this.tilesOf(p.id);
       if (mine.length >= 8) this.award(p, 'landlord');
@@ -908,12 +910,17 @@ class Game {
       case 'jail': this.sendToJail(p, 'Vượt đèn đỏ'); break;
       case 'jailCard': p.jailCards.push(deck); break;
       case 'repairs': {
-        let total = 0;
+        let total = 0; const fixed = [];
         for (const [i, s] of Object.entries(this.props)) {
           if (s.owner !== p.id || this.B.T[i].type !== 'property') continue;
+          if (s.houses) fixed.push(+i);
           total += s.houses >= HOTEL ? c.hotel + (s.houses - HOTEL) * c.house : s.houses * c.house;
         }
-        if (total > 0) { this.addLog(`${p.name} trả ${total}tr tiền sửa chữa.`); this.toPot(p, total); }
+        if (total > 0) { this.addLog(`${p.name} trả ${total}tr tiền sửa chữa, ${fixed.length} công trình được tân trang.`); this.toPot(p, total);
+          // đã mất tiền thì nhà đẹp lên: s.reno = bậc tân trang 1–3 (chỉ là hình ảnh)
+          for (const i of fixed) this.props[i].reno = Math.min(RENO_MAX, (this.props[i].reno || 0) + 1);
+          this.headline('reno', { player: p.id, tiles: fixed, paid: total });
+        }
         break;
       }
       case 'quake': this.doQuake(p); break;

@@ -77,7 +77,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 ## Luật đã cài
 
 - **Bảng mua đất / nâng cấp:** dừng ở ô mua được thì hiện một bảng gồm các thẻ cấp nhà có hình 3D. Chọn thẻ để xem tiền thuê, tổng tiền và tiền mặt còn lại rồi bấm một nút: mua đất kèm xây luôn (tối đa Nhà phố), mua lại đất người khác, hoặc nâng 1 cấp đất của mình. Cấp chưa chọn được thì mờ và ghi lý do. Nhấn giữ nút 👁 để nhìn bàn cờ phía sau.
-- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60 ô thêm **vòng trong** hình vuông 20 ô (6 ô mỗi cạnh tính cả góc), đi theo chiều kim đồng hồ. **Sông Sài Gòn** nằm trong lòng vòng này, có ghe chạy quanh cù lao nơi gấu trúc giữ hũ ngồi (chỉ là trang trí).
+- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60 ô thêm **vòng trong** hình vuông 20 ô (6 ô mỗi cạnh tính cả góc), đi theo chiều kim đồng hồ, 4 góc là Cơ hội, Khí vận, Du lịch (bay tới ô bất kỳ), Thuế. Mỗi cửa có cổng vòm vàng, thảm xanh là lối vào, thảm đỏ là lối ra. **Sông Sài Gòn** nằm trong lòng vòng này, có ghe chạy quanh cù lao nơi gấu trúc giữ hũ ngồi (chỉ là trang trí).
 
   | Bàn | Vòng trong | Nhóm màu | Công ty | Tiền khởi đầu | Qua Bắt đầu |
   |---|---|---|---|---|---|
@@ -105,6 +105,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **🌋 Động đất** (1 thẻ Cơ hội, 1 thẻ Khí vận): bàn cờ rung lắc, quân của mọi người (trừ người đang ở tù) trượt tới hoặc lùi ngẫu nhiên 1–3 ô. Ô mới tới không tính gì (không trả thuê, không mua, không nhận lương qua Bắt đầu).
 - **🔌 Thẻ Cúp điện:** chọn 1 ô của đối thủ, ô đó không thu tiền thuê tới hết 3 vòng sau. **🌪️ Thẻ Bão:** 1 cạnh bàn ngẫu nhiên đang có nhà bị quét, mọi nhà trên cạnh đó hạ 1 cấp (kể cả nhà người rút), trừ Khách sạn.
 - **🏁 Dừng đúng ô Bắt đầu:** chọn tung thêm 1 lần hoặc nâng miễn phí 1 cấp. Bay tới bằng Du lịch thì không có thưởng này.
+- **✨ Tân trang:** thẻ sửa chữa (Cơ hội/Khí vận) lấy tiền thì nhà của người đó lên 1 bậc tân trang (tối đa 3): bệ viền vàng, dây đèn, hoa → thảm đỏ, sao vàng → vương miện. Chỉ là hình ảnh; bán hết nhà thì mất.
 - **🌸 Mùa trên bàn:** cứ 10 vòng đổi cảnh: Tết, mùa nắng, mùa mưa, Trung thu, Giáng sinh (mùa mở đầu ngẫu nhiên). Chỉ là hình ảnh.
 - **🎉 Thẻ Cơ hội "Đi dự Lễ hội":** đi tới ô Lễ hội (đi ngang Bắt đầu nhận lương) và được chọn trò ở đó.
 - **🎲 Xúc xắc khổng lồ** (khi bật Sự kiện mỗi vòng): đầu mỗi vòng có 10% xúc xắc khổng lồ rơi xuống, lăn dọc một cạnh bàn (ưu tiên cạnh có người). Ai đứng ở ô thường trên cạnh đó bị đè bẹp dí và mất 1 lượt.
@@ -162,6 +163,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | `public/fx.js` | Pháo hoa khi thắng |
 | `public/money.js` | Tiền giấy: mệnh giá 1 → 2000, màu và hình tờ tiền |
 | `public/` | Giao diện: phòng chờ, nút hành động, ngân hàng, trao đổi, đấu giá, thống kê, nhật ký, chat |
+| `public/reno.js` | Đồ trang hoàng cho nhà đã tân trang (3 bậc) |
 | `public/season3d.js` | 5 mùa quanh bàn cờ: nền, ánh sáng, cây, đồ trang trí, cánh hoa/mưa/tuyết rơi |
 | `test/rules.js` | Kiểm tra từng luật mới (ô Lễ hội, Olympia, du lịch, mua lại, đấu giá, trao đổi, thắng nhanh, hết giờ, giới hạn, sự kiện, thống kê) |
 | `test/simulate.js` | Mô phỏng nhiều ván với lựa chọn ngẫu nhiên để kiểm tra logic (`npm test`) |

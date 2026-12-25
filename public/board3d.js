@@ -8,6 +8,7 @@ import { makeFigure } from './figures.js';
 import { makeHotel, makeHouse, makeBusStation, makeUtility, animateHotels, bakeBuilding } from './hotels.js';
 const FIG_S = 1.2;   // cỡ tượng quân cờ
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { addReno } from './reno.js';
 import { makeSeason } from './season3d.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
 
@@ -297,17 +298,18 @@ export function emojiTexture(emoji, size = 128) {
 
 export function textSprite(text, color) {
   const c = document.createElement('canvas');
-  c.width = 320; c.height = 96;
   const ctx = c.getContext('2d');
   ctx.font = `900 64px ${FONT}`;
+  const w = Math.max(320, Math.ceil(ctx.measureText(text).width) + 28);   // chữ dài thì nới rộng cho khỏi cắt mép
+  c.width = w; c.height = 96; ctx.font = `900 64px ${FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(0,0,0,.75)';
-  ctx.strokeText(text, 160, 50);
-  ctx.fillStyle = color; ctx.fillText(text, 160, 50);
+  ctx.strokeText(text, w / 2, 50);
+  ctx.fillStyle = color; ctx.fillText(text, w / 2, 50);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sp.scale.set(1.5, 0.45, 1);
+  sp.scale.set(1.5 * w / 320, 0.45, 1);
   sp.renderOrder = 10;
   return sp;
 }
@@ -1096,19 +1098,11 @@ export class Board3D {
     };
     ctx.save();
     rect(RH + 0.16, '#8d8574'); rect(RH + 0.11, '#e4ddcb');
-    // lối vào/ra: 2 làn, làn vào xanh lá, làn ra cam, mỗi làn 1 mũi tên to
+    // nền đá cẩm thạch viền vàng dưới lối vào/ra (thảm mũi tên chạy, cổng vòm, rào hoa là 3D: xem makeGates)
     for (const a of gateArms()) {
-      ctx.save(); ctx.translate(...P(a.px, a.pz)); ctx.rotate(Math.atan2(a.d[0], -a.d[1])); ctx.scale(PX, PX);   // trục -y = vào trong, x = t
-      const L = a.len - 0.12, w = GATE_W / 2;
-      ctx.fillStyle = '#8d8574'; ctx.fillRect(-w - 0.05, -L, 2 * w + 0.1, L);
-      for (const [x, c, dir, txt] of [[-w / 2, '#1b8a4b', -1, 'VÀO'], [w / 2, '#d9600f', 1, 'RA']]) {
-        ctx.fillStyle = c; ctx.fillRect(x - w / 2 + 0.02, -L, w - 0.04, L);
-        ctx.save(); ctx.translate(x, -L / 2 - 0.12); ctx.scale(1, -dir);
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -0.44); ctx.lineTo(0.22, -0.08); ctx.lineTo(0.085, -0.08); ctx.lineTo(0.085, 0.36); ctx.lineTo(-0.085, 0.36); ctx.lineTo(-0.085, -0.08); ctx.lineTo(-0.22, -0.08); ctx.closePath(); ctx.fill();
-        ctx.restore();
-        ctx.save(); ctx.translate(x, -0.24); ctx.scale(1 / PX, 1 / PX); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#fff'; ctx.font = `900 ${0.24 * PX}px ${FONT}`; ctx.fillText(txt, 0, 0); ctx.restore();
-      }
+      ctx.save(); ctx.translate(...P(a.px, a.pz)); ctx.rotate(Math.atan2(a.d[0], -a.d[1])); ctx.scale(PX, PX);   // trục -y = vào trong
+      const L = a.len - 0.12, w = GATE_W / 2 + 0.2;
+      ctx.fillStyle = '#7a5a1e'; ctx.fillRect(-w - 0.05, -L, 2 * w + 0.1, L); ctx.fillStyle = '#fff4d6'; ctx.fillRect(-w - 0.015, -L, 2 * w + 0.03, L);
       ctx.restore();
     }
     rect(RH - RZ, '#7cb342');
@@ -1186,9 +1180,11 @@ export class Board3D {
       emoji({ power: '💡', water: '🚰', gas: '🔥' }[t.kind] || '🏭', (!g.road ? 0.22 : mini ? (s && s.owner ? -0.08 : -0.2) : s && s.owner ? 0.17 : 0.1) * PX, g.road ? 0.34 : 0.42);
       price(`${t.price}tr`);
     } else if (t.type === 'travel') {
-      name('Du lịch', bodyTop + 0.17 * PX);
-      emoji('🧳', 0.15 * PX, 0.48);
-      ctx.font = `600 ${0.11 * PX}px ${FONT}`; ctx.fillText('Bay tới ô bất kỳ', 0, h / 2 - 0.16 * PX);
+      const sky = ctx.createLinearGradient(0, -h / 2, 0, h / 2); sky.addColorStop(0, '#4fc3f7'); sky.addColorStop(1, '#e1f5fe');
+      ctx.fillStyle = sky; ctx.fillRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
+      name('Du lịch', bodyTop + 0.2 * PX, 0.17);
+      emoji('✈️', mini ? 0 : 0.08 * PX, mini ? 0.62 : 0.5);
+      if (!mini) { ctx.font = `700 ${0.115 * PX}px ${FONT}`; ctx.fillStyle = INK; ctx.fillText('Bay tới ô bất kỳ', 0, h / 2 - 0.16 * PX); }
     }
 
     // Chủ sở hữu
@@ -1391,16 +1387,23 @@ export class Board3D {
     const { tiles, groups } = this.board;
     tiles.forEach((t, i) => {
       if (!['property', 'airport', 'utility'].includes(t.type)) return;
-      const level = game.props[i].houses;
+      const level = game.props[i].houses, reno = level ? game.props[i].reno || 0 : 0;
       const cur = this.buildings.get(i);
-      if (cur && cur.level === level) return;
+      if (cur && cur.level === level && cur.reno === reno) return;
       if (cur) this.scene.remove(cur.holder || cur.obj);
       this.buildings.delete(i);
       if (!level) return;
       const g = tileGeom(i);
       const bus = t.type === 'airport';
       const util = t.type === 'utility' ? t.kind : null;
-      const obj = bakeBuilding(makeBuilding(level, bus || util ? '#1e88e5' : groups[t.group].color, t.group, bus, util));
+      const raw = makeBuilding(level, bus || util ? '#1e88e5' : groups[t.group].color, t.group, bus, util), rn = reno ? addReno(raw, reno) : null;
+      const obj = bakeBuilding(raw);
+      let glint = null;
+      if (rn) {   // lấp lánh trên nóc nhà đã tân trang
+        glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('✨'), transparent: true, depthWrite: false }));
+        glint.position.set(rn.cx + 0.2, rn.top, rn.cz + 0.1); obj.add(glint);
+        if (cur && reno > cur.reno) this.renoPop(i, rn.top);
+      }
       obj.scale.setScalar(cur ? 0.2 : 1);
       obj.userData.grow = 0;
       // ô vòng trong nhỏ hơn: bọc công trình trong nhóm thu nhỏ (giữ nguyên các hiệu ứng co giãn của obj)
@@ -1411,7 +1414,26 @@ export class Board3D {
       holder.position.set(g.cx + g.n[0] * push, 0, g.cz + g.n[1] * push);
       holder.rotation.y = -g.angle;
       this.scene.add(holder);
-      this.buildings.set(i, { level, obj, holder: holder !== obj ? holder : null });
+      this.buildings.set(i, { level, reno, glint, obj, holder: holder !== obj ? holder : null });
+    });
+  }
+
+  // Vừa tân trang xong: sao lấp lánh bung lên quanh nhà
+  renoPop(i, top) {
+    const g = tileGeom(i), k0 = g.road ? 0.24 : 0.58;
+    for (let k = 0; k < 9; k++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(k % 3 ? '✨' : '⭐'), transparent: true, depthWrite: false })), a = k * 0.7;
+      sp.position.set(g.cx + g.n[0] * k0 + Math.cos(a) * 0.3, 0.2, g.cz + g.n[1] * k0 + Math.sin(a) * 0.3); sp.scale.setScalar(0.01); this.scene.add(sp);
+      (this.pops = this.pops || []).push({ sp, t: -k * 0.09, a, top });
+    }
+  }
+  updatePops(dt) {
+    if (!this.pops || !this.pops.length) return;
+    this.pops = this.pops.filter(o => {
+      o.t += dt; if (o.t < 0) return true;
+      const k = o.t / 1.8; if (k >= 1) { this.scene.remove(o.sp); o.sp.material.dispose(); return false; }
+      o.sp.position.y = 0.2 + (o.top + 0.7) * k; o.sp.position.x += Math.cos(o.a) * 0.25 * dt; o.sp.position.z += Math.sin(o.a) * 0.25 * dt;
+      o.sp.scale.setScalar(0.34 * Math.sin(Math.PI * Math.min(1, k * 1.1 + 0.05)) + 0.01); return true;
     });
   }
 
@@ -1729,29 +1751,74 @@ export class Board3D {
       boats.push({ b, ph: i * TAU / 3 });
     }
     this.river = { tex, boats, rv };
-    this.makeSigns();
+    this.makeGates();
   }
 
-  // Biển "VÒNG TRONG" ở mỗi cửa vào: cột + bảng xanh (2 InstancedMesh)
-  makeSigns() {
-    const arms = gateArms(), up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
-    const c = document.createElement('canvas'); c.width = 256; c.height = 96;
-    const x = c.getContext('2d');
-    x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 96); x.fillStyle = '#1565c0'; x.fillRect(6, 6, 244, 84);
-    x.fillStyle = '#fff'; x.font = '900 36px system-ui,Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('VÒNG TRONG', 128, 50);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), edge = new THREE.MeshStandardMaterial({ color: '#1565c0' });
-    const plates = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.23, 0.025), [edge, edge, edge, edge, face, face], arms.length);
-    const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6), new THREE.MeshStandardMaterial({ color: '#90a4ae', metalness: 0.4 }), arms.length);
-    arms.forEach((a, i) => {   // bên lề làn vào
-      const off = -(GATE_W / 2 + 0.36), px = a.px + a.d[0] * 0.3 + a.t[0] * off, pz = a.pz + a.d[1] * 0.3 + a.t[1] * off;
-      q.setFromAxisAngle(up, Math.atan2(a.d[0], a.d[1]));
-      poles.setMatrixAt(i, m4.compose(new THREE.Vector3(px, 0.21, pz), q, one));
-      plates.setMatrixAt(i, m4.compose(new THREE.Vector3(px, 0.47, pz), q, one));
-    });
-    poles.castShadow = plates.castShadow = true;
-    this.scene.add(poles, plates);
+  // Lối vòng trong: 2 làn thảm sáng có mũi tên chạy theo hướng đi (xanh ngọc = vào, đỏ = ra), cổng vòm vàng giữa 2 tháp mái ngói,
+  // bóng đèn nháy so le, đồng tiền vàng xoay trên đỉnh, rào hoa và đèn hai bên. Không dùng chữ.
+  makeGates() {
+    const arms = gateArms(), w = GATE_W / 2 + 0.12, L0 = HALF - C - RH - 0.12;
+    // thảm: 1 texture mũi tên cho mỗi làn, trôi theo hướng đi (xem updateGates)
+    const lane = (c0, c1, edge, arrow) => {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
+      const g = x.createLinearGradient(0, 0, 128, 0); g.addColorStop(0, c0); g.addColorStop(0.5, c1); g.addColorStop(1, c0); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      x.fillStyle = edge; x.fillRect(4, 0, 7, 128); x.fillRect(117, 0, 7, 128); x.fillStyle = 'rgba(255,255,255,.35)'; for (let k = 0; k < 4; k++) { x.fillRect(16, k * 32 + 12, 4, 8); x.fillRect(108, k * 32 + 12, 4, 8); }
+      const v = (y, lw, col) => { x.strokeStyle = col; x.lineWidth = lw; x.lineJoin = 'round'; x.lineCap = 'round'; for (const o of [-128, 0, 128]) { x.beginPath(); x.moveTo(34, y + 22 + o); x.lineTo(64, y - 10 + o); x.lineTo(94, y + 22 + o); x.stroke(); } };
+      v(58, 30, 'rgba(0,0,0,.28)'); v(56, 20, arrow); v(56, 7, '#fffdf0');
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+    };
+    const texIn = lane('#00695c', '#00a383', '#ffd54a', '#ffd21f'), texOut = lane('#9b1420', '#e0343f', '#ffd54a', '#ff9f1a'), lw = GATE_W / 2 - 0.02;
+    const carpet = side => {   // side -1: làn vào (mũi tên hướng vào), +1: làn ra
+      const pos = [], uv = [], idx = [], n = L0 / lw;
+      arms.forEach((a, i) => {
+        const x0 = side * 0.01, x1 = side * (lw + 0.01);
+        for (const [x, d, u, v] of [[x0, 0, 0, 0], [x1, 0, 1, 0], [x1, L0, 1, n], [x0, L0, 0, n]]) { pos.push(a.px + a.t[0] * x + a.d[0] * d, 0.012, a.pz + a.t[1] * x + a.d[1] * d); uv.push(u, side < 0 ? v : -v); }
+        idx.push(4 * i, 4 * i + 1, 4 * i + 2, 4 * i, 4 * i + 2, 4 * i + 3);
+      });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: side < 0 ? texIn : texOut, emissiveMap: side < 0 ? texIn : texOut, emissive: '#ffffff', emissiveIntensity: 0.28, roughness: 0.55, side: THREE.DoubleSide })); m.receiveShadow = true; this.scene.add(m);
+    };
+    carpet(-1); carpet(1);
+
+    const root = new THREE.Group(), red = mat('#c21f1f'), tile = mat('#e8622c', { flatShading: true }), hedge = mat('#3f9142', { flatShading: true }), stone = mat('#fff1cf');
+    const gold = mat('#ffc928', { metalness: 0.35, roughness: 0.3, emissive: '#c98a00', emissiveIntensity: 0.45 }), lan = mat('#ff3b30', { emissive: '#ff2a1f', emissiveIntensity: 0.6 }), pink = mat('#ff86b3', { emissive: '#ff4f8b', emissiveIntensity: 0.35 });
+    const bulbs = ['#fff3b0', '#ff7ad1'].map(c => mat(c, { emissive: c, emissiveIntensity: 1 })), flowers = ['#ff5a8a', '#ffd21f', '#ffffff'].map(q => mat(q));
+    const add = (g, geo, m, x, y, z, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; g.add(o); return o; };
+    const B = (...a) => new THREE.BoxGeometry(...a), Cy = (...a) => new THREE.CylinderGeometry(...a), coins = [], AY = 0.62, SQ = 0.78;   // chân vòm, độ dẹt của vòm
+    for (const a of arms) {
+      const g = new THREE.Group(); g.position.set(a.px + a.d[0] * a.len * 0.5, 0, a.pz + a.d[1] * a.len * 0.5); g.rotation.y = Math.atan2(-a.d[0], -a.d[1]);
+      for (const s of [-1, 1]) {
+        const x = s * w;   // tháp: bệ đá, cột đỏ đai vàng, 2 tầng mái vuông vểnh, chóp vàng
+        add(g, B(0.26, 0.1, 0.26), stone, x, 0.05, 0); add(g, Cy(0.065, 0.075, 0.6, 10), red, x, 0.38, 0); add(g, Cy(0.085, 0.085, 0.04, 10), gold, x, 0.18, 0); add(g, Cy(0.085, 0.085, 0.04, 10), gold, x, 0.56, 0);
+        [[0.25, 0.13, 0.66], [0.17, 0.12, 0.84]].forEach(([r, h, y]) => {
+          add(g, new THREE.ConeGeometry(r, h, 4, 1).rotateY(Math.PI / 4), tile, x, y + h / 2, 0); add(g, B(r * 1.42, 0.022, r * 1.42), gold, x, y, 0); add(g, B(r * 0.7, 0.07, r * 0.7), red, x, y - 0.035, 0);
+          for (const u of [-1, 1]) for (const v of [-1, 1]) add(g, new THREE.SphereGeometry(0.02, 6, 5), bulbs[(u * v + 1) / 2], x + u * r * 0.72, y + 0.01, v * r * 0.72, false);
+        });
+        add(g, new THREE.SphereGeometry(0.04, 8, 6), gold, x, 0.98, 0); add(g, new THREE.ConeGeometry(0.02, 0.12, 6), gold, x, 1.06, 0);
+        // lồng đèn trước/sau tháp, rào hoa, trụ đèn ở 2 miệng lối
+        for (const z of [-0.2, 0.2]) { const l = add(g, new THREE.SphereGeometry(0.06, 10, 8), lan, x, 0.5, z); l.scale.y = 0.85; add(g, Cy(0.022, 0.022, 0.14, 6), gold, x, 0.5, z); }
+        for (const z of [-0.5, 0.5]) { add(g, B(0.12, 0.11, 0.5), hedge, x, 0.055, z); for (let k = 0; k < 5; k++) add(g, new THREE.OctahedronGeometry(0.04), flowers[(k + (s > 0 ? 1 : 0)) % 3], x + (k % 2 ? 0.025 : -0.025), 0.135, z - 0.2 + k * 0.1, false); }
+        for (const z of [-0.74, 0.8]) { add(g, Cy(0.03, 0.045, 0.2, 8), gold, x, 0.1, z); add(g, new THREE.SphereGeometry(0.055, 10, 8), bulbs[0], x, 0.24, z, false); }
+      }
+      // vòm vàng kép + bóng đèn so le chạy dọc vòm
+      for (const [z, m, r] of [[0.05, gold, 0.036], [-0.05, gold, 0.036], [0, red, 0.05]]) { const t = add(g, new THREE.TorusGeometry(w, r, 8, 28, Math.PI), m, 0, AY, z); t.scale.y = SQ; }
+      for (let k = 1; k < 14; k++) { const th = Math.PI * k / 14; for (const z of [0.09, -0.09]) add(g, new THREE.SphereGeometry(0.027, 7, 5), bulbs[k % 2], Math.cos(th) * w, AY + Math.sin(th) * w * SQ, z, false); }
+      // đài sen trên đỉnh vòm đỡ đồng tiền
+      const top = AY + w * SQ; for (let k = 0; k < 7; k++) { const p = add(g, new THREE.ConeGeometry(0.05, 0.17, 5), k % 2 ? pink : gold, Math.cos(k * 0.9) * 0.085, top + 0.09, Math.sin(k * 0.9) * 0.085); p.rotation.set(Math.sin(k * 0.9) * 0.6, 0, -Math.cos(k * 0.9) * 0.6); }
+      root.add(g);
+      // đồng tiền vàng lỗ vuông xoay chậm
+      const sh = new THREE.Shape(); sh.absarc(0, 0, 0.17, 0, Math.PI * 2); const ho = new THREE.Path(); ho.moveTo(-0.05, -0.05); ho.lineTo(-0.05, 0.05); ho.lineTo(0.05, 0.05); ho.lineTo(0.05, -0.05); ho.closePath(); sh.holes.push(ho);
+      const coin = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.035, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1, curveSegments: 20 }).translate(0, 0, -0.0175), gold);
+      coin.position.set(g.position.x, top + 0.36, g.position.z); coin.castShadow = true; this.scene.add(coin); coins.push(coin);
+    }
+    this.scene.add(bakeBuilding(root));
+    this.gates = { texIn, texOut, bulbs, coins };
+  }
+  updateGates(dt, time) {
+    const g = this.gates; if (!g) return;
+    g.texIn.offset.y = (g.texIn.offset.y - dt * 0.75) % 1; g.texOut.offset.y = (g.texOut.offset.y - dt * 0.75) % 1;
+    const k = Math.sin(time * 5) > 0; g.bulbs[0].emissiveIntensity = k ? 1.4 : 0.35; g.bulbs[1].emissiveIntensity = k ? 0.35 : 1.4;
+    g.coins.forEach((c, i) => { c.rotation.y = time * 1.4 + i; c.position.y = 1.555 + Math.sin(time * 2 + i) * 0.03; });
   }
 
   updateRiver(dt, time) {
@@ -2101,7 +2168,7 @@ export class Board3D {
     this.updateArrests(dt);
     this.updateFx(dt);
     this.updateJar(dt, time);
-    if (this.river) this.updateRiver(dt, time);
+    if (this.river) { this.updateRiver(dt, time); this.updateGates(dt, time); }
     this.bankFx.frame(dt, time);
     this.jailFx.frame(dt, time);
     const nowMs = performance.now();
@@ -2131,7 +2198,7 @@ export class Board3D {
     this.updateCollectorsFrame(dt, time);
     updatePerfParts(this, dt);
     this.updateGiant(dt);
-    this.updateStorm(dt);
+    this.updateStorm(dt); this.updatePops(dt);
     if (this.season) this.season.frame(dt, time);
     if (this.quakeT != null) {
       // động đất: cả bàn nghiêng lắc, tắt dần
@@ -2142,7 +2209,8 @@ export class Board3D {
       if (!k) { this.quakeT = null; this.scene.rotation.set(0, 0, 0); }
     }
 
-    for (const b of this.buildings.values()) {
+    for (const [i, b] of this.buildings) {
+      if (b.glint) { const k = Math.max(0, Math.sin(time * 2.2 + i)); b.glint.material.opacity = k; b.glint.scale.setScalar(0.1 + 0.2 * k); }
       if (b.obj.userData.grow < 1) {
         this.shadowHot = Math.max(this.shadowHot, 0.2);
         b.obj.userData.grow = Math.min(1, b.obj.userData.grow + dt * 2.5);

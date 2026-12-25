@@ -765,6 +765,17 @@ function setup(opts = {}) {
   assert.strictEqual(g.turn.phase, 'corner', 'tới ô Lễ hội thì được chọn trò');
   console.log('✔ Thẻ Cơ hội: đi tới ô Lễ hội'); }
 
+// Thẻ sửa chữa: mất tiền thì nhà được tân trang (tối đa bậc 3), hết nhà thì mất
+{ const { g, A, B } = setup(), { CHEST } = require('../board'), k = CHEST.findIndex(c => c.kind === 'repairs');
+  Object.assign(g.props[1], { owner: A.id, houses: 2 }); Object.assign(g.props[3], { owner: A.id, houses: 0 }); Object.assign(g.props[6], { owner: B.id, houses: 1 });
+  const m = A.money; g.applyCard(A, 'chest', k, 5);
+  assert.strictEqual(A.money, m - 2 * CHEST[k].house); assert.strictEqual(g.props[1].reno, 1); assert(!g.props[3].reno && !g.props[6].reno, 'đất trống và nhà người khác không đổi');
+  for (let j = 0; j < 4; j++) g.applyCard(A, 'chest', k, 5);
+  assert.strictEqual(g.props[1].reno, 3);
+  g.props[1].houses = 0; g.checkBadges(); assert(!('reno' in g.props[1]));
+  const n = g.news.length; g.applyCard(A, 'chest', k, 5); assert(!g.news.slice(n).some(x => x.kind === 'reno'), 'không có nhà thì không mất tiền, không tân trang');
+  console.log('✔ Thẻ sửa chữa tân trang nhà'); }
+
 // Bàn 40/60: vòng ngoài luôn là bàn 40; 60 thêm vòng trong 20 ô: vào từ 4 bến xe, đổ đôi mới được ra, không thì đi đủ 1 vòng
 { const { BOARD_SIZES, CHANCE, CHEST, TILES } = require('../board');
   assert.deepStrictEqual(BOARD_SIZES, [40, 60]);
@@ -805,6 +816,10 @@ function setup(opts = {}) {
     // bay thẳng vào vòng trong; vào tù hoặc thẻ đi tới ô vòng ngoài thì rời vòng trong
     g.moveTo(A, R[12], 0); assert.deepStrictEqual(A.route, at(2, 12, 3));
     const m0 = A.money; g.moveTo(A, 0, 0); assert.strictEqual(A.money, m0 + B.go); assert.strictEqual(A.route, null);
+    // 4 góc vòng trong; ô Du lịch cho bay tới ô bất kỳ
+    assert.deepStrictEqual([2, 7, 12, 17].map(k => B.T[R[k]].type), ['chance', 'chest', 'travel', 'tax']);
+    g.cur = g.players.indexOf(A); g.turn = g.newTurn(); A.pos = R[10]; A.route = at(0, 10, 11); g.moveBy(A, 2, 2); g.afterAction();
+    assert.strictEqual(g.turn.phase, 'travel'); assert.strictEqual(g.handle(A.id, { type: 'travel', tile: 39 }), null); assert.strictEqual(A.pos, 39); assert.strictEqual(A.route, null);
     A.pos = R[2]; A.route = at(0, 2, 3); g.sendToJail(A); assert.strictEqual(A.route, null); assert.strictEqual(A.pos, 10);
   }
   assert.strictEqual(setup({ boardSize: 100 }).g.B.size, 40, 'cỡ lạ thì về 40');

@@ -72,7 +72,7 @@ const CHANCE = [
   { icon: '🚔', text: 'Vượt đèn đỏ! Vào tù, không đi ngang Bắt đầu.', kind: 'jail' },
   { icon: '📈', text: 'Nhận cổ tức cổ phiếu 50tr.', kind: 'money', amount: 50 },
   { icon: '🔓', text: 'Thẻ RA TÙ MIỄN PHÍ (giữ lại để dùng).', kind: 'jailCard' },
-  { icon: '🔨', text: 'Sửa chữa nhà: 25tr mỗi nhà, 100tr mỗi khách sạn.', kind: 'repairs', house: 25, hotel: 100 },
+  { icon: '🔨', text: 'Sửa chữa nhà: 25tr mỗi nhà, 100tr mỗi khách sạn. Nhà được tân trang đẹp hơn!', kind: 'repairs', house: 25, hotel: 100 },
   { icon: '👛', text: 'Bị móc túi, mất 15tr.', kind: 'money', amount: -15 },
   { icon: '👔', text: 'Được bầu làm giám đốc, trả mỗi người 50tr.', kind: 'payEach', amount: 50 },
   { icon: '🤝', text: 'Gặp lại cố nhân, được tặng 150tr.', kind: 'money', amount: 150 },
@@ -94,7 +94,7 @@ const CHEST = [
   { icon: '🎂', text: 'Sinh nhật bạn! Mỗi người mừng bạn 10tr.', kind: 'collectEach', amount: 10 },
   { icon: '⏰', text: 'Làm thêm giờ, nhận 20tr.', kind: 'money', amount: 20 },
   { icon: '🎄', text: 'Quà Giáng sinh 100tr.', kind: 'money', amount: 100 },
-  { icon: '🚧', text: 'Sửa đường trước nhà: 40tr mỗi nhà, 115tr mỗi khách sạn.', kind: 'repairs', house: 40, hotel: 115 },
+  { icon: '🚧', text: 'Sửa đường trước nhà: 40tr mỗi nhà, 115tr mỗi khách sạn. Nhà được tân trang đẹp hơn!', kind: 'repairs', house: 40, hotel: 115 },
   { icon: '👑', text: 'Đoạt giải Á hậu phường, nhận 10tr.', kind: 'money', amount: 10 },
   { icon: '📜', text: 'Nhận tiền thừa kế 100tr.', kind: 'money', amount: 100 },
   { icon: '🌋', text: 'ĐỘNG ĐẤT! Bàn cờ nghiêng, quân của mọi người trượt 1–3 ô (ô mới tới không tính gì).', kind: 'quake' },
@@ -239,9 +239,9 @@ const NEW_GROUPS = [   // [khoá, tên, màu, [giá 2 đường đầu, giá đ�
 NEW_GROUPS.forEach(([k, name, color]) => { GROUPS[k] = { name, color }; });
 const EXTRA_UTIL = [['Điện lực Thủ Đức', 'power'], ['Cấp nước Chợ Lớn', 'water'], ['Gas Phú Mỹ', 'gas']];
 // Bàn 60: vòng ngoài luôn là bàn 40 ô, thêm 1 vòng trong hình vuông 20 ô (6 ô mỗi cạnh tính cả góc) đi theo chiều kim đồng hồ.
-// 4 cửa ở 4 bến xe giữa cạnh: cửa thứ j (bến gates[j]) nằm ngay trước ô trong thứ 5j. Ô góc là thứ 2, 7, 12, 17.
+// 4 cửa ở 4 bến xe giữa cạnh: cửa thứ j (bến gates[j]) nằm ngay trước ô trong thứ 5j. 4 ô góc (thứ 2, 7, 12, 17): Cơ hội, Khí vận, Du lịch, Thuế.
 // Chuỗi 20 ô: số = nhóm màu mới thứ mấy (theo giá tăng dần), chữ = ô đặc biệt.
-const RING_PLAN = { 60: { gates: [5, 15, 25, 35], seq: [0, 0, 'chance', 1, 1, 1, 'util', 'chest', 2, 2, 2, 'chance', 'tax', 3, 3, 3, 'util', 'tax', 'chest', 0] } };
+const RING_PLAN = { 60: { gates: [5, 15, 25, 35], seq: [0, 0, 'chance', 1, 1, 1, 'util', 'chest', 2, 2, 2, 'chance', 'travel', 3, 3, 3, 'util', 'tax', 'chest', 0] } };
 const BOARD_MONEY = { 40: [1500, 200], 60: [1700, 200] };
 const BOARD_SIZES = [40, 60];
 
@@ -274,6 +274,7 @@ function makeBoard(size) {
       if (sp === 'chance') t = { type: 'chance', name: 'Cơ hội' };
       else if (sp === 'chest') t = { type: 'chest', name: 'Khí vận' };
       else if (sp === 'tax') t = { type: 'tax', name: 'Thuế tài sản', amount: 150 };
+      else if (sp === 'travel') t = { type: 'travel', name: 'Du lịch' };
       else if (sp === 'util') { const [n, kind] = EXTRA_UTIL[ui++]; t = U(n, kind); }
       else { used[sp] = (used[sp] || 0) + 1; t = gs[sp].tiles[used[sp] - 1]; }
       idx.push(tiles.length); tiles.push(t);

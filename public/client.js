@@ -791,6 +791,7 @@ function newsText(n) {
     case 'collectorTake': { const w = BOARD.collectors[n.who]; return { cls: 'collector', big: `${w.icon} ${esc(w.name)} thu của ${p} ${a}`, small: `Trả cho ${P(n.lender)} · ${n.left ? `còn nợ ${money(n.left)}` : 'hết nợ, đi về!'}` }; }
     case 'nearWin': return { cls: 'near', big: `❗ ${p} sắp thắng!`, small: nearText(n) };
     case 'blackout': return { cls: 'dark', big: `🔌 ${p} cúp điện ${t}!`, small: `${o} không thu được tiền thuê ở đây tới hết vòng ${n.until}` };
+    case 'reno': return { cls: 'badge', big: `✨ ${p} tân trang nhà cửa! ✨`, small: `Tốn ${money(n.paid)}, đổi lại ${n.tiles.length} công trình lên đèn kết hoa` };
     case 'typhoon': return { cls: 'quake', big: '🌪️ BÃO VỀ! 🌪️', small: n.hit.length ? `Cạnh ${SIDE[n.side]}: ${n.hit.map(i => esc(BOARD.tiles[i].name)).join(', ')} hạ 1 cấp nhà` : 'Bão quét ngang, không nhà nào bị ảnh hưởng' };
     case 'quake': return { cls: 'quake', big: '🌋 ĐỘNG ĐẤT! 🌋', small: `${p} rút trúng thẻ động đất · cả bàn trượt chân` };
     case 'bigDie': {
@@ -844,7 +845,7 @@ function showNextNews() {
   document.body.classList.toggle('policeFlash', n.kind === 'jail');
   document.body.classList.toggle('quakeShake', n.kind === 'quake');
   if (n.kind === 'collectorShow' && n.who === 1 && n.level === 3) liveOverlay(n);
-  const sfx = { collectorShow: 'show', jail: 'siren', badge: 'badge', quake: 'quake', typhoon: 'quake', blackout: 'jail', nearWin: 'hammer', bigDie: 'bigDie', collector: 'nag', collectorJail: 'nag', collectorWhine: 'nag', collectorHire: 'nag' }[n.kind];
+  const sfx = { collectorShow: 'show', jail: 'siren', badge: 'badge', quake: 'quake', typhoon: 'quake', reno: 'badge', blackout: 'jail', nearWin: 'hammer', bigDie: 'bigDie', collector: 'nag', collectorJail: 'nag', collectorWhine: 'nag', collectorHire: 'nag' }[n.kind];
   play(sfx || (x.cls === 'good' ? 'coin' : 'pay'));
   setTimeout(showNextNews, n.kind === 'jail' ? 3200 : n.kind === 'collectorShow' ? 4200 : ['nearWin', 'typhoon', 'blackout'].includes(n.kind) ? 3600 : n.kind.startsWith('collector') ? 3000 : 2400);
 }
@@ -1210,7 +1211,7 @@ function tileModal(i) {
       tax: `Nộp ${money(t.amount || 0)} cho ngân hàng.`,
       jail: 'Chỉ thăm tù nếu đi ngang qua. Ở tù: nộp 50tr, dùng thẻ, hoặc tung ra đôi (1 xúc xắc: ra 6).',
       festival: 'Chọn 1 trong 4 trò: 🎡 Vòng quay may mắn · 💥 Nổ hũ chung (tiền thuế, phạt, thua cược dồn vào) · 🃏 Xì dách: mở sới cả bàn (không ai vào thì đánh với Nhà cái), cược 50–500tr · 🏔️ Đường lên đỉnh Olympia (3 câu hỏi, gói 40/60/80).',
-      travel: 'Bay tới bất kỳ ô nào trên bàn cờ (đi qua Bắt đầu vẫn nhận 200tr).',
+      travel: 'Bay thẳng tới bất kỳ ô nào trên bàn cờ. Bay đúng ô Bắt đầu thì nhận lương, hoặc chọn ở lại.',
       gotojail: 'Vào tù ngay lập tức, không được nhận 200tr.',
     };
     html += `<p>${desc[t.type] || ''}</p>`;
@@ -1219,7 +1220,7 @@ function tileModal(i) {
   if (s) {
     const owner = s.owner ? playerById(s.owner) : null;
     html += `<div style="margin-top:6px">Chủ sở hữu: <b style="color:${owner ? owner.color : 'inherit'}">${owner ? pName(owner) : 'Chưa có'}</b>${s.mortgaged ? ' · <span style="color:#a00">đang thế chấp</span>' : ''}</div>`;
-    if (s.houses) html += `<div>Công trình: <b>${lvName(i, s.houses)}</b></div>`;
+    if (s.houses) html += `<div>Công trình: <b>${lvName(i, s.houses)}</b>${s.reno ? ` · ✨ Đã tân trang bậc ${s.reno}/3` : ''}</div>`;
     if (isPledged(i)) html += '<div style="color:#1f4fb5;font-weight:700">🔒 Đang cầm cố cho ngân hàng: không bán, hạ cấp, thế chấp, trao đổi hay đấu giá được tới khi trả hết khoản vay</div>';
     if (g.tileRent[i]) html += `<div class="muted">Đã thu được: ${money(g.tileRent[i])} tiền thuê</div>`;
     html += `<div class="muted">Giá trị thế chấp: ${money(t.price / 2)}</div>`;
