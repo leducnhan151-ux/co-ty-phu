@@ -67,6 +67,8 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | 🔁 Mua lại đất (giá gấp đôi) | Bật |
 | 🔨 Cho phép chủ đất đem đất ra đấu giá | Bật |
 | 🏛️ Từ vòng 40: không mua đất trống thì ngân hàng đem đấu giá | Bật |
+| 🌪️ Thẻ tấn công trong bộ Cơ hội: Cúp điện, Bão | Bật |
+| 🏁 Dừng đúng ô Bắt đầu: tung thêm hoặc nâng 1 nhà miễn phí | Bật |
 | ⏭️ Đi xong tự kết thúc lượt sau 3 giây | Bật |
 | 🏘️ Giới hạn số nhà (kho chung của ngân hàng) | Tắt |
 | Giới hạn ván: 10/15/20/30 vòng hoặc 30/45/60/90 phút | Không giới hạn |
@@ -101,6 +103,9 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
   - 👵 Bà Sáu: bấm đốt ngón tay tính lãi · gõ dép tổ ong · đạp xe chở bàn tính · ăn vạ cùng hội hàng xóm
   - 🧒 Bé Bi: dậm chân phồng má · lăn đùng ra khóc · gọi mẹ tới · cả họ kéo tới
 - **🌋 Động đất** (1 thẻ Cơ hội, 1 thẻ Khí vận): bàn cờ rung lắc, quân của mọi người (trừ người đang ở tù) trượt tới hoặc lùi ngẫu nhiên 1–3 ô. Ô mới tới không tính gì (không trả thuê, không mua, không nhận lương qua Bắt đầu).
+- **🔌 Thẻ Cúp điện:** chọn 1 ô của đối thủ, ô đó không thu tiền thuê tới hết 3 vòng sau. **🌪️ Thẻ Bão:** 1 cạnh bàn ngẫu nhiên đang có nhà bị quét, mọi nhà trên cạnh đó hạ 1 cấp (kể cả nhà người rút), trừ Khách sạn.
+- **🏁 Dừng đúng ô Bắt đầu:** chọn tung thêm 1 lần hoặc nâng miễn phí 1 cấp. Bay tới bằng Du lịch thì không có thưởng này.
+- **🌸 Mùa trên bàn:** cứ 10 vòng đổi cảnh: Tết, mùa nắng, mùa mưa, Trung thu, Giáng sinh (mùa mở đầu ngẫu nhiên). Chỉ là hình ảnh.
 - **🎉 Thẻ Cơ hội "Đi dự Lễ hội":** đi tới ô Lễ hội (đi ngang Bắt đầu nhận lương) và được chọn trò ở đó.
 - **🎲 Xúc xắc khổng lồ** (khi bật Sự kiện mỗi vòng): đầu mỗi vòng có 10% xúc xắc khổng lồ rơi xuống, lăn dọc một cạnh bàn (ưu tiên cạnh có người). Ai đứng ở ô thường trên cạnh đó bị đè bẹp dí và mất 1 lượt.
 - **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.
@@ -128,7 +133,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - **Ngân hàng:** vay tối đa 50% tài sản ròng, mỗi khoản có hạn trả gốc 5 vòng. Mỗi lần đi qua Bắt đầu tự trừ lãi 10% khoản vay. Đến hạn ngân hàng thu gốc từ tiền mặt; thiếu thì tự siết đất theo giá trị (ô rẻ nhất đủ trừ hết nợ, thừa thì thối lại; đất về ngân hàng thành đất trống), hết đất mà vẫn thiếu thì thành nợ phải xoay xở hoặc phá sản. Trả sớm thì trừ vào khoản đến hạn trước. Vay/trả trong lượt của mình (đang nợ thì vay lúc nào cũng được). Phá sản khi còn nợ vay thì đất về ngân hàng.
 - **Cầm cố khi vay (từ vòng 80):** phải chọn đất cầm cố tổng giá trị ≥ số vay; đất cầm cố bị khoá (🔒 trên dải tên chủ) tới khi trả hết khoản đó, quá hạn ngân hàng siết đúng đất này trước. **Không đảo nợ:** đang nợ mà vay thêm thì khoản mới cùng hạn với khoản cũ sớm nhất.
 - Bến xe: 25/50/100/200tr. Sở hữu từ 2 bến thì dừng ở bến mình được nâng cấp: Bến xe liên tỉnh (100tr, thuê x1.5) → Bến xe khách VIP (150tr, x2) → Trung tâm vận tải (200tr, x3), có mô hình 3D riêng. Công ty Điện lực/Cấp nước/Nhà máy Gas: 4× tổng xúc xắc (có 2 công ty: 10×, cả 3: 20×); sở hữu từ 2 công ty thì dừng ở công ty mình được nâng cấp: Nhà máy (100tr, thuê x2) → Tổng công ty (150tr, x4) → Tập đoàn (200tr, x8), có mô hình 3D riêng.
-- Thuế thu nhập 200tr. Có 14 thẻ Cơ hội và 14 thẻ Khí vận.
+- Thuế thu nhập 200tr. Có 16 thẻ Cơ hội (14 nếu tắt thẻ tấn công) và 14 thẻ Khí vận.
 - Tù: nộp 50tr, dùng thẻ ra tù, hoặc tung ra đôi (chế độ 1 xúc xắc: ra 6). Ở tù 3 lượt thì bắt buộc nộp 50tr.
 - Thế chấp nhận nửa giá đất (phải hạ hết công trình trước). Chuộc lại mất nửa giá đất + 10%. Hạ 1 cấp công trình nhận nửa giá xây.
 - Nợ tiền: phải hạ cấp nhà, thế chấp hoặc vay ngân hàng để trả. Không trả được thì phá sản, tài sản chuyển cho chủ nợ (hoặc về ngân hàng).
@@ -157,5 +162,6 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | `public/fx.js` | Pháo hoa khi thắng |
 | `public/money.js` | Tiền giấy: mệnh giá 1 → 2000, màu và hình tờ tiền |
 | `public/` | Giao diện: phòng chờ, nút hành động, ngân hàng, trao đổi, đấu giá, thống kê, nhật ký, chat |
+| `public/season3d.js` | 5 mùa quanh bàn cờ: nền, ánh sáng, cây, đồ trang trí, cánh hoa/mưa/tuyết rơi |
 | `test/rules.js` | Kiểm tra từng luật mới (ô Lễ hội, Olympia, du lịch, mua lại, đấu giá, trao đổi, thắng nhanh, hết giờ, giới hạn, sự kiện, thống kê) |
 | `test/simulate.js` | Mô phỏng nhiều ván với lựa chọn ngẫu nhiên để kiểm tra logic (`npm test`) |

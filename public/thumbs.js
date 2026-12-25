@@ -63,3 +63,7 @@ export function buildingThumb(t, lv, color) {
 export function figureThumb(z) {
   return shoot('z|' + z, () => makeFigure(z), { w: 176, h: 176, dir: [0.35, 0.28, 1] });
 }
+// Tượng lớn cho màn kết thúc và màn Trọn bộ
+export function figureHero(z) {
+  return shoot('zh|' + z, () => makeFigure(z), { w: 420, h: 420, dir: [0.35, 0.28, 1] });
+}

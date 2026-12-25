@@ -8,6 +8,7 @@ import { makeFigure } from './figures.js';
 import { makeHotel, makeHouse, makeBusStation, makeUtility, animateHotels, bakeBuilding } from './hotels.js';
 const FIG_S = 1.2;   // cỡ tượng quân cờ
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { makeSeason } from './season3d.js';
 import { drawNote, noteCanvas, breakdown } from './money.js';
 
 const C = 1.6;                 // cạnh ô góc
@@ -317,6 +318,20 @@ export function textSprite(text, color) {
   return sp;
 }
 
+// Nhãn viên thuốc nền sáng, luôn quay về camera
+function pillSprite(text, k = 1) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), f = `900 52px ${FONT},${EMOJI_FONT}`;
+  x.font = f; const w = Math.ceil(x.measureText(text).width) + 48;
+  c.width = w; c.height = 84; x.font = f;
+  x.fillStyle = '#1b1b1b'; x.beginPath(); x.roundRect(0, 0, w, 84, 26); x.fill();
+  x.fillStyle = '#fffdf3'; x.beginPath(); x.roundRect(5, 5, w - 10, 74, 22); x.fill();
+  x.fillStyle = '#1b1b1b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, 45);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(0.0052 * w * k, 0.0052 * 84 * k, 1); sp.renderOrder = 9;
+  return sp;
+}
+
 function diceFaceTexture(v) {
   const s = 128;
   const c = document.createElement('canvas');
@@ -559,7 +574,7 @@ export class Board3D {
     slab.position.y = -0.15;
     slab.receiveShadow = true;
     scene.add(slab);
-    const table = new THREE.Mesh(new THREE.CircleGeometry(40 * Math.max(1, BS), 48), mat('#174d39'));
+    const table = this.table = new THREE.Mesh(new THREE.CircleGeometry(40 * Math.max(1, BS), 48), mat('#174d39'));
     table.rotation.x = -Math.PI / 2;
     table.position.y = -0.3;
     table.receiveShadow = true;
@@ -653,26 +668,74 @@ export class Board3D {
     if (on) this.userMovedCamera = false;
   }
 
-  // Đánh dấu các ô có thể chọn (Du lịch / Lễ hội)
-  setPickable(tiles) {
+  // Đánh dấu các ô có thể chọn. labels { ô: chữ }: các ô khác tối đi, ô chọn được có nhãn nổi trên bàn (bấm nhãn cũng được)
+  setPickable(tiles, labels = null) {
+    const key = JSON.stringify([tiles, labels]);
+    if (key === this.pickKey) return;
+    this.pickKey = key;
     if (!this.pickMarks) {
-      this.pickMarks = Array.from({ length: N }, () => {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
-          new THREE.MeshBasicMaterial({ color: '#4fc3f7', transparent: true, opacity: 0.35, depthWrite: false }));
-        m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.visible = false;
+      const plane = new THREE.PlaneGeometry(1, 1);
+      const layer = (color, opacity, y) => Array.from({ length: N }, (_, i) => {
+        const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })), g = tileGeom(i);
+        m.position.set(g.cx, y, g.cz); m.visible = false;
+        if (g.road) { m.rotation.set(-Math.PI / 2, 0, -g.angle); m.scale.set(g.w, g.h, 1); }
+        else { m.rotation.x = -Math.PI / 2; m.scale.set(g.x1 - g.x0, g.z1 - g.z0, 1); }
         this.scene.add(m);
         return m;
       });
+      this.pickMarks = layer('#4fc3f7', 0.35, 0.012); this.dimMarks = layer('#071a13', 0.6, 0.011);
+      this.pickMarks.forEach(m => m.scale.multiplyScalar(0.92));
     }
     const set = new Set(tiles || []);
-    this.pickMarks.forEach((m, i) => {
-      m.visible = set.has(i);
-      if (m.visible) {
-        const g = tileGeom(i); m.position.set(g.cx, 0.012, g.cz);
-        if (g.road) { m.rotation.set(-Math.PI / 2, 0, -g.angle); m.scale.set(g.w * 0.92, g.h * 0.92, 1); }
-        else { m.rotation.set(-Math.PI / 2, 0, 0); m.scale.set((g.x1 - g.x0) * 0.92, (g.z1 - g.z0) * 0.92, 1); }
-      }
+    this.pickMarks.forEach((m, i) => { m.visible = set.has(i); });
+    this.dimMarks.forEach((m, i) => { m.visible = !!labels && !set.has(i); });
+    (this.pickLabels || []).forEach(sp => { this.scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); });
+    this.pickLabels = !labels ? [] : [...set].filter(i => labels[i]).map(i => {
+      const sp = pillSprite(labels[i], this.compact ? 1.45 : 1), g = tileGeom(i), b = this.buildings.get(i);
+      sp.position.set(g.cx, b ? 1.25 : 0.6, g.cz); sp.userData.tile = i;
+      this.scene.add(sp);
+      return sp;
     });
+  }
+
+  // ---------- Thẻ Cúp điện: ổ cắm rút nổi trên ô bị cúp ----------
+  updateDark(game) {
+    if (!this.darkMarks) this.darkMarks = new Map();
+    for (const [k, st] of Object.entries(game.props)) {
+      const i = +k, cur = this.darkMarks.get(i);
+      if (!!st.dark === !!cur) continue;
+      if (cur) { this.scene.remove(cur); this.darkMarks.delete(i); continue; }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🔌'), transparent: true, depthWrite: false })), g = tileGeom(i);
+      sp.scale.setScalar(0.55); sp.position.set(g.cx, 1.5, g.cz);
+      this.scene.add(sp); this.darkMarks.set(i, sp);
+    }
+  }
+
+  // ---------- Thẻ Bão: lốc xoáy chạy dọc 1 cạnh bàn ----------
+  typhoon(side) {
+    const g0 = tileGeom(side * 10), g1 = tileGeom((side * 10 + 10) % 40), group = new THREE.Group();
+    const m = new THREE.MeshStandardMaterial({ color: '#90a4ae', transparent: true, opacity: 0.75, roughness: 1 });
+    const rings = Array.from({ length: 9 }, (_, k) => {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.13 + k * 0.075, 0.07 + k * 0.012, 6, 18), m);
+      r.rotation.x = Math.PI / 2; r.position.y = 0.1 + k * 0.22; group.add(r); return r;
+    });
+    for (let k = 0; k < 5; k++) {
+      const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(k % 2 ? '⚡' : '☁️'), transparent: true, depthWrite: false }));
+      c.material.color.set(k % 2 ? '#ffffff' : '#78909c'); c.scale.setScalar(k % 2 ? 0.6 : 1.3);
+      c.position.set(Math.cos(k * 1.3) * 0.7, 2.25, Math.sin(k * 1.3) * 0.5); group.add(c);
+    }
+    group.visible = false; this.scene.add(group);
+    this.storm = { group, rings, t: 0, from: new THREE.Vector3(g0.cx, 0, g0.cz), to: new THREE.Vector3(g1.cx, 0, g1.cz) };
+  }
+  updateStorm(dt) {
+    const s = this.storm; if (!s) return;
+    s.t += dt; if (s.t < 0) return;
+    const k = s.t / 3.4;
+    if (k >= 1) { this.scene.remove(s.group); this.storm = null; return; }
+    s.group.visible = true; this.shadowHot = Math.max(this.shadowHot, 0.2);
+    s.group.position.lerpVectors(s.from, s.to, k);
+    s.group.scale.setScalar(Math.min(1, k * 8, (1 - k) * 8));
+    s.rings.forEach((r, j) => { r.position.x = Math.sin(s.t * 9 - j * 0.7) * 0.03 * j; r.position.z = Math.cos(s.t * 9 - j * 0.7) * 0.03 * j; });
   }
 
   tokenPos(id) {
@@ -937,6 +1000,8 @@ export class Board3D {
       const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       const ray = new THREE.Raycaster();
       ray.setFromCamera(ndc, this.camera);
+      const lab = this.pickLabels && this.pickLabels.length ? ray.intersectObjects(this.pickLabels)[0] : null;
+      if (lab) { if (this.onTileClick) this.onTileClick(lab.object.userData.tile); return; }
       const hit = new THREE.Vector3();
       if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) {
         const i = tileAt(hit.x, hit.z);
@@ -1124,6 +1189,14 @@ export class Board3D {
       wrapText(ctx, upper(txt), w - 16).forEach((l, k) => ctx.fillText(l, 0, y + k * (size + 0.02) * PX));
     };
     const price = (txt) => {
+      if (s && s.owner && !s.mortgaged) {   // đã có chủ: hiện tiền thuê thay giá mua
+        const c = s.dark ? '#5d4037' : '#c62828', v = s.dark ? '🔌 0tr' : t.type === 'utility' ? `×${s.rent}🎲` : `${s.rent}tr`;
+        ctx.fillStyle = c; ctx.font = `900 ${(mini ? 0.28 : 0.23) * PX}px ${FONT}, ${EMOJI_FONT}`;
+        const m = ctx.measureText(v).width, max = w - 12;
+        ctx.save(); ctx.translate(0, mini ? (t.type === 'property' ? bodyTop + bodyH / 2 : h / 2 - 0.2 * PX) : h / 2 - 0.17 * PX); if (m > max) ctx.scale(max / m, max / m);
+        ctx.fillText(v, 0, 0); ctx.restore(); ctx.fillStyle = INK;
+        return;
+      }
       if (mini) { ctx.font = `900 ${0.26 * PX}px ${FONT}`; ctx.fillStyle = INK; ctx.fillText(txt.replace('Nộp ', ''), 0, t.type === 'property' ? bodyTop + bodyH / 2 : h / 2 - 0.2 * PX); return; }
       ctx.font = `700 ${0.15 * PX}px ${FONT}`; ctx.fillStyle = INK; ctx.fillText(txt, 0, h / 2 - 0.16 * PX);
     };
@@ -1196,11 +1269,11 @@ export class Board3D {
   updateTileOverlays(game) {
     if (!this.tileOv) this.tileOv = new Map();
     const players = new Map(game.players.map(p => [p.id, p]));
-    const names = game.players.map(p => p.name).join('|');
+    const names = game.players.map(p => p.name).join('|'), rents = game.rents || {};
     for (const [k, st] of Object.entries(game.props)) {
       const i = +k, o = st.owner && players.get(st.owner);
       const pledged = (game.pledged || []).includes(i);
-      const sig = o || st.mortgaged ? [o && o.id, o && o.color, o && o.zodiac, o && o.name, st.mortgaged, o && names, pledged].join(',') : '';
+      const sig = o || st.mortgaged ? [o && o.id, o && o.color, o && o.zodiac, o && o.name, st.mortgaged, o && names, pledged, st.dark ? 'dark' : rents[i]].join(',') : '';
       const cur = this.tileOv.get(i);
       if ((cur ? cur.sig : '') === sig) continue;
       if (cur) { this.scene.remove(cur.mesh); cur.mesh.material.map.dispose(); cur.mesh.material.dispose(); cur.mesh.geometry.dispose(); this.tileOv.delete(i); }
@@ -1212,7 +1285,7 @@ export class Board3D {
         const ctx = c.getContext('2d');
         ctx.fillStyle = '#f4efe1'; ctx.fillRect(0, 0, cw, ch);
         ctx.translate(cw / 2, ch / 2); ctx.scale(g.s, g.s);
-        this.drawTile(ctx, i, { ...st, pledged }, players, true);
+        this.drawTile(ctx, i, { ...st, pledged, rent: rents[i] ?? 0 }, players, true);
         const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(g.w, g.h),
           new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
@@ -1228,7 +1301,7 @@ export class Board3D {
       const ctx = c.getContext('2d');
       ctx.drawImage(this.paper, sx, sy, sw, sh, 0, 0, sw, sh);
       ctx.translate((g.cx + HALF) * PX - sx, (g.cz + HALF) * PX - sy); ctx.scale(g.s, g.s);
-      this.drawTile(ctx, i, { ...st, pledged }, players);
+      this.drawTile(ctx, i, { ...st, pledged, rent: rents[i] ?? 0 }, players);
       ctx.setTransform(1, 0, 0, 1, -sx, -sy);   // kẻ lại viền trong/ngoài của bàn như mặt bàn gốc
       this.strokeRings(ctx);
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -1407,6 +1480,7 @@ export class Board3D {
   update(game, meId) {
     this.shadowHot = Math.max(this.shadowHot, 1.5);   // có state mới: vẽ bóng liên tục một lúc
     this.updateTileOverlays(game);
+    this.updateDark(game);
     this.updateQuake(game);
     this.updateBigDie(game);
     this.updateTokens(game, meId);
@@ -2011,6 +2085,17 @@ export class Board3D {
     this.fx = fx;
   }
 
+  // ---------- Mùa trên bàn (chỉ hình ảnh): nền, ánh sáng, cây cối và đồ trang trí quanh bàn ----------
+  setSeason(k) {
+    if (k === this.seasonKey) return;
+    this.seasonKey = k;
+    if (this.season) { this.scene.remove(this.season.group); this.season = null; }
+    const s = this.season = makeSeason(k, { lite: this.lite });
+    this.scene.background.set(s.sky); this.scene.fog.color.set(s.sky); this.table.material.color.set(s.ground);
+    this.hemi.color.set(s.hemi[0]); this.hemi.groundColor.set(s.hemi[1]); this.sun.color.set(s.sun);
+    this.scene.add(s.group); this.shadowHot = 2;
+  }
+
   updateFx(dt) {
     const fx = this.fx; if (!fx) return;
     fx.t += dt;
@@ -2126,6 +2211,8 @@ export class Board3D {
     this.updateCollectorsFrame(dt, time);
     updatePerfParts(this, dt);
     this.updateGiant(dt);
+    this.updateStorm(dt);
+    if (this.season) this.season.frame(dt, time);
     if (this.quakeT != null) {
       // động đất: cả bàn nghiêng lắc, tắt dần
       this.quakeT += dt;
