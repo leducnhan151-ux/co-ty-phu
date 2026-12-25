@@ -5,7 +5,7 @@ export function startHome(container, board) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const B = new Board3D(container, { ...board, ...board.boards[60] });
   B.follow = false; B.warmed = true; B.controls.enabled = false; B.highlight.visible = false;
-  B.setSeason([0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 1, 4][new Date().getMonth()]);   // khu phố quanh bàn theo mùa của tháng này
+  B.setSeason([0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 1, 4][new Date().getMonth()]);   // bối cảnh theo mùa của tháng này
   // vài khu phố đã xây sẵn
   const level = i => [0, 2, 4, 1, 5, 3, 0, 9, 2, 5, 3][(i * 7) % 11], props = {};
   B.board.tiles.forEach((t, i) => { props[i] = { houses: t.type === 'property' ? level(i) : t.type === 'airport' ? 2 : t.type === 'utility' ? 1 : 0 }; });

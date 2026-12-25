@@ -1,6 +1,7 @@
+// Mùa Noel. Các mùa khác ở places3d.js (dùng chung bộ dựng khối, bảng hiệu, làn đường trong tệp này).
 // Khu phố Sài Gòn quanh bàn cờ: quảng trường lát gạch, đường vòng có xe chạy, vỉa hè cà phê cóc, dãy nhà ống,
 // chợ có tháp đồng hồ, nhà hát, cao ốc phía xa. Chỉ là hình ảnh, nằm ngoài mép bàn, đổi sắc theo mùa.
-// Mọi khối màu của một phía được gộp thành 1 lưới (màu theo đỉnh) nên cả khu phố chỉ tốn khoảng chục lượt vẽ.
+// Mọi khối màu của một phía được gộp thành 1 lưới (màu theo đỉnh) nên cả bối cảnh chỉ tốn khoảng chục lượt vẽ.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -15,28 +16,42 @@ const UNIT = {
   quad: new THREE.PlaneGeometry(1, 1).toNonIndexed(), disc: new THREE.CircleGeometry(1, 20).toNonIndexed(),
 };
 const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), eul = new THREE.Euler(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), col = new THREE.Color();
+const tmp = new THREE.Matrix4(), nrm = new THREE.Matrix3(), q = new THREE.Quaternion(), eul = new THREE.Euler(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), col = new THREE.Color();
 
 // Bảng gom khối: add(hình, màu, vị trí, cỡ, xoay). `base` là chỗ đứng của món đang dựng
+// Ghi thẳng vào 1 mảng lớn dần (không tạo hình tạm) để đổi mùa không bị khựng.
 class Paint {
-  constructor() { this.list = []; this.base = new THREE.Matrix4(); }
+  constructor() { this.n = 0; this.cap = 0; this.grow(6000); this.base = new THREE.Matrix4(); }
+  grow(need) { if (need <= this.cap) return; this.cap = Math.max(need, this.cap * 2); for (const k of ['pos', 'nor', 'clr']) { const a = new Float32Array(this.cap * 3); if (this[k]) a.set(this[k].subarray(0, this.n * 3)); this[k] = a; } }
   at(x, y, z, ry = 0, s = 1) { this.base.compose(v1.set(x, y, z), q.setFromEuler(eul.set(0, ry, 0)), v2.set(s, s, s)); return this; }
   add(kind, color, x, y, z, sx, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) {
-    const g = (typeof kind === 'string' ? UNIT[kind] : kind).clone(); g.deleteAttribute('uv');
-    g.applyMatrix4(tmp.compose(v1.set(x, y, z), q.setFromEuler(eul.set(rx, ry, rz)), v2.set(sx, sy, sz)).premultiply(this.base));
-    const n = g.attributes.position.count, c = new Float32Array(n * 3); col.set(color); for (let i = 0; i < n; i++) col.toArray(c, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.clearGroups(); this.list.push(g); return this;
+    const g = typeof kind === 'string' ? UNIT[kind] : kind, p = g.attributes.position.array, m = g.attributes.normal.array, cnt = g.attributes.position.count;
+    tmp.compose(v1.set(x, y, z), q.setFromEuler(eul.set(rx, ry, rz)), v2.set(sx, sy, sz)).premultiply(this.base); nrm.getNormalMatrix(tmp); col.set(color);
+    const e = tmp.elements, f = nrm.elements, { r, g: gr, b } = col; this.grow(this.n + cnt);
+    for (let i = 0, o = this.n * 3; i < cnt * 3; i += 3, o += 3) {
+      const X = p[i], Y = p[i + 1], Z = p[i + 2], A = m[i], B = m[i + 1], C = m[i + 2];
+      this.pos[o] = e[0] * X + e[4] * Y + e[8] * Z + e[12]; this.pos[o + 1] = e[1] * X + e[5] * Y + e[9] * Z + e[13]; this.pos[o + 2] = e[2] * X + e[6] * Y + e[10] * Z + e[14];
+      const a = f[0] * A + f[3] * B + f[6] * C, c = f[1] * A + f[4] * B + f[7] * C, d = f[2] * A + f[5] * B + f[8] * C, l = 1 / (Math.sqrt(a * a + c * c + d * d) || 1);
+      this.nor[o] = a * l; this.nor[o + 1] = c * l; this.nor[o + 2] = d * l; this.clr[o] = r; this.clr[o + 1] = gr; this.clr[o + 2] = b;
+    }
+    this.n += cnt; return this;
   }
-  mesh(m) { if (!this.list.length) return null; const o = new THREE.Mesh(mergeGeometries(this.list), m); this.list.forEach(g => g.dispose()); this.list = []; return o; }
+  mesh(m) {
+    if (!this.n) return null;
+    const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nor], ['color', this.clr]]) g.setAttribute(k, new THREE.BufferAttribute(a.slice(0, this.n * 3), 3));
+    this.n = 0; return new THREE.Mesh(g, m);
+  }
 }
 
 // ---------- Bảng hiệu (1 ảnh chung) ----------
 const SIGNS = [['PHỞ BÒ', '#c62828', '#fff'], ['CÀ PHÊ', '#4e342e', '#ffd54f'], ['CƠM TẤM', '#f9a825', '#7f0000'], ['BÁNH MÌ', '#ef6c00', '#fff'], ['HỦ TIẾU', '#00695c', '#fff'], ['TIỆM VÀNG', '#8e0000', '#ffe066'],
-  ['SỬA XE', '#1565c0', '#fff'], ['TRÀ SỮA', '#ad1457', '#fff'], ['TẠP HÓA', '#2e7d32', '#fff'], ['NHÀ SÁCH', '#283593', '#fff'], ['BÚN CHẢ', '#6a1b9a', '#fff'], ['CHÈ BA MÀU', '#00838f', '#fff'], ['CHỢ BẾN THÀNH', '#f4d58a', '#8e1b1b'], ['NHÀ HÁT', '#f7ead0', '#5d4037'], ['HỚT TÓC', '#37474f', '#fff'], ['BÁNH XÈO', '#d84315', '#fff176']];
+  ['SỬA XE', '#1565c0', '#fff'], ['TRÀ SỮA', '#ad1457', '#fff'], ['TẠP HÓA', '#2e7d32', '#fff'], ['NHÀ SÁCH', '#283593', '#fff'], ['BÚN CHẢ', '#6a1b9a', '#fff'], ['CHÈ BA MÀU', '#00838f', '#fff'], ['CHỢ BẾN THÀNH', '#f4d58a', '#8e1b1b'], ['NHÀ HÁT', '#f7ead0', '#5d4037'], ['HỚT TÓC', '#37474f', '#fff'], ['BÁNH XÈO', '#d84315', '#fff176'],
+  ['CHÚC MỪNG', '#c4161c', '#ffe066'], ['NĂM MỚI', '#c4161c', '#ffe066'], ['CHỢ HOA XUÂN', '#ad1457', '#fff59d'], ['ĐÈN LỒNG', '#8e1b1b', '#ffe066'], ['BÁNH NƯỚNG', '#6d3b1e', '#ffe0a3'], ['TRÀ QUÁN', '#33502e', '#fff3c4'], ['TƠ LỤA', '#6a1b5a', '#ffd6ec'], ['HẢI SẢN', '#01579b', '#fff'],
+  ['CHỢ NỔI', '#00695c', '#ffe066'], ['BIỂN XANH', '#0288d1', '#fff'], ['NƯỚC DỪA', '#2e7d32', '#fff']];
 let signTex = null;
 function signTexture() {
   if (signTex) return signTex;
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d');
   SIGNS.forEach(([t, bg, fg], i) => {
     const X = i % 4 * 256, Y = Math.floor(i / 4) * 128; x.fillStyle = bg; x.fillRect(X, Y, 256, 128); x.strokeStyle = fg; x.lineWidth = 6; x.strokeRect(X + 8, Y + 8, 240, 112);
     let s = 64; do x.font = `900 ${s}px system-ui, sans-serif`; while (x.measureText(t).width > 216 && (s -= 2));
@@ -47,22 +62,16 @@ function signTexture() {
 class Signs {
   constructor() { this.list = []; }
   add(base, i, x, y, z, w, h) {
-    const g = UNIT.quad.clone(), uv = g.attributes.uv, cx = i % 4 / 4, cy = 1 - (Math.floor(i / 4) + 1) / 4;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, cx + uv.getX(k) / 4, cy + uv.getY(k) / 4);
+    const g = UNIT.quad.clone(), uv = g.attributes.uv, cx = i % 4 / 4, cy = 1 - (Math.floor(i / 4) + 1) / 8;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, cx + uv.getX(k) / 4, cy + uv.getY(k) / 8);
     g.applyMatrix4(tmp.makeScale(w, h, 1).setPosition(x, y, z).premultiply(base)); this.list.push(g);
   }
   mesh(m) { return this.list.length ? new THREE.Mesh(mergeGeometries(this.list), m) : null; }
 }
 
-// ---------- Sắc thái theo mùa ----------
+// ---------- Sắc thái ----------
 // tint: độ sáng khu phố; lit: tỉ lệ cửa sổ sáng đèn; tree: màu tán cây; string: đèn treo dọc phố
-const MOOD = [
-  { tint: '#e8c3b4', lit: 0.7, pave: ['#b5614f', '#a65443'], walk: '#c98b74', road: '#4a3437', tree: ['#ffd21f', '#ffb3c6', '#7cb342'], string: ['#ff3b30', '#ffd21f'], wet: 0.9 },
-  { tint: '#ffffff', lit: 0, pave: ['#e9dcc0', '#dccba8'], walk: '#d8cdb8', road: '#5c6166', tree: ['#43a047', '#e53935', '#66bb6a'], string: null, wet: 0.95 },
-  { tint: '#b9ccd6', lit: 0.45, pave: ['#8fa3a6', '#82979b'], walk: '#8c9c9f', road: '#2f3b42', tree: ['#2e7d32', '#388e3c', '#558b2f'], string: null, wet: 0.22 },
-  { tint: '#8f8bc4', lit: 0.8, pave: ['#5a5596', '#504b8a'], walk: '#66619c', road: '#26233f', tree: ['#3f7d4a', '#4c8f57', '#2f6b45'], string: ['#ff5a36', '#ffc21a', '#ff4fa3'], wet: 0.9 },
-  { tint: '#b4c0e0', lit: 0.8, pave: ['#d5deec', '#c6d1e3'], walk: '#eef3fa', road: '#4b5670', tree: ['#2e6b45', '#e9f2fb', '#37784f'], string: ['#ff4d4d', '#ffd21f', '#4dc3ff', '#6dff8a'], wet: 0.7, snow: true },
-];
+const MOOD = { tint: '#b4c0e0', lit: 0.8, pave: ['#d5deec', '#c6d1e3'], walk: '#eef3fa', road: '#4b5670', tree: ['#2e6b45', '#e9f2fb', '#37784f'], string: ['#ff4d4d', '#ffd21f', '#4dc3ff', '#6dff8a'], wet: 0.7, snow: true };
 const WALLS = ['#f6d98f', '#f2b8a0', '#a9d6c9', '#f3efe2', '#b7cfe8', '#e9a7a1', '#cfe0a6', '#f7c873', '#d9c3e6'], AWN = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa'];
 
 // ---------- Nhà cửa (mặt tiền hướng +z) ----------
@@ -154,6 +163,7 @@ function moto(P, c, rider) {
 const wheels = (P, x, zs, r) => { for (const z of zs) for (const s of [-1, 1]) P.add('cyl', '#1c1c1c', s * x + 0.03, r, z, r, 0.06, r, 0, 0, Math.PI / 2); };
 const RIDES = {
   moto: { shade: [0.22, 0.44], build(P, L, c, r) { const f = r(); moto(P, c, ['#ffffff', '#fdd835', '#90caf9', '#f48fb1'][Math.floor(f * 4)]); if (f < 0.3) P.add('box', '#2e7d32', 0, 0.2, -0.17, 0.2, 0.18, 0.16); L.add('ball', '#fff6cf', 0, 0.2, 0.17, 0.022); } },
+  noel: { shade: [0.26, 0.5], build(P, L) { moto(P, '#1b8a4a', '#d32f2f'); P.add('ball', '#ffffff', 0, 0.39, 0.035, 0.05, 0.055, 0.035).add('cone', '#d32f2f', 0, 0.47, -0.02, 0.07, 0.17, 0.07, -0.35).add('ball', '#ffffff', 0, 0.63, -0.075, 0.028).add('ball', '#a9743c', 0, 0.33, -0.2, 0.15, 0.17, 0.13).add('box', '#fdd835', 0, 0.46, -0.2, 0.07, 0.05, 0.07); L.add('ball', '#fff6cf', 0, 0.2, 0.17, 0.022); } },
   taxi: { shade: [0.5, 0.95], build(P, L, c) { P.add('box', c, 0, 0.09, 0, 0.42, 0.15, 0.86).add('box', '#263a47', 0, 0.24, -0.04, 0.37, 0.13, 0.46).add('box', c, 0, 0.36, -0.04, 0.35, 0.025, 0.42); L.add('box', '#fff3c4', 0, 0.385, -0.04, 0.13, 0.045, 0.06); wheels(P, 0.2, [-0.26, 0.27], 0.08); for (const s of [-1, 1]) { L.add('box', '#fff6cf', s * 0.14, 0.15, 0.432, 0.07, 0.04, 0.01); L.add('box', '#ff4d4d', s * 0.15, 0.15, -0.432, 0.06, 0.035, 0.01); } } },
   bus: { shade: [0.62, 1.85], build(P, L) { P.add('box', '#2e9e5b', 0, 0.1, 0, 0.5, 0.26, 1.7).add('box', '#22343d', 0, 0.36, 0, 0.485, 0.2, 1.66).add('box', '#f4f7f2', 0, 0.56, 0, 0.5, 0.07, 1.7).add('box', '#ffd54f', 0, 0.3, 0, 0.51, 0.035, 1.71).add('box', '#cfd8dc', 0, 0.63, -0.3, 0.3, 0.05, 0.4); wheels(P, 0.23, [-0.55, 0.55], 0.1); L.add('box', '#ffb300', 0, 0.5, 0.852, 0.34, 0.06, 0.01); for (const s of [-1, 1]) { L.add('box', '#fff6cf', s * 0.17, 0.2, 0.856, 0.08, 0.05, 0.01); L.add('box', '#ff4d4d', s * 0.18, 0.2, -0.856, 0.06, 0.05, 0.01); } } },
   cyclo: { shade: [0.34, 0.75], build(P, L, c) { for (const s of [-1, 1]) P.add('cyl', '#1c1c1c', s * 0.15 + 0.01, 0.1, 0.16, 0.1, 0.02, 0.1, 0, 0, Math.PI / 2); P.add('cyl', '#1c1c1c', 0.01, 0.1, -0.27, 0.1, 0.02, 0.1, 0, 0, Math.PI / 2).add('box', c, 0, 0.13, 0.17, 0.26, 0.05, 0.24).add('box', c, 0, 0.17, 0.04, 0.26, 0.22, 0.04).add('box', '#263238', 0, 0.42, 0.13, 0.3, 0.02, 0.26, -0.15).add('box', '#90a4ae', 0, 0.16, -0.12, 0.02, 0.02, 0.32).add('cyl', '#eeeeee', 0, 0.26, -0.22, 0.065, 0.2, 0.055).add('ball', '#f2c29b', 0, 0.52, -0.21, 0.058).add('cone', '#ecd9a0', 0, 0.54, -0.21, 0.13, 0.08, 0.13).add('cyl', '#f06292', 0, 0.18, 0.14, 0.065, 0.17, 0.055).add('ball', '#f2c29b', 0, 0.38, 0.15, 0.05); } },
@@ -172,8 +182,18 @@ function lane(h, r, dir) {
   } };
 }
 
-export function makeCity(k, { lite = false } = {}) {
-  const mood = MOOD[k], g = new THREE.Group(), r = rng(71 + k); g.position.y = G;
+// Phía nào chắn giữa máy quay và bàn cờ thì thụt xuống (s: { side, nx, nz, up })
+function sinkSides(sides, camera, dt) {
+  if (camera) for (const s of sides) {
+    const c = camera.position.x * s.nx + camera.position.z * s.nz, y = camera.position.y - G;
+    const block = c > 9.5 && (y * 6.4 / (c - 6) < 2.9 || (c > 14 && y * 10 / (c - 6) < 9)), to = block ? 0 : 1;
+    if (s.up !== to) { s.up = to > s.up ? Math.min(1, s.up + dt * 3) : Math.max(0, s.up - dt * 3); s.side.scale.y = Math.max(0.001, s.up); s.side.visible = s.up > 0.01; }
+  }
+}
+export { G, PLAZA, R0, R1, WALK, FRONT, UNIT, rng, Paint, Signs, signTexture, rrect, ringGeo, lane, sinkSides };
+
+export function makeCity({ lite = false } = {}) {
+  const k = 4, mood = MOOD, g = new THREE.Group(), r = rng(71 + k); g.position.y = G;
   const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, color: mood.tint }), light = new THREE.MeshBasicMaterial({ vertexColors: true }), sign = new THREE.MeshBasicMaterial({ map: signTexture(), color: mood.lit ? '#ffffff' : '#ececec' });
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -220,7 +240,7 @@ export function makeCity(k, { lite = false } = {}) {
   }
 
   // Xe: chạy bên phải, mỗi làn một tốc độ nên không đâm nhau
-  const lanes = [{ ...lane((R0 + R1) / 2 + 0.36, 2.7, 1), v: 0.95, cars: ['bus', 'moto', 'moto', 'taxi', 'moto', 'cyclo', 'moto', 'taxi'] }, { ...lane((R0 + R1) / 2 - 0.36, 2, -1), v: 1.25, cars: ['taxi', 'moto', 'moto', 'moto', 'bus', 'moto', 'taxi', 'moto'] }], rides = [];
+  const lanes = [{ ...lane((R0 + R1) / 2 + 0.36, 2.7, 1), v: 0.95, cars: ['bus', 'noel', 'moto', 'taxi', 'moto', 'cyclo', 'moto', 'taxi'] }, { ...lane((R0 + R1) / 2 - 0.36, 2, -1), v: 1.25, cars: ['taxi', 'moto', 'moto', 'moto', 'bus', 'moto', 'taxi', 'moto'] }], rides = [];
   const beam = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.07, 0.035, 0, -0.2, 0.035, 0.75, 0.07, 0.035, 0, 0.07, 0.035, 0, -0.2, 0.035, 0.75, 0.2, 0.035, 0.75], 3));
   tri.setAttribute('color', new THREE.Float32BufferAttribute([1, 0.75, 0.3, 0, 0, 0, 1, 0.75, 0.3, 1, 0.75, 0.3, 0, 0, 0, 0, 0, 0], 3));   // sáng ở đầu xe, tắt dần về trước
@@ -234,11 +254,6 @@ export function makeCity(k, { lite = false } = {}) {
 
   return { group: g, frame(dt, camera) {
     if (!calm) for (const c of rides) { c.s += dt * c.ln.v; c.ln.at(c.s, c.car); }
-    // Phía phố nào chắn giữa máy quay và bàn cờ thì thụt xuống
-    if (camera) for (const s of sides) {
-      const c = camera.position.x * s.nx + camera.position.z * s.nz, y = camera.position.y - G;
-      const block = c > 9.5 && (y * 6.4 / (c - 6) < 2.9 || (c > 14 && y * 10 / (c - 6) < 9)), to = block ? 0 : 1;
-      if (s.up !== to) { s.up = to > s.up ? Math.min(1, s.up + dt * 3) : Math.max(0, s.up - dt * 3); s.side.scale.y = Math.max(0.001, s.up); s.side.visible = s.up > 0.01; }
-    }
+    sinkSides(sides, camera, dt);
   } };
 }

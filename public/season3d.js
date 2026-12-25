@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { HALF } from './board3d.js';
 import { bakeBuilding } from './hotels.js';
-import { makeCity } from './city3d.js';
+import { makePlace } from './places3d.js';
 
 const G = -0.3;                        // mặt bàn gỗ (đồ trang trí đứng trên đó, ngoài mép bàn cờ)
 const mats = new Map();
@@ -157,8 +157,8 @@ function rain(n) {
 // ---------- 5 mùa ----------
 const LOOK = [
   { sky: '#5a1622', ground: '#8f2f2b', hemi: ['#fff4e6', '#6b2a22'], sun: '#ffe9c0' },
-  { sky: '#8fd0ee', ground: '#8cbf5a', hemi: ['#ffffff', '#5a7a3a'], sun: '#fff3cf' },
-  { sky: '#40545f', ground: '#3d6b57', hemi: ['#eef6ff', '#33504a'], sun: '#e6efff' },
+  { sky: '#8fd6f2', ground: '#35b6c8', hemi: ['#ffffff', '#6a9a8a'], sun: '#fff3cf' },
+  { sky: '#5b6f72', ground: '#5c8a82', hemi: ['#eef6ff', '#33504a'], sun: '#e6efff' },
   { sky: '#1c1645', ground: '#33306b', hemi: ['#f0ecff', '#3a3270'], sun: '#ffe7b8' },
   { sky: '#13264a', ground: '#dfe9f5', hemi: ['#f2f7ff', '#8fa3c4'], sun: '#fff0d8' },
 ];
@@ -176,14 +176,12 @@ export function makeSeason(k, { lite = false } = {}) {
     st = strands(parts, () => wrap(lantern('#f4291f', 0.19), 0.3), 7);
     fx.push(falling('petal', ['#ffd21f', '#fff176', '#ff9ebc'], few(70), 0.17, 0.55));
   } else if (k === 1) {
-    [[-E - 1.7, -E - 0.9], [E + 1.7, -E - 0.9], [-4.4, -E - 1.9], [4.4, -E - 1.9], [-E - 1.8, 2.6], [E + 1.8, 3.4]].forEach(([x, z], j) => put(flamboyant(5 + j * 3), x, z, 1.5 - (j > 3 ? 0.3 : 0), j));
-    put(juiceCart(), E + 1.5, -0.6, 1, -0.5); put(palm(3), -E - 1.6, -1.8, 1.15);
-    [['#ef5350', '#fff'], ['#29b6f6', '#fff']].forEach(([a, b], j) => put(umbrella(a, b), -E - 1.3 - j * 0.7, 0.4 + j * 0.6, 1.2));
-    fx.push(falling('petal', ['#e53935', '#ff7043', '#c62828'], few(45), 0.17, 0.5));
+    [[-E - 1.6, -E - 0.9], [E + 1.6, -E - 0.9], [-4.4, -E - 1.7], [4.4, -E - 1.7], [-E - 1.7, 3.4], [E + 1.7, 5.3]].forEach(([x, z], j) => put(palm(5 + j * 3), x, z, 1.35 - (j > 3 ? 0.2 : 0), j));
+    put(juiceCart(), E + 1.5, -0.6, 1, -0.5);
+    [['#ef5350', '#fff', -E - 1.5, 1.05], ['#29b6f6', '#fff', -E - 1.4, -3], ['#ffca28', '#fff', E + 1.4, 3.3]].forEach(([a, b, x, z]) => put(umbrella(a, b), x, z, 1.25));
   } else if (k === 2) {
-    [[-E - 1.7, -E - 0.8], [E + 1.7, -E - 0.8], [-4.3, -E - 1.8], [4.3, -E - 1.8], [-E - 1.9, 3], [E + 1.8, 0.4]].forEach(([x, z], j) => put(palm(4 + j * 5), x, z, 1.35, j * 1.2));
-    [['#ff5252', -E - 1.2, -0.4], ['#ffd740', -E - 1.7, 0.7], ['#40c4ff', E + 1.3, 3.2], ['#ff80ab', E + 1.6, -2.4], ['#69f0ae', E + 1.75, 4.6]].forEach(([c, x, z], j) => put(umbrella(c, '#ffffff'), x, z, 1.15 + (j % 2) * 0.2));
-    const wet = mat('#7fb0c9', { roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.75 });
+    [[-E - 1.7, -E - 0.8], [E + 1.7, -E - 0.8], [-4.3, -E - 1.8], [4.3, -E - 1.8], [-E - 1.9, 3.2], [E + 1.8, 0.6]].forEach(([x, z], j) => put(palm(4 + j * 5), x, z, 1.35, j * 1.2));
+    const wet = mat('#a8b4a0', { roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.75 });
     [[-7.6, 1.9, 0.9], [7.7, 1.9, 0.75], [-7.3, -3.2, 0.6], [7.2, -4.2, 0.7], [-2.2, 7.4, 0.8], [3, 7.6, 1]].forEach(([x, z, r]) => { const p = mesh(new THREE.CircleGeometry(r, 22).rotateX(-Math.PI / 2), wet, x, 0.03, z, false); p.scale.z = 0.62; still.add(p); });
     fx.push(rain(few(420)));
   } else if (k === 3) {
@@ -203,12 +201,12 @@ export function makeSeason(k, { lite = false } = {}) {
   for (const [o, x, z] of parts) { o.position.x = x; o.position.z = z; still.add(o); }
   still.position.y = G; g.add(bakeBuilding(still));
   if (st) { g.add(st.wire); st.bulbs.forEach(b => { g.add(bakeBuilding(b)); sway.push(b); }); }
-  const town = makeCity(k, { lite }); g.add(town.group);
+  const town = makePlace(k, { lite }); g.add(town.group);
   g.add(live); fx.forEach(f => g.add(f.obj));
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (calm) fx.forEach(f => { f.obj.visible = false; });
   return { ...LOOK[k], group: g, frame(dt, t, camera) {
-    town.frame(dt, camera);
+    town.frame(dt, camera, t);
     if (calm) return;
     fx.forEach(f => f.frame(dt, t));
     sway.forEach((b, j) => { b.position.y = Math.sin(t * 1.4 + j * 3) * 0.02; b.position.x = Math.sin(t * 0.9 + j * 2) * 0.02; });
