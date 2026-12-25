@@ -15,6 +15,10 @@ const COLLECT_PCT = 10;       // cuối mỗi vòng tự thu 10% tổng nợ lú
 const BIG_DIE_CHANCE = 0.1;   // đầu mỗi vòng 10% có xúc xắc khổng lồ lăn qua một cạnh bàn
 const AUCTION_MS = 12000;     // thời gian đấu giá ban đầu
 const AUCTION_BID_MS = 7000;  // mỗi lần trả giá, đồng hồ còn ít nhất 7 giây
+const BANK_AUCTION_ROUND = 40;   // từ vòng này, đất trống bị bỏ qua thì ngân hàng đem đấu giá
+const BANK_AUCTION_CUT = 20;     // % giá trúng chia cho người đạp vô mà không mua, còn lại vào hũ
+const BANK_BUILD_MAX = 3;        // trúng đấu giá của ngân hàng: được xây ngay tới Biệt thự
+const BANK_BUILD_MS = 15000;     // thời gian chọn cấp xây sau khi trúng
 
 const DEFAULT_SETTINGS = {
   diceCount: 2,
@@ -22,6 +26,7 @@ const DEFAULT_SETTINGS = {
   events: true,        // sự kiện mỗi vòng
   buyout: true,        // mua lại đất người khác giá gấp đôi
   auction: true,       // chủ đất được đem đất ra đấu giá
+  bankAuction: true,   // từ vòng 40: không mua đất trống thì ngân hàng đem đấu giá
   limitRounds: 0,      // 0 = không giới hạn
   limitMinutes: 0,
   turnSeconds: 60,     // 0 = không giới hạn thời gian mỗi lượt
@@ -77,7 +82,7 @@ function normalizeSettings(input = {}, base = DEFAULT_SETTINGS) {
   pick('limitRounds', [0, 10, 15, 20, 30]);
   pick('limitMinutes', [0, 30, 45, 60, 90]);
   pick('turnSeconds', [0, 30, 60, 90, 120]);
-  for (const k of ['quickWin', 'events', 'buyout', 'auction', 'autoEnd', 'houseLimit']) if (k in input) s[k] = !!input[k];
+  for (const k of ['quickWin', 'events', 'buyout', 'auction', 'bankAuction', 'autoEnd', 'houseLimit']) if (k in input) s[k] = !!input[k];
   if (s.limitRounds && s.limitMinutes) {
     // chỉ dùng một kiểu giới hạn: kiểu vừa được chọn
     if ('limitRounds' in input && Number(input.limitRounds)) s.limitMinutes = 0; else s.limitRounds = 0;
@@ -231,7 +236,7 @@ class Game {
     const mine = ['roll', 'buy', 'skip', 'payJail', 'useJailCard', 'endTurn', 'buildTo', 'unmortgage', 'repay',
       'buyout', 'travel', 'tradePropose', 'tradeCancel', 'auctionStart', 'holdTurn', 'rollStart', 'cardDraw', 'cardKeep', 'cardOpen', 'corner', 'wheelStop', 'freeBuild', 'xdBet', 'collectorShow', 'quizAnswer'];
     if (mine.includes(a.type) && !isCur) return 'Chưa đến lượt bạn';
-    if (this.auction && !['bid', 'sell', 'mortgage', 'borrow', 'bankrupt', ...ANYTIME].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
+    if (this.auction && !['bid', 'bankBuild', 'sell', 'mortgage', 'borrow', 'bankrupt', ...ANYTIME].includes(a.type)) return 'Đang đấu giá, hãy chờ kết thúc';
     if (this.spinUntil && isCur && a.type !== 'roll' && !ANYTIME.includes(a.type)) return 'Đang tung xúc xắc, hãy bấm Dừng';
     if (this.auction && ['sell', 'mortgage'].includes(a.type) && Number(a.tile) === this.auction.tile) return 'Ô này đang được đấu giá';
     if (a.type === 'borrow' && !isCur && p.money >= 0) return 'Chỉ vay được trong lượt của bạn (hoặc khi đang nợ)';
@@ -275,6 +280,7 @@ class Game {
       case 'xdJoin': err = this.xdJoin(p, !!a.yes); break;
       case 'travel': err = this.travel(p, idx); break;
       case 'bid': err = this.bid(p, Number(a.amount)); break;
+      case 'bankBuild': err = this.bankBuild(p, a.level); break;
       case 'holdTurn':
         if (this.turn.hold) return null;
         this.turn.hold = true; this.autoEndAt = null; err = null;
@@ -353,7 +359,8 @@ class Game {
       return true;
     }
     if (this.auction && now >= this.auction.endsAt) {
-      this.finishAuction();
+      if (this.auction.stage === 'build') this.bankBuild(this.player(this.auction.bidder), 0);
+      else this.finishAuction();
       this.trackMoney(); this.checkBadges();
       return true;
     }
@@ -564,6 +571,7 @@ class Game {
       this.addLog(`${p.name} ở lại, không đi du lịch.`);
     }
     this.afterAction();
+    if (pd.kind === 'buy') this.startBankAuction(p, pd.tile);
     return null;
   }
 
@@ -639,6 +647,10 @@ class Game {
     if (this.winner) return 'Ván đã kết thúc';
     if (this.auction) return 'Đang đấu giá, hãy chờ kết thúc';
     this.addLog(`${this.current().name} mất kết nối, bỏ qua lượt.`);
+    if (this.turn.pending && this.turn.pending.kind === 'buy') {
+      this.skip(this.current());
+      if (this.auction) return null;   // ngân hàng đang đấu giá ô đó: xong phiên rồi mới qua lượt
+    }
     this.turn.pending = null;
     this.nextTurn();
     return null;
@@ -1215,9 +1227,74 @@ class Game {
     return null;
   }
 
+  // Từ vòng 40, ô trống bị bỏ qua: ngân hàng đấu giá, khởi điểm bằng giá đất. Ai cũng trả giá được, kể cả người vừa bỏ qua
+  bankAuctionOn() { return this.settings.bankAuction && this.round >= BANK_AUCTION_ROUND; }
+  startBankAuction(p, idx) {
+    if (!this.bankAuctionOn() || this.winner || this.auction || this.props[idx].owner != null) return;
+    const t = this.B.T[idx];
+    if (!this.active().some(o => o.money >= t.price)) { this.addLog(`🔨 Không ai đủ ${t.price}tr nên ngân hàng không đấu giá ${t.name}.`); return; }
+    this.auction = { tile: idx, seller: null, bank: true, by: p.id, stage: 'bid', floor: t.price, bid: 0, bidder: null, endsAt: this.now() + AUCTION_MS };
+    this.addLog(`🔨 Ngân hàng đem ${t.name} ra đấu giá, khởi điểm ${t.price}tr!`);
+  }
+
+  finishBankAuction(a) {
+    const t = this.B.T[a.tile], s = this.props[a.tile], w = a.bidder && this.player(a.bidder), by = this.player(a.by);
+    if (w && !w.bankrupt && w.money >= a.bid && s.owner == null) {
+      // người bỏ qua nhận 20%; tự trúng hoặc đã phá sản thì tất cả vào hũ
+      const cut = by.id === w.id || by.bankrupt ? 0 : Math.round(a.bid * BANK_AUCTION_CUT / 100);
+      w.money -= a.bid; by.money += cut; this.pot += a.bid - cut;
+      s.owner = w.id; s.houses = 0; s.mortgaged = false;
+      w.stats.auctionsWon++; w.stats.bought++;
+      this.award(w, 'firstBuy');
+      this.addLog(`🔨 ${w.name} trúng đấu giá ${t.name} với ${a.bid}tr. ${cut ? `${by.name} nhận ${cut}tr, ` : ''}hũ chung thêm ${a.bid - cut}tr.`);
+      if (cut) this.clearDebt(by);
+      this.nag(w, 'buy');
+      this.checkQuickWin();
+      if (this.winner) return;
+      // đặc quyền: xây ngay tới Biệt thự (tự trả tiền xây)
+      if (t.type === 'property' && this.bankOpts(a.tile, w).some(o => o.lv && !o.why)) {
+        this.auction = { ...a, stage: 'build', endsAt: this.now() + BANK_BUILD_MS };
+        return;
+      }
+    } else this.addLog(`🔨 Không ai mua được ${t.name}, ô vẫn để trống.`);
+    this.afterAction();
+    this.resetTimer();
+  }
+
+  bankOpts(idx, p) {
+    const s = this.props[idx], now = s.houses;
+    return Array.from({ length: BANK_BUILD_MAX + 1 }, (_, lv) => {
+      s.houses = now;
+      const cost = lv ? this.buildCost(idx, lv) : 0, why = (lv && this.stockErr(idx, 0, lv)) || (p.money < cost ? `Thiếu ${cost - p.money}tr` : null);
+      s.houses = lv; const rent = this.rentFor(idx, 1); s.houses = now;
+      return { lv, cost, rent, why };
+    });
+  }
+
+  // Người trúng chọn cấp xây (0 = chỉ lấy đất)
+  bankBuild(p, level) {
+    const a = this.auction;
+    if (!a || a.stage !== 'build') return 'Không có lượt xây sau đấu giá';
+    if (p.id !== a.bidder) return 'Chỉ người trúng đấu giá được xây';
+    const o = this.bankOpts(a.tile, p)[level];
+    if (!Number.isInteger(level) || !o) return 'Chỉ xây được tới Biệt thự';
+    if (level && o.why) return o.why;
+    if (level) {
+      p.money -= o.cost; p.stats.buildSpent += o.cost;
+      this.props[a.tile].houses = level;
+      this.addLog(`🏗️ ${p.name} xây ${this.lvName(a.tile, level)} ở ${this.B.T[a.tile].name} (${o.cost}tr).`);
+      this.nag(p, 'build');
+    }
+    this.auction = null;
+    this.afterAction();
+    this.resetTimer();
+    return null;
+  }
+
   bid(p, amount) {
     const a = this.auction;
     if (!a) return 'Không có phiên đấu giá nào';
+    if (a.stage === 'build') return 'Phiên đấu giá đã xong';
     if (p.id === a.seller) return 'Bạn là người bán, không thể trả giá';
     if (!Number.isInteger(amount)) return 'Giá không hợp lệ';
     if (amount < a.floor) return `Giá sàn là ${a.floor}tr`;
@@ -1233,6 +1310,7 @@ class Game {
   finishAuction() {
     const a = this.auction;
     this.auction = null;
+    if (a.bank) return this.finishBankAuction(a);
     const t = this.B.T[a.tile];
     const s = this.props[a.tile];
     const seller = this.player(a.seller);
@@ -1967,6 +2045,7 @@ class Game {
     this.credits = this.credits.filter(c => c.borrower !== p.id && c.lender !== p.id);
     this.seizures = this.seizures.filter(z => z.borrower !== p.id && z.lender !== p.id);
     if (this.auction && this.auction.seller === p.id) { this.auction = null; this.addLog('🔨 Phiên đấu giá bị huỷ.'); }
+    if (this.auction && this.auction.stage === 'build' && this.auction.bidder === p.id) { this.auction = null; this.resetTimer(); }   // trúng xong thì phá sản: thôi xây
     if (this.auction && this.auction.bidder === p.id) { this.auction.bidder = null; this.auction.bid = 0; }
     this.addLog(`💀 ${p.name} PHÁ SẢN!${heir ? ` Tài sản chuyển cho ${heir.name}.` : ' Tài sản về ngân hàng.'}`);
 
@@ -1976,7 +2055,7 @@ class Game {
     } else {
       this.checkQuickWin();
       if (!this.winner && wasCurrent) {
-        if (this.auction) { this.auction = null; }
+        if (this.auction) { this.auction = null; this.addLog('🔨 Phiên đấu giá bị huỷ.'); }
         this.nextTurn();
       }
     }
@@ -2025,7 +2104,9 @@ class Game {
       turn: this.turn,
       autoEndMsLeft: this.autoEndAt ? Math.max(0, this.autoEndAt - now) : null,
       turnMsLeft: this.turnDeadline && !this.auction ? Math.max(0, this.turnDeadline - now) : null,
-      auction: this.auction && { tile: this.auction.tile, seller: this.auction.seller, floor: this.auction.floor, bid: this.auction.bid, bidder: this.auction.bidder, msLeft: Math.max(0, this.auction.endsAt - now) },
+      auction: this.auction && { tile: this.auction.tile, seller: this.auction.seller, floor: this.auction.floor, bid: this.auction.bid, bidder: this.auction.bidder, msLeft: Math.max(0, this.auction.endsAt - now),
+        bank: !!this.auction.bank, by: this.auction.by || null, stage: this.auction.stage || 'bid', opts: this.auction.stage === 'build' ? this.bankOpts(this.auction.tile, this.player(this.auction.bidder)) : null },
+      bankAuctionOn: this.bankAuctionOn(),
       trade: this.trade,
       spinMsLeft: this.spinUntil && !this.winner ? Math.max(0, this.spinUntil - now) : null,
       credits: this.credits,

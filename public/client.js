@@ -449,7 +449,7 @@ function tickClocks() {
     $('timerText').textContent = `⏱️ ${Math.max(0, Math.ceil(left / 1000))} giây`;
     if (isMyTurn() && left < 5500 && left > 0 && Math.ceil(left / 1000) !== tickClocks.lastBeep) { tickClocks.lastBeep = Math.ceil(left / 1000); play('tick'); }
   } else bar.classList.add('hidden');
-  const bc = document.querySelector('#buildBox .bpClock'), bcEnd = autoEndDeadline || turnDeadline;
+  const bc = document.querySelector('#buildBox .bpClock'), bcEnd = g.auction ? auctionDeadline : autoEndDeadline || turnDeadline;
   if (bc) bc.textContent = bcEnd ? `${Math.max(0, Math.ceil((bcEnd - now) / 1000))}s` : '';
   const st = g.settings;
   let rt = `Vòng ${g.round}${st.limitRounds ? '/' + st.limitRounds : ''}`;
@@ -475,15 +475,23 @@ function renderAuction(g) {
   if (!g.auction) { box.classList.add('hidden'); return; }
   const a = g.auction, t = BOARD.tiles[a.tile], s = g.props[a.tile];
   const myP = playerById(me.id);
-  const seller = playerById(a.seller);
+  if (a.bank && a.stage === 'build') {   // đã có người trúng: họ chọn cấp xây ở bảng xây nhà, người khác chờ
+    const w = playerById(a.bidder);
+    if (w.id === me.id) { box.classList.add('hidden'); return; }
+    box.className = 'floatPanel';
+    box.innerHTML = `<h4>🔨 <span style="color:${w.color}">${pName(w)}</span> trúng ${esc(t.name)}</h4><div class="bidnow">${money(a.bid)}</div><div>Đang chọn xây tới Biệt thự…</div><div class="clock"></div>`;
+    box.classList.remove('hidden');
+    return;
+  }
+  const seller = a.bank ? null : playerById(a.seller), by = a.bank ? playerById(a.by) : null;
   const leader = a.bidder ? playerById(a.bidder) : null;
   const isSeller = a.seller === me.id;
   const canBid = myP && !myP.bankrupt && !isSeller;
   // Chưa ai trả: giá sàn, sàn+50, sàn+100. Đã có người trả: +10/+50/+100
-  const opts = a.bid ? [10, 50, 100].map(d => [`+${d}`, a.bid + d]) : [['Giá sàn', a.floor], ['+50', a.floor + 50], ['+100', a.floor + 100]];
+  const opts = a.bid ? [10, 50, 100].map(d => [`+${d}`, a.bid + d]) : [[a.bank ? 'Khởi điểm' : 'Giá sàn', a.floor], ['+50', a.floor + 50], ['+100', a.floor + 100]];
   box.className = 'floatPanel';
-  box.innerHTML = `<h4>🔨 ${pName(seller)} đấu giá <span style="color:${tileColor(t)}">${esc(t.name)}</span>${s.houses ? ` (kèm ${lvName(a.tile, s.houses)})` : ''}</h4>
-    <div class="muted">Giá sàn ${money(a.floor)} · tiền về người bán</div>
+  box.innerHTML = `<h4>🔨 ${a.bank ? 'Ngân hàng' : pName(seller)} đấu giá <span style="color:${tileColor(t)}">${esc(t.name)}</span>${s.houses ? ` (kèm ${lvName(a.tile, s.houses)})` : ''}</h4>
+    <div class="muted">${a.bank ? `${t.type === 'property' ? 'Trúng được xây ngay tới Biệt thự. ' : ''}${by.id === me.id ? 'Bạn' : pName(by)} nhận 20% giá trúng, còn lại vào hũ${by.id === me.id ? '; bạn tự trúng thì không có 20%' : ''}` : `Giá sàn ${money(a.floor)} · tiền về người bán`}</div>
     <div class="bidnow">${a.bid ? money(a.bid) : 'Chưa ai trả giá'}</div>
     <div>${leader ? `Đang dẫn: <b style="color:${leader.color}">${pName(leader)}</b>` : `Trả từ ${money(a.floor)} trở lên`}</div>
     <div class="clock"></div>
@@ -944,9 +952,15 @@ function loadThumbs() {
   bp.loading = true;
   import('./thumbs.js').then(m => { bp.thumbs = m; if (S) render(); }).catch(() => {});
 }
+// Dữ liệu bảng xây: của người đang đi, hoặc của người vừa trúng đấu giá ngân hàng (có thể không phải lượt họ)
+function buildData(g) {
+  const a = g.auction;
+  return a && a.stage === 'build' ? (a.bidder === me.id ? { kind: 'bank', tile: a.tile, now: 0, base: 0, cheap: !!(g.event && g.event.key === 'cheapBuild'), opts: a.opts } : null) : g.build;
+}
 function renderBuildBox(g, cur, mine) {
-  const box = $('buildBox'), v = g.build;
-  if (!mine || g.winner || !v || g.auction || g.quiz) { box.classList.add('hidden'); bp.key = bp.html = ''; return; }
+  const box = $('buildBox'), v = buildData(g);
+  if (v && v.kind === 'bank') { mine = true; cur = playerById(me.id); }
+  if (!mine || g.winner || !v || (g.auction && v.kind !== 'bank') || g.quiz) { box.classList.add('hidden'); bp.key = bp.html = ''; return; }
   const i = v.tile, t = BOARD.tiles[i], isP = t.type === 'property', color = isP ? BOARD.groups[t.group].color : t.type === 'airport' ? '#1e88e5' : '#00838f';
   const opts = v.opts.filter(o => v.kind !== 'buyout' ? o.lv <= Math.max(BOARD.hotel, v.now) || v.now >= BOARD.hotel : o.lv === v.now);
   const key = [g.round, cur.id, v.kind, i, v.now].join('|');
@@ -959,12 +973,12 @@ function renderBuildBox(g, cur, mine) {
   const o = opts.find(x => x.lv === bp.sel) || opts[0], rent = r => (t.type === 'utility' ? `${r} × xúc xắc` : money(r));
   const quiz = l => isP && l > BOARD.hotel && l > v.now;
   const name = l => (isP && l === 0 ? 'Đất' : lvName(i, l));
-  const title = v.kind === 'buy' ? 'Đất chưa có chủ' : v.kind === 'buyout' ? `Mua lại từ ${pName(playerById(v.from))}` : 'Đất của bạn';
+  const title = v.kind === 'bank' ? '🔨 Trúng đấu giá!' : v.kind === 'buy' ? 'Đất chưa có chủ' : v.kind === 'buyout' ? `Mua lại từ ${pName(playerById(v.from))}` : 'Đất của bạn';
   const slim = v.kind === 'build' && opts.every(x => x.why);
-  const verb = v.kind === 'buy' ? (o.lv ? `Mua + xây ${name(o.lv)}` : 'Mua') : v.kind === 'buyout' ? 'Mua lại' : quiz(o.lv) ? '🧠 Trả lời để nâng tầng' : `${isP && !v.now ? 'Xây' : 'Nâng lên'} ${name(o.lv)}`;
+  const verb = v.kind === 'bank' ? (o.lv ? `Xây ${name(o.lv)}` : 'Chỉ lấy đất') : v.kind === 'buy' ? (o.lv ? `Mua + xây ${name(o.lv)}` : 'Mua') : v.kind === 'buyout' ? 'Mua lại' : quiz(o.lv) ? '🧠 Trả lời để nâng tầng' : `${isP && !v.now ? 'Xây' : 'Nâng lên'} ${name(o.lv)}`;
   const cards = slim ? '' : `<div class="bpCards n${opts.length}" role="radiogroup" aria-label="Chọn cấp xây">${opts.map(x => {
     const own = v.kind === 'build' && x.lv === v.now, url = bp.thumbs ? bp.thumbs.buildingThumb(t, x.lv, color) : '';
-    const step = own ? 'Đang có' : x.why || (x.lv === v.now ? money(x.cost) : `+${money(x.cost - (v.kind === 'build' ? 0 : v.base))}`);
+    const step = own ? 'Đang có' : x.why || (x.lv === v.now ? (v.kind === 'bank' ? 'Đã trả' : money(x.cost)) : `+${money(x.cost - (v.kind === 'build' ? 0 : v.base))}`);
     return `<button role="radio" aria-checked="${x === o}" data-lv="${x.lv}" class="${x === o ? 'on' : ''}${own ? ' own' : ''}" ${x.why ? 'disabled' : ''}>
       ${url ? `<img src="${url}" alt="">` : `<i>${x.lv ? '🏠' : '🚩'}</i>`}<b>${name(x.lv)}</b><small>${step}</small></button>`;
   }).join('')}</div>`;
@@ -975,7 +989,7 @@ function renderBuildBox(g, cur, mine) {
       <div><small>Tổng trả</small><b>${money(o.cost)}</b></div>
       <div><small>Tiền mặt còn</small><b class="${cur.money < o.cost ? 'neg' : ''}">${money(cur.money - o.cost)}</b></div></div>
     <div class="bpBtns"><button class="bpPeek" title="Nhấn giữ để nhìn bàn cờ">👁 <span>Giữ<span> để xem bàn</span></span></button>
-      ${v.kind === 'build' ? '' : `<button class="bpSkip">${v.kind === 'buyout' ? 'Không mua' : 'Bỏ qua'}</button>`}
+      ${v.kind === 'build' || v.kind === 'bank' ? '' : `<button class="bpSkip">${v.kind === 'buyout' ? 'Không mua' : g.bankAuctionOn ? 'Bỏ → 🔨 đấu giá' : 'Bỏ qua'}</button>`}
       <button class="bpGo" ${o.why ? 'disabled' : ''}>${o.why ? esc(o.why) : `${verb} · ${money(o.cost)}`}</button></div>`}`;
   box.classList.toggle('slim', slim);
   if (html !== bp.html) {
@@ -996,9 +1010,10 @@ function renderBuildBox(g, cur, mine) {
   box.addEventListener('keydown', e => { if (e.target.closest('.bpPeek') && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); box.classList.add('peek'); } });
   box.addEventListener('keyup', unpeek);
   box.addEventListener('click', e => {
-    const b = e.target.closest('button'), v = S && S.game && S.game.build; if (!b || !v) return;
+    const b = e.target.closest('button'), v = S && S.game && buildData(S.game); if (!b || !v) return;
     if (b.dataset.lv) { bp.sel = Number(b.dataset.lv); render(); }
     else if (b.classList.contains('bpSkip')) act('skip');
+    else if (b.classList.contains('bpGo') && v.kind === 'bank') act('bankBuild', { level: bp.sel });
     else if (b.classList.contains('bpGo')) act(v.kind === 'buy' ? 'buy' : v.kind === 'buyout' ? 'buyout' : 'buildTo', v.kind === 'buyout' ? {} : { tile: v.tile, level: bp.sel });
   }); }
 

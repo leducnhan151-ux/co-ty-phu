@@ -38,6 +38,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     events: gi % 4 !== 0,
     buyout: gi % 5 !== 0,
     auction: gi % 6 !== 0,
+    bankAuction: gi % 5 !== 1,
     limitRounds: gi % 7 === 0 ? 10 : 0,
     limitMinutes: gi % 11 === 0 ? 30 : 0,
     turnSeconds: 60,
@@ -63,6 +64,24 @@ for (let gi = 0; gi < GAMES; gi++) {
     if (g.winner) break;
 
     // Đấu giá: người khác trả giá ngẫu nhiên, rồi để hết giờ
+    if (g.auction && g.auction.bank) {
+      seen.bankAuction = (seen.bankAuction || 0) + 1;
+      const a = g.auction, tile = a.tile;
+      if (a.stage === 'build') {
+        const w = g.player(a.bidder), m = w.money, lv = rnd(4), o = g.toJSON().auction.opts[lv];
+        const err = g.handle(w.id, { type: 'bankBuild', level: lv });
+        if (o.why) assert(err); else { assert.strictEqual(err, null); assert.strictEqual(w.money, m - o.cost); assert.strictEqual(g.props[tile].houses, lv); assert.strictEqual(g.auction, null); }
+        if (err) clock += 16000, g.tick();
+        continue;
+      }
+      assert(g.round >= 40); assert.strictEqual(g.props[tile].owner, null);
+      for (const p of g.active()) { const amt = Math.max(a.floor, a.bid + 10); if (Math.random() < 0.4 && p.money >= amt) assert.strictEqual(g.handle(p.id, { type: 'bid', amount: amt }), null); }
+      const sum = () => g.pot + g.players.reduce((s, p) => s + p.money, 0), w = a.bidder && g.player(a.bidder), was = sum(), pot = g.pot;
+      clock += 13000;
+      for (let k = 0; k < 6 && g.auction === a && !g.winner; k++) assert(g.tick());
+      if (g.props[tile].owner != null) { assert.strictEqual(g.props[tile].owner, w.id); assert(g.pot > pot); assert.strictEqual(sum(), was, 'tiền chỉ chuyển chỗ, không mất'); seen.bankSold = (seen.bankSold || 0) + 1; }
+      continue;
+    }
     if (g.auction) {
       seen.auction++;
       const a = g.auction, seller = g.player(a.seller), tile = a.tile;

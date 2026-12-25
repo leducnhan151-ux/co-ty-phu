@@ -66,6 +66,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | 🧧 Sự kiện mỗi vòng | Bật |
 | 🔁 Mua lại đất (giá gấp đôi) | Bật |
 | 🔨 Cho phép chủ đất đem đất ra đấu giá | Bật |
+| 🏛️ Từ vòng 40: không mua đất trống thì ngân hàng đem đấu giá | Bật |
 | ⏭️ Đi xong tự kết thúc lượt sau 3 giây | Bật |
 | 🏘️ Giới hạn số nhà (kho chung của ngân hàng) | Tắt |
 | Giới hạn ván: 10/15/20/30 vòng hoặc 30/45/60/90 phút | Không giới hạn |
@@ -87,7 +88,8 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 - 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.
 - 1 xúc xắc: tung ra 6 được đi tiếp, ra 6 ba lần liên tiếp thì vào tù. Ở tù tung ra 6 thì được ra tù và tung thêm.
 - Mua đất hoặc bỏ qua. Dừng ở đất người khác thì trả tiền thuê. Đất đang thế chấp không thu tiền.
-- **Đấu giá:** trong lượt của mình (trước khi tung hoặc sau khi xong việc, nếu đang nợ thì lúc nào trong lượt cũng được), chủ đất bấm vào ô của mình, đặt giá sàn (tối thiểu 10tr) rồi đem ra đấu giá. Những người khác trả giá trong 12 giây, mỗi lần trả giá đồng hồ còn ít nhất 7 giây. Người trả cao nhất nhận đất kèm công trình, tiền trả cho chủ đất. Không ai trả đủ giá sàn thì đất vẫn của chủ. Đất đang thế chấp không đem đấu giá được. Bỏ qua đất trống thì ô vẫn để trống.
+- **Đấu giá:** trong lượt của mình (trước khi tung hoặc sau khi xong việc, nếu đang nợ thì lúc nào trong lượt cũng được), chủ đất bấm vào ô của mình, đặt giá sàn (tối thiểu 10tr) rồi đem ra đấu giá. Những người khác trả giá trong 12 giây, mỗi lần trả giá đồng hồ còn ít nhất 7 giây. Người trả cao nhất nhận đất kèm công trình, tiền trả cho chủ đất. Không ai trả đủ giá sàn thì đất vẫn của chủ. Đất đang thế chấp không đem đấu giá được.
+- **Ngân hàng đấu giá (từ vòng 40, bật/tắt được):** đạp vô ô trống mà không mua (bấm bỏ qua hoặc hết giờ) thì ngân hàng đấu giá ô đó, khởi điểm bằng giá đất. Ai cũng trả giá được, kể cả người vừa bỏ qua. Người trúng được xây ngay tới Biệt thự và tự trả tiền xây, có 15 giây để chọn; bến xe và công ty không có phần xây này. Người bỏ qua nhận 20% giá trúng, 80% vào hũ chung; tự trúng thì toàn bộ vào hũ. Không ai trả giá thì ô vẫn trống. Trước vòng 40, bỏ qua thì ô vẫn để trống như cũ.
 - **Mua lại:** sau khi trả tiền thuê, có thể mua lại ô đó với giá gấp đôi (giá đất + công trình). Chủ đất buộc phải bán. Không áp dụng cho ô có Khách sạn.
 - **Trao đổi:** trong lượt của mình (trước khi tung hoặc sau khi xong việc), gửi đề nghị đổi đất/tiền cho một người. Người kia Đồng ý hoặc Từ chối. Đề nghị bị huỷ khi hết lượt.
 - **🃏 Ô Cơ hội / Khí vận:** dừng ở ô thì chọn **Bốc ngay** (làm theo thẻ liền) hoặc **Để dành** (cất 1 thẻ úp, không ai biết nội dung, kể cả mình). Giữ tối đa 2 thẻ. Thẻ để dành mở trong lượt mình, trước khi tung xúc xắc; làm theo thẻ xong vẫn được tung. Sau 5 lượt của mình chưa mở thì đầu lượt game tự mở (đang ở tù thì chờ ra tù). Phá sản thì thẻ trả về chồng.

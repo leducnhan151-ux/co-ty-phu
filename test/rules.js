@@ -207,6 +207,43 @@ function setup(opts = {}) {
   assert(g.handle(A.id, { type: 'auctionStart', tile: 5, floor: 50 }), 'đất thế chấp');
   console.log('✔ Đấu giá: chủ đất tự đem ra, giá sàn, tiền về chủ đất'); }
 
+// 4b. Từ vòng 40: bỏ qua đất trống thì ngân hàng đấu giá
+{ const open = (round, tile, opts) => { const x = setup(opts); x.g.round = round; x.A.pos = tile; x.g.turn = x.g.newTurn(); x.g.land(x.A, 5); x.g.afterAction(); return x; };
+  { const { g, A } = open(39, 1); g.handle(A.id, { type: 'skip' }); assert.strictEqual(g.auction, null, 'trước vòng 40 không đấu giá'); }
+  { const { g, A } = open(40, 1, { bankAuction: false }); g.handle(A.id, { type: 'skip' }); assert.strictEqual(g.auction, null, 'tắt luật'); }
+  { const { g, A } = open(40, 1); A.money = 5000; g.handle(A.id, { type: 'buy', level: 0 }); assert.strictEqual(g.auction, null, 'mua thì không đấu giá'); }
+  const { g, A, B, C, tick } = open(40, 1, { auction: false });   // độc lập với luật tự đem đất đấu giá
+  assert.strictEqual(g.handle(A.id, { type: 'skip' }), null);
+  assert(g.auction.bank); assert.strictEqual(g.auction.floor, 60);
+  assert(g.handle(B.id, { type: 'bid', amount: 59 }), 'dưới giá đất');
+  assert.strictEqual(g.handle(A.id, { type: 'bid', amount: 60 }), null, 'người bỏ qua vẫn được trả giá');
+  assert.strictEqual(g.handle(B.id, { type: 'bid', amount: 203 }), null);
+  assert(g.handle(B.id, { type: 'bankBuild', level: 1 }), 'chưa trúng thì chưa xây');
+  assert(tick(13000)); assert.strictEqual(g.auction.stage, 'build');
+  assert.strictEqual(g.props[1].owner, B.id); assert.strictEqual(B.money, 1500 - 203); assert.strictEqual(A.money, 1500 + 41); assert.strictEqual(g.pot, 162, '20% + 80% = đủ giá trúng');
+  assert.deepStrictEqual(g.toJSON().auction.opts.map(o => o.cost), [0, 50, 100, 150]);
+  assert(g.handle(C.id, { type: 'bid', amount: 500 }), 'đã xong phiên'); assert(g.handle(A.id, { type: 'bankBuild', level: 1 }), 'không phải người trúng');
+  for (const level of [4, -1, 1.5, '3', undefined, null]) assert(g.handle(B.id, { type: 'bankBuild', level }), 'cấp sai ' + level);
+  assert(g.handle(A.id, { type: 'endTurn' }), 'chờ người trúng chọn xong');
+  assert.strictEqual(g.handle(B.id, { type: 'bankBuild', level: 3 }), null);
+  assert.strictEqual(g.props[1].houses, 3); assert.strictEqual(B.money, 1500 - 203 - 150); assert.strictEqual(g.auction, null); assert.strictEqual(g.turn.phase, 'done'); assert.strictEqual(g.current().id, A.id);
+  // người bỏ qua tự trúng: không có 20%; hết giờ chọn thì chỉ lấy đất
+  { const { g, A, tick } = open(41, 3); g.handle(A.id, { type: 'skip' }); g.handle(A.id, { type: 'bid', amount: 60 }); tick(13000);
+    assert.strictEqual(A.money, 1440); assert.strictEqual(g.pot, 60); assert.strictEqual(g.auction.stage, 'build'); tick(16000);
+    assert.strictEqual(g.auction, null); assert.strictEqual(g.props[3].houses, 0); assert.strictEqual(g.props[3].owner, A.id); }
+  // không ai trả: ô vẫn trống. Bến xe: trúng thì không có phần xây
+  { const { g, A, tick } = open(40, 1); g.handle(A.id, { type: 'skip' }); tick(13000); assert.strictEqual(g.auction, null); assert.strictEqual(g.props[1].owner, null); assert.strictEqual(g.pot, 0); }
+  { const { g, A, B, tick } = open(40, 5); g.handle(A.id, { type: 'skip' }); g.handle(B.id, { type: 'bid', amount: 200 }); tick(13000); assert.strictEqual(g.auction, null); assert.strictEqual(g.props[5].owner, B.id); assert.strictEqual(A.money, 1540); }
+  // không ai đủ tiền: không mở phiên. Hết giờ lượt hoặc mất kết nối cũng tính là không mua
+  { const { g, A, B, C } = open(40, 39); A.money = B.money = C.money = 100; g.handle(A.id, { type: 'skip' }); assert.strictEqual(g.auction, null); }
+  { const { g, tick } = open(40, 1); g.resetTimer(); tick(61000); assert(g.auction && g.auction.bank); }
+  { const { g, A, tick } = open(40, 1); assert.strictEqual(g.forceSkip(), null); assert(g.auction.bank); tick(13000); assert.strictEqual(g.current().id, A.id); assert.strictEqual(g.forceSkip(), null); assert.notStrictEqual(g.current().id, A.id); }
+  // người trúng phá sản lúc đang chọn cấp xây: ván đi tiếp
+  { const { g, A, B, tick } = open(40, 1); g.handle(A.id, { type: 'skip' }); g.handle(B.id, { type: 'bid', amount: 100 }); tick(13000); B.money = -1; assert.strictEqual(g.handle(B.id, { type: 'bankrupt' }), null); assert.strictEqual(g.auction, null); assert.strictEqual(g.current().id, A.id); }
+  // trúng ô cuối của nhóm thứ 3: thắng ngay
+  { const { g, A, B, tick } = open(40, 1); for (const i of [3, 6, 8, 9, 11, 13, 14]) g.props[i].owner = B.id; g.handle(A.id, { type: 'skip' }); g.handle(B.id, { type: 'bid', amount: 100 }); tick(13000); assert.strictEqual(g.winner, B.id); assert.strictEqual(g.auction, null); }
+  console.log('✔ Ngân hàng đấu giá từ vòng 40: 20% người bỏ qua, 80% vào hũ, xây tới Biệt thự'); }
+
 // 5. Trao đổi
 { const { g, A, B } = setup();
   g.props[1].owner = A.id; g.props[3].owner = B.id;
