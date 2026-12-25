@@ -607,9 +607,8 @@ export class Board3D {
     for (const deck of ['chance', 'chest']) {
       const side = mat(deck === 'chance' ? '#b71c1c' : '#c9a800');
       const topM = new THREE.MeshStandardMaterial({ map: cardBackTexture(deck), roughness: 0.6 });
-      const pile = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.76), [side, side, topM, side, side, side]);
-      pile.position.copy(this.deckPos[deck]).setY(0.06);
-      pile.rotation.y = ROADS.length ? 0 : Math.PI / 4;
+      const pile = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.58), [side, side, topM, side, side, side]);
+      pile.position.copy(this.deckPos[deck]).setY(0.06); pile.position.z -= 0.26;   // lùi lên trên, chừa chữ Cơ hội / Khí vận in dưới bàn
       pile.castShadow = true;
       scene.add(pile);
     }
@@ -1023,7 +1022,7 @@ export class Board3D {
     const at = (x, z) => [(x + HALF) * PX, (z + HALF) * PX];
     ctx.save();
     // Ô đặt thẻ (xoay chéo như trên bàn giấy)
-    const deck = (x, z, color, ink, big, label) => {
+    const deck = (x, z, color, ink, label) => {
       ctx.save();
       ctx.translate(...at(x, z)); ctx.rotate(Math.PI / 4);
       const w = 1.7 * PX;
@@ -1032,13 +1031,12 @@ export class Board3D {
       ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.strokeRect(-w / 2, -w / 2, w, w);
       if (!ROADS.length) ctx.rotate(-Math.PI / 4);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = ink;
-      ctx.font = `900 ${0.75 * PX}px ${FONT}`; ctx.fillText(big, 0, -0.12 * PX);
-      ctx.font = `900 ${0.26 * PX}px ${FONT}`; ctx.fillText(label, 0, 0.55 * PX);
+      ctx.font = `900 ${(ROADS.length ? 0.36 : 0.29) * PX}px ${FONT}`; ctx.fillText(label, 0, (ROADS.length ? 0.5 : 0.36) * PX);
       ctx.restore();
     };
     const dp = this.deckPos;
-    deck(dp.chance.x, dp.chance.z, '#e53935', '#fff', '?', 'CƠ HỘI');
-    deck(dp.chest.x, dp.chest.z, '#f7d417', INK, '★', 'KHÍ VẬN');
+    deck(dp.chance.x, dp.chance.z, '#e53935', '#fff', 'CƠ HỘI');
+    deck(dp.chest.x, dp.chest.z, '#f7d417', INK, 'KHÍ VẬN');
 
     // Tiền giấy bay quanh linh vật
     (!ROADS.length ? [[-1.7, -1.5, -0.5, 500], [1.6, -1.2, 0.4, 100], [-1.2, -3.4, 0.3, 50], [1.3, -3.5, -0.35, 1000], [2.6, -0.4, 0.6, 10]]
@@ -1824,6 +1822,7 @@ export class Board3D {
   // Lối vòng trong: 2 làn thảm sáng có mũi tên chạy theo hướng đi (xanh ngọc = vào, đỏ = ra), cổng vòm vàng giữa 2 tháp mái ngói,
   // bóng đèn nháy so le, đồng tiền vàng xoay trên đỉnh, rào hoa và đèn hai bên. Không dùng chữ.
   makeGates() {
+    const GATE_H = 0.68;   // vòm thấp để không át nhà cửa quanh đó
     const arms = gateArms(), w = GATE_W / 2 + 0.12, L0 = HALF - C - RH - 0.12;
     // thảm: 1 texture mũi tên cho mỗi làn, trôi theo hướng đi (xem updateGates)
     const lane = (c0, c1, edge, arrow) => {
@@ -1853,15 +1852,15 @@ export class Board3D {
     const add = (g, geo, m, x, y, z, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; g.add(o); return o; };
     const B = (...a) => new THREE.BoxGeometry(...a), Cy = (...a) => new THREE.CylinderGeometry(...a), coins = [], AY = 0.62, SQ = 0.78;   // chân vòm, độ dẹt của vòm
     for (const a of arms) {
-      const g = new THREE.Group(); g.position.set(a.px + a.d[0] * a.len * 0.5, 0, a.pz + a.d[1] * a.len * 0.5); g.rotation.y = Math.atan2(-a.d[0], -a.d[1]);
+      const g = new THREE.Group(); g.position.set(a.px + a.d[0] * a.len * 0.5, 0, a.pz + a.d[1] * a.len * 0.5); g.rotation.y = Math.atan2(-a.d[0], -a.d[1]); g.scale.y = GATE_H;
       for (const s of [-1, 1]) {
         const x = s * w;   // tháp: bệ đá, cột đỏ đai vàng, 2 tầng mái vuông vểnh, chóp vàng
         add(g, B(0.26, 0.1, 0.26), stone, x, 0.05, 0); add(g, Cy(0.065, 0.075, 0.6, 10), red, x, 0.38, 0); add(g, Cy(0.085, 0.085, 0.04, 10), gold, x, 0.18, 0); add(g, Cy(0.085, 0.085, 0.04, 10), gold, x, 0.56, 0);
-        [[0.25, 0.13, 0.66], [0.17, 0.12, 0.84]].forEach(([r, h, y]) => {
+        [[0.2, 0.13, 0.66]].forEach(([r, h, y]) => {
           add(g, new THREE.ConeGeometry(r, h, 4, 1).rotateY(Math.PI / 4), tile, x, y + h / 2, 0); add(g, B(r * 1.42, 0.022, r * 1.42), gold, x, y, 0); add(g, B(r * 0.7, 0.07, r * 0.7), red, x, y - 0.035, 0);
           for (const u of [-1, 1]) for (const v of [-1, 1]) add(g, new THREE.SphereGeometry(0.02, 6, 5), bulbs[(u * v + 1) / 2], x + u * r * 0.72, y + 0.01, v * r * 0.72, false);
         });
-        add(g, new THREE.SphereGeometry(0.04, 8, 6), gold, x, 0.98, 0); add(g, new THREE.ConeGeometry(0.02, 0.12, 6), gold, x, 1.06, 0);
+        add(g, new THREE.SphereGeometry(0.04, 8, 6), gold, x, 0.8, 0); add(g, new THREE.ConeGeometry(0.02, 0.12, 6), gold, x, 0.88, 0);
         // lồng đèn trước/sau tháp, rào hoa, trụ đèn ở 2 miệng lối
         for (const z of [-0.2, 0.2]) { const l = add(g, new THREE.SphereGeometry(0.06, 10, 8), lan, x, 0.5, z); l.scale.y = 0.85; add(g, Cy(0.022, 0.022, 0.14, 6), gold, x, 0.5, z); }
         for (const z of [-0.5, 0.5]) { add(g, B(0.12, 0.11, 0.5), hedge, x, 0.055, z); for (let k = 0; k < 5; k++) add(g, new THREE.OctahedronGeometry(0.04), flowers[(k + (s > 0 ? 1 : 0)) % 3], x + (k % 2 ? 0.025 : -0.025), 0.135, z - 0.2 + k * 0.1, false); }
@@ -1876,7 +1875,7 @@ export class Board3D {
       // đồng tiền vàng lỗ vuông xoay chậm
       const sh = new THREE.Shape(); sh.absarc(0, 0, 0.17, 0, Math.PI * 2); const ho = new THREE.Path(); ho.moveTo(-0.05, -0.05); ho.lineTo(-0.05, 0.05); ho.lineTo(0.05, 0.05); ho.lineTo(0.05, -0.05); ho.closePath(); sh.holes.push(ho);
       const coin = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.035, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1, curveSegments: 20 }).translate(0, 0, -0.0175), gold);
-      coin.position.set(g.position.x, top + 0.36, g.position.z); coin.castShadow = true; this.scene.add(coin); coins.push(coin);
+      coin.scale.setScalar(0.72); coin.position.set(g.position.x, 1, g.position.z); coin.userData.y = (top + 0.15) * GATE_H + 0.14; coin.castShadow = true; this.scene.add(coin); coins.push(coin);
     }
     this.scene.add(bakeBuilding(root));
     this.gates = { texIn, texOut, bulbs, coins };
@@ -1885,7 +1884,7 @@ export class Board3D {
     const g = this.gates; if (!g) return;
     g.texIn.offset.y = (g.texIn.offset.y - dt * 0.75) % 1; g.texOut.offset.y = (g.texOut.offset.y - dt * 0.75) % 1;
     const k = Math.sin(time * 5) > 0; g.bulbs[0].emissiveIntensity = k ? 1.4 : 0.35; g.bulbs[1].emissiveIntensity = k ? 0.35 : 1.4;
-    g.coins.forEach((c, i) => { c.rotation.y = time * 1.4 + i; c.position.y = 1.555 + Math.sin(time * 2 + i) * 0.03; });
+    g.coins.forEach((c, i) => { c.rotation.y = time * 1.4 + i; c.position.y = c.userData.y + Math.sin(time * 2 + i) * 0.03; });
   }
 
   updateRiver(dt, time) {
