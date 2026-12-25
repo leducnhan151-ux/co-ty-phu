@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { HALF } from './board3d.js';
 import { bakeBuilding } from './hotels.js';
+import { makeCity } from './city3d.js';
 
 const G = -0.3;                        // mặt bàn gỗ (đồ trang trí đứng trên đó, ngoài mép bàn cờ)
 const mats = new Map();
@@ -181,12 +182,12 @@ export function makeSeason(k, { lite = false } = {}) {
     fx.push(falling('petal', ['#e53935', '#ff7043', '#c62828'], few(45), 0.17, 0.5));
   } else if (k === 2) {
     [[-E - 1.7, -E - 0.8], [E + 1.7, -E - 0.8], [-4.3, -E - 1.8], [4.3, -E - 1.8], [-E - 1.9, 3], [E + 1.8, 0.4]].forEach(([x, z], j) => put(palm(4 + j * 5), x, z, 1.35, j * 1.2));
-    [['#ff5252', -E - 1.2, -0.4], ['#ffd740', -E - 1.7, 0.7], ['#40c4ff', E + 1.3, 3.2], ['#ff80ab', E + 1.6, -2.4], ['#69f0ae', E + 2.1, 4.1]].forEach(([c, x, z], j) => put(umbrella(c, '#ffffff'), x, z, 1.15 + (j % 2) * 0.2));
+    [['#ff5252', -E - 1.2, -0.4], ['#ffd740', -E - 1.7, 0.7], ['#40c4ff', E + 1.3, 3.2], ['#ff80ab', E + 1.6, -2.4], ['#69f0ae', E + 1.75, 4.6]].forEach(([c, x, z], j) => put(umbrella(c, '#ffffff'), x, z, 1.15 + (j % 2) * 0.2));
     const wet = mat('#7fb0c9', { roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.75 });
-    [[-7.6, 1.9, 0.9], [7.7, 1.9, 0.75], [-7.3, -3.2, 0.6], [7.2, -4.2, 0.7], [-2.2, 7.4, 0.8], [3, 7.6, 1]].forEach(([x, z, r]) => { const p = mesh(new THREE.CircleGeometry(r, 22).rotateX(-Math.PI / 2), wet, x, 0.012, z, false); p.scale.z = 0.62; still.add(p); });
+    [[-7.6, 1.9, 0.9], [7.7, 1.9, 0.75], [-7.3, -3.2, 0.6], [7.2, -4.2, 0.7], [-2.2, 7.4, 0.8], [3, 7.6, 1]].forEach(([x, z, r]) => { const p = mesh(new THREE.CircleGeometry(r, 22).rotateX(-Math.PI / 2), wet, x, 0.03, z, false); p.scale.z = 0.62; still.add(p); });
     fx.push(rain(few(420)));
   } else if (k === 3) {
-    const moon = mesh(new THREE.SphereGeometry(1.5, 28, 20), new THREE.MeshBasicMaterial({ color: '#ffe9a3', fog: false }), -6.4, 5.6, -13, false); moon.userData.dyn = true; live.add(moon);
+    const moon = mesh(new THREE.SphereGeometry(2.6, 28, 20), new THREE.MeshBasicMaterial({ color: '#ffe9a3', fog: false }), -13, 14, -34, false); moon.userData.dyn = true; live.add(moon);
     [[-E - 1.6, -E - 0.8], [E + 1.6, -E - 0.8], [-4.4, -E - 1.8], [4.4, -E - 1.8]].forEach(([x, z], j) => put(bamboo(3 + j * 7), x, z, 1.2, j));
     [['#ff3d3d', -E - 1.3, 0.5], ['#ffb300', -E - 1.5, 2.6], ['#ff4fa3', E + 1.3, -1.2], ['#ff3d3d', E + 1.5, 1.2], ['#ffb300', E + 1.3, 3.4], ['#43d17a', -E - 1.5, -2]].forEach(([c, x, z], j) => put(starLantern(c), x, z, 1.25, (x < 0 ? 0.35 : -0.35)));
     st = strands(parts, j => wrap(lantern(['#ff5a36', '#ffc21a', '#ff4fa3'][j % 3], 0.17), 0.28), 7);
@@ -202,10 +203,12 @@ export function makeSeason(k, { lite = false } = {}) {
   for (const [o, x, z] of parts) { o.position.x = x; o.position.z = z; still.add(o); }
   still.position.y = G; g.add(bakeBuilding(still));
   if (st) { g.add(st.wire); st.bulbs.forEach(b => { g.add(bakeBuilding(b)); sway.push(b); }); }
+  const town = makeCity(k, { lite }); g.add(town.group);
   g.add(live); fx.forEach(f => g.add(f.obj));
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (calm) fx.forEach(f => { f.obj.visible = false; });
-  return { ...LOOK[k], group: g, frame(dt, t) {
+  return { ...LOOK[k], group: g, frame(dt, t, camera) {
+    town.frame(dt, camera);
     if (calm) return;
     fx.forEach(f => f.frame(dt, t));
     sway.forEach((b, j) => { b.position.y = Math.sin(t * 1.4 + j * 3) * 0.02; b.position.x = Math.sin(t * 0.9 + j * 2) * 0.02; });

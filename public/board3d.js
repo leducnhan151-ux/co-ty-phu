@@ -2265,7 +2265,7 @@ export class Board3D {
     updatePerfParts(this, dt);
     this.updateGiant(dt);
     this.updateStorm(dt); this.updatePops(dt);
-    if (this.season) this.season.frame(dt, time);
+    if (this.season) this.season.frame(dt, time, this.camera);
     if (this.quakeT != null) {
       // động đất: cả bàn nghiêng lắc, tắt dần
       this.quakeT += dt;
