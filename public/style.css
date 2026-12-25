@@ -368,7 +368,7 @@ body.policeFlash #stage::after { content: ''; position: absolute; inset: 0; poin
 @keyframes jarShake { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 @keyframes jarPop { 0% { transform: scale(1); } 40% { transform: scale(1.45) rotate(-6deg); } 100% { transform: scale(1); } }
 @keyframes jackpot { from { box-shadow: 0 0 0 6px #fdd835, 0 0 30px 10px #ffeb3b; } to { box-shadow: 0 0 0 6px #e53935, 0 0 60px 24px #ff9800; } }
-#creditBox .seizeList button small { display: block; font-size: 11px; color: #666; }
+#creditBox .seizeList { flex-direction: column; align-items: stretch; } #creditBox .seizeList button { font-size: 14px; } #creditBox .seizeList button small { margin-left: auto; font-size: 13px; color: #59645e; text-align: right; }
 
 /* Người đòi nợ thuê, động đất */
 #newsBanner.collector { border-color: #6d4c41; background: linear-gradient(135deg, #fff8e1, #ffe0b2); }
@@ -705,3 +705,42 @@ input[type=number] { appearance: textfield; -moz-appearance: textfield; } input[
 #hudBtns button:disabled, #moreMenu button:disabled { opacity: 1; background: #e6e0cd; color: #6a6552; }
 @media (max-width: 600px) { .lobbyCard #memberList { padding: 6px 2px 5px; } .lobbyCard #memberList .zs { height: 58px; line-height: 58px; } .lobbyCard #memberList b { margin-top: 5px; } .lbMain { gap: 8px; padding-top: 10px; } #zodiacGrid .zp { height: 44px; line-height: 44px; } #sizePick button { min-height: 58px; } }
 #modalBody #endNew { width: 100%; min-height: 52px; font-size: 18px; margin-bottom: 8px; }
+
+/* ---------- Tặng tiền, vay bạn ---------- */
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; } .quick button { padding: 0; font-weight: 700; }
+.tradeGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .tradeGrid input, .tradeGrid select { padding: 8px 6px; }
+#modalBody h5 { font-size: 15px; margin: 12px 0 4px; } .hirePick button { font-size: 13px; }
+.pcard .loan, .pcard .money.neg { color: #b3261e; }
+.mhead[style*="#2e9d4a"] { background: #1f7a38 !important; }
+#newsBanner.dark { --dk: #ffe066; }
+.dbBtns .wide { flex: 1; font-weight: 800; }
+#xdBox .row { display: flex; gap: 8px; } #xdBox .row button { flex: 1; min-height: 48px; }
+#pickBox { max-width: 100%; } #pickBox .chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); } #pickBox .chips button { padding: 0; } #pickBox .chips input { width: 100%; padding: 0 4px; text-align: center; }
+/* ---------- Bản web trên máy tính ---------- */
+@media (min-width: 901px) {
+  #modalBody:not(.full) { max-width: 440px; }
+  .lobbyCard { max-width: 980px; }
+  .lbMain { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; column-gap: 20px; align-items: start; padding: 16px 20px; }
+  .lbMain > * { grid-column: 1; } .lbMain > #settingsBox { grid-column: 2; grid-row: 1 / span 8; }
+  .setList label { min-height: 44px; }
+  .lbFoot { text-align: center; } .lbFoot button { max-width: 460px; }
+}
+/* laptop màn thấp: nhật ký và trò chuyện gộp thành 2 tab để luôn nhìn thấy */
+@media (min-width: 901px) and (max-height: 960px) {
+  #tabs { display: flex; gap: 4px; } #tabs button { flex: 1; background: rgba(255,255,255,.15); color: #fff; } #tabs button.on { background: var(--paper); color: var(--ink); }
+  .tabOff { display: none; } #logPanel h3, #chatPanel h3 { display: none; }
+  #logPanel, #chatPanel { flex: 1 0 150px; min-height: 0; display: flex; flex-direction: column; } #logPanel.tabOff, #chatPanel.tabOff { display: none; }
+  #log, #chat { flex: 1 1 80px; height: auto; min-height: 60px; overflow-y: auto; }
+  .pcard .notes { display: none; } .pcard { padding: 6px 10px; margin-bottom: 5px; } #side { gap: 6px; }
+}
+/* ---------- Điện thoại xoay ngang ---------- */
+@media (max-height: 500px) {
+  #modal { padding: 0; } #modalBody { max-height: 100dvh; } #modalBody.full { height: 100dvh; max-height: none; max-width: 760px; border-radius: 0; }
+  .fHead { padding-top: 0; padding-bottom: 0; } .fHead dl { padding-bottom: 4px; } .fHead dl > div { display: flex; align-items: baseline; gap: 8px; } .fHead button { height: 44px; }
+  .fFoot { padding: 6px 14px; display: flex; align-items: center; gap: 12px; } .fFoot p { flex: 1; margin: 0; text-align: left; } .fFoot button { flex: 1; min-height: 46px; }
+  .fMain { padding: 8px 14px; gap: 8px; } .tCols h4 { padding: 3px 10px; font-size: 14px; } .tCash { display: flex; align-items: center; gap: 8px; padding: 3px 6px; } .tCash span { flex: 1; } .tCash div { flex: 1.4; margin: 0; } .tRow { min-height: 46px; } .fMain .tCols { flex-basis: 0; }
+  .lobbyCard { max-width: none; height: 100dvh; max-height: none; border-radius: 0; } #lobby { padding: 0; } .lbHead, .lbFoot { padding-top: 6px; padding-bottom: 6px; } .lbHead > div { display: flex; align-items: center; gap: 12px; } .lbFoot button { min-height: 46px; }
+  #stage { height: 92vh; } #actions.sheet { padding: 8px; width: min(100%, 700px); } #actions.sheet .cornerMenu:not(.packs):not(.go) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #actions .cornerMenu .cc { min-height: 60px; } #actions .cornerMenu .cc.pack { min-height: 92px; }
+  .bpCards img { height: 44px; } .bpHead { padding: 5px 12px; } .bpCards { padding-top: 6px; }
+}
