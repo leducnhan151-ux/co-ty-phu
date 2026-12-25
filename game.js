@@ -218,6 +218,15 @@ class Game {
     this.resetTimer();
   }
 
+  // Dựng lại ván từ bản lưu (save.js). Đồng hồ đứng ở lúc lưu, resume() thì chạy tiếp, nên không ai mất giờ vì máy chủ tắt
+  static restore({ savedNow, ...data }) {
+    const g = Object.assign(Object.create(Game.prototype), data);
+    g.B = getBoard(g.settings.boardSize);
+    g.now = () => savedNow;
+    g.resume = () => { const off = Date.now() - savedNow; g.now = () => Date.now() - off; delete g.resume; };
+    return g;
+  }
+
   newTurn() { return { phase: 'roll', doubles: 0, extraRoll: false, bonusRoll: false, pending: null, buildTile: null, hold: false, showed: false }; }
   addLog(msg) { this.log.push(msg); if (this.log.length > 100) this.log.shift(); }
   player(id) { return this.players.find(p => p.id === id); }

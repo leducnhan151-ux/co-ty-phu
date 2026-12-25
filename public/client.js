@@ -67,7 +67,7 @@ function saveSession(res) {
 function clearSession() {
   yt.seq = 0; yt.off = 0; yt.form = false; yt.seen = false; $('ytFrame').replaceChildren();
   me = null; S = null;
-  localStorage.removeItem('ctp_session');
+  localStorage.removeItem('ctp_session'); localStorage.removeItem('ctp_save');
   history.replaceState(null, '', location.pathname);
   resetGameView();
 }
@@ -1190,7 +1190,7 @@ function openModal(m) {
     (m.kind === 'tile' && S.game.props[m.i] && S.game.props[m.i].owner === me.id))) holdIfCounting();
   modal = m;
   $('modalBody').classList.toggle('wideModal', m.kind === 'trade' || m.kind === 'stats');
-  $('modalBody').classList.toggle('full', ['trade', 'bank', 'stats'].includes(m.kind));
+  $('modalBody').classList.toggle('full', ['trade', 'bank', 'stats', 'credit'].includes(m.kind));
   if (m.kind === 'tile') tileModal(m.i);
   else if (m.kind === 'bank') bankModal();
   else if (m.kind === 'trade') tradeModal();
@@ -1442,7 +1442,7 @@ function donateModal() {
 }
 
 // Vay tiền bạn bè: xem các khoản nợ, trả sớm, gửi đề nghị vay mới, thuê người đòi nợ
-const hirePick = {};
+const hirePick = {}; let hireOpen = null;
 function creditModal() {
   const g = S.game;
   const mine = playerById(me.id);
@@ -1450,34 +1450,42 @@ function creditModal() {
   if (!mine || mine.bankrupt || g.winner) return closeModal();
   const owe = g.credits.filter(c => c.borrower === me.id);
   const lent = g.credits.filter(c => c.lender === me.id);
-  $('modalBody').innerHTML = `<div class="mhead" style="background:#6d4c41">🤲 Vay tiền bạn bè</div><div class="mcontent">
-    ${owe.length ? `<h5>Bạn đang nợ</h5>${owe.map(c => `<div class="creditRow"><span>${esc(playerById(c.lender).name)}: <b>${money(c.owed)}</b> · hạn vòng ${c.dueRound}</span>
-      <input type="number" min="1" step="10" value="${c.owed}" data-rep="${c.id}"><button class="primary" data-a="repay" data-id="${c.id}" ${mine.money > 0 ? '' : 'disabled'}>Trả</button></div>`).join('')}` : ''}
-    ${owe.filter(c => c.collector).map(c => `<div class="muted collector">${collectorTag(c.collector)}</div>`).join('')}
-    ${lent.length ? `<h5>Bạn cho vay</h5>${lent.map(c => `<div class="creditRow"><span>${esc(playerById(c.borrower).name)} nợ bạn <b>${money(c.owed)}</b> · hạn vòng ${c.dueRound}</span></div>
-      ${c.collector ? `<div class="muted collector">${collectorTag(c.collector)}</div>` : `<div class="hireBox">
-        <div class="muted">🧾 Thuê người đi đòi: theo sát con nợ, cuối mỗi vòng tự thu ${money(Math.max(1, Math.ceil(c.owed / 10)))} (10% tổng nợ). Phí ${money(g.collectorFee)}/vòng, trả trước.</div>
+  const nm = id => esc(playerById(id).name), tabs = [['hoi', 'Hỏi vay', 0], ['no', 'Bạn nợ', owe.length], ['cho', 'Cho vay', lent.length]];
+  const tab = modal.tab || (owe.length ? 'no' : lent.length ? 'cho' : 'hoi'), sy = $('modalBody').querySelector('.fMain')?.scrollTop || 0;
+  modal.tab = tab;
+  const sum = l => l.reduce((x, y) => x + y.owed, 0), canAsk = others.length && !g.creditReq;
+  $('modalBody').innerHTML = `${mHead('🤲 Vay tiền bạn bè', '#6d4c41', `<dl><div><dt>Tiền mặt</dt><dd>${money(mine.money)}</dd></div><div><dt>Bạn nợ</dt><dd>${money(sum(owe))}</dd></div><div><dt>Bạn cho vay</dt><dd>${money(sum(lent))}</dd></div></dl>`)}
+    <div class="fMain">
+    <div class="seg crTabs">${tabs.map(([k, t, n]) => `<button data-a="tab" data-tab="${k}" aria-pressed="${tab === k}">${t}${n ? ` (${n})` : ''}</button>`).join('')}</div>
+    ${tab === 'no' ? owe.map(c => `<div class="crCard"><div class="crTop"><span>Nợ <b>${nm(c.lender)}</b><small>Hạn vòng ${c.dueRound}</small></span><b>${money(c.owed)}</b></div>
+      ${c.collector ? `<div class="collector">${collectorTag(c.collector)}</div>` : ''}
+      <div class="crPay"><input type="number" inputmode="numeric" min="1" step="10" value="${Math.max(0, Math.min(c.owed, mine.money))}" data-rep="${c.id}" aria-label="Số tiền trả (tr)"><button class="primary" data-a="repay" data-id="${c.id}" ${mine.money > 0 ? '' : 'disabled'}>Trả</button></div></div>`).join('') || '<p class="bkNone">Bạn không nợ ai.</p>' : ''}
+    ${tab === 'cho' ? lent.map(c => `<div class="crCard"><div class="crTop"><span><b>${nm(c.borrower)}</b> nợ bạn<small>Hạn vòng ${c.dueRound}</small></span><b>${money(c.owed)}</b></div>
+      ${c.collector ? `<div class="collector">${collectorTag(c.collector)}</div>` : `<details data-hd="${c.id}" ${hireOpen === c.id ? 'open' : ''}><summary>🧾 Thuê người đi đòi</summary>
+        <p>Cuối mỗi vòng tự thu ${money(Math.max(1, Math.ceil(c.owed / 10)))} (10% tổng nợ). Phí ${money(g.collectorFee)}/vòng, trả trước.</p>
         <div class="hirePick">${BOARD.collectors.map((w, k) => `<button data-a="pickW" data-id="${c.id}" data-w="${k}" class="${(hirePick[c.id] ?? 0) === k ? 'on' : ''}" title="${esc(w.lines[0])}"><span>${w.icon}</span>${esc(w.name)}</button>`).join('')}</div>
-        <div class="hireRow"><select data-hr="${c.id}">${[1, 2, 3, 4, 5].map(v => `<option value="${v}">${v} vòng · ${money(v * g.collectorFee)}</option>`).join('')}</select>
-        <button class="gold" data-a="hire" data-id="${c.id}">Thuê đi đòi</button></div></div>`}`).join('')}` : ''}
-    <h5>Hỏi vay mới</h5>
-    <label>Vay của
+        <div class="hireRow"><select data-hr="${c.id}" aria-label="Số vòng thuê">${[1, 2, 3, 4, 5].map(v => `<option value="${v}">${v} vòng · ${money(v * g.collectorFee)}</option>`).join('')}</select>
+        <button class="gold" data-a="hire" data-id="${c.id}">Thuê đi đòi</button></div></details>`}</div>`).join('') || '<p class="bkNone">Bạn chưa cho ai vay.</p>' : ''}
+    ${tab === 'hoi' ? `<label>Vay của
       <select id="crTo">${others.map(o => `<option value="${o.id}">${zEmoji(o.zodiac)} ${esc(o.name)} · có ${money(o.money)}</option>`).join('')}</select></label>
     <div class="tradeGrid">
-      <label>Số tiền (tr)<input id="crAmount" type="number" min="10" step="10" value="200"></label>
+      <label>Số tiền (tr)<input id="crAmount" type="number" inputmode="numeric" min="10" step="10" value="200"></label>
       <label>Lãi<select id="crRate">${[0, 5, 10, 15, 20, 25, 30, 40, 50].map(v => `<option value="${v}" ${v === 10 ? 'selected' : ''}>${v}%</option>`).join('')}</select></label>
       <label>Hạn trả<select id="crRounds">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<option value="${v}" ${v === 3 ? 'selected' : ''}>${v} vòng</option>`).join('')}</select></label>
     </div>
-    <div class="muted" id="crNote"></div>
-    <div class="mbtns"><button class="gold" data-a="send" ${others.length && !g.creditReq ? '' : 'disabled'}>Gửi đề nghị vay</button><button data-close>Đóng</button></div>
-    ${g.creditReq ? '<div class="muted">Đang có một đề nghị vay chờ trả lời, hãy chờ xong.</div>' : ''}</div>`;
+    <div class="bkLines"><div><span>Phải trả</span><b id="crNote"></b></div></div>
+    <p class="muted">Trả sớm được nhưng vẫn tính đủ lãi. Quá hạn không đủ tiền thì người cho vay được lấy 1 ô đất của bạn.</p>` : ''}
+    </div>
+    ${tab === 'hoi' ? `<div class="fFoot">${g.creditReq ? '<p>Đang có một đề nghị vay chờ trả lời, hãy chờ xong.</p>' : ''}<button class="gold" data-a="send" ${canAsk ? '' : 'disabled'}>Gửi đề nghị vay</button></div>` : ''}`;
+  $('modalBody').querySelector('.fMain').scrollTop = sy;
+  $('modalBody').querySelectorAll('[data-hd]').forEach(d => d.addEventListener('toggle', () => { if (d.open) hireOpen = Number(d.dataset.hd); else if (hireOpen === Number(d.dataset.hd)) hireOpen = null; }));
   const note = () => {
     const a = Math.floor(Number($('crAmount').value)) || 0, r = Number($('crRate').value), n = Number($('crRounds').value);
-    $('crNote').textContent = `Đến vòng ${g.round + n} phải trả ${money(a + Math.round(a * r / 100))}. Trả sớm được nhưng vẫn tính đủ lãi. Quá hạn không đủ tiền thì người cho vay được lấy 1 ô đất của bạn.`;
+    $('crNote').textContent = `${money(a + Math.round(a * r / 100))} ở vòng ${g.round + n}`;
   };
-  ['crAmount', 'crRate', 'crRounds'].forEach(id => $(id).addEventListener('input', note));
-  note();
+  if (tab === 'hoi') { ['crAmount', 'crRate', 'crRounds'].forEach(id => $(id).addEventListener('input', note)); note(); }
   wireModal({
+    tab: b => { modal.tab = b.dataset.tab; creditModal(); $('modalBody').querySelector('.fMain').scrollTop = 0; },
     pickW: b => { hirePick[b.dataset.id] = Number(b.dataset.w); creditModal(); },
     hire: b => {
       const id = Number(b.dataset.id);
@@ -1595,14 +1603,22 @@ function statsModal() {
 // ---------------- Socket ----------------
 function rejoin() {
   if (!me) return;
-  socket.emit('join', { code: me.code, token: me.token }, res => {
+  let save = null;   // bản lưu đã mã hoá: máy chủ vừa khởi động lại thì dựng lại ván từ đây
+  try { const v = JSON.parse(localStorage.getItem('ctp_save')); if (v && v.code === me.code) save = v.data; } catch { /* bỏ qua */ }
+  socket.emit('join', { code: me.code, token: me.token, save }, res => {
     if (res.error) { toast(res.error); clearSession(); render(); }
   });
 }
-socket.on('connect', rejoin);
+socket.on('connect', () => { clearTimeout(lostTimer); netBar(''); rejoin(); });
+socket.on('save', v => { if (me && v.code === me.code) try { localStorage.setItem('ctp_save', JSON.stringify(v)); } catch { /* hết chỗ thì thôi */ } });
+// Mất mạng hoặc máy chủ đang khởi động lại: báo để khỏi tưởng bị treo (chớp nhoáng dưới 1 giây thì thôi)
+let lostTimer = null;
+const netBar = t => { $('netBar').textContent = t; $('netBar').classList.toggle('hidden', !t); };
+socket.on('disconnect', () => { clearTimeout(lostTimer); if (me) lostTimer = setTimeout(() => netBar('📶 Mất kết nối, đang nối lại… Ván vẫn được giữ.'), 1000); });
 socket.on('state', s => {
   const prev = S && S.game;
   S = s;
+  netBar(s.hold ? '⏳ Đang khôi phục ván, chờ mọi người vào lại…' : '');
   if (S.game && prev) reactToChanges(prev, S.game);
   render();
   prevGame = S.game;

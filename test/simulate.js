@@ -3,6 +3,7 @@
 // Dùng đồng hồ giả để kiểm tra cả đấu giá, hết giờ lượt và giới hạn thời gian.
 const assert = require('assert');
 const { Game } = require('../game');
+const save = require('../save');
 const { CHANCE, CHEST, HOTEL } = require('../board');
 const BOARD = require('../board');
 const pledgeAll = (g, p) => Object.keys(g.props).map(Number).filter(i => g.props[i].owner === p.id && !g.props[i].mortgaged && !g.isPledged(i));
@@ -25,7 +26,7 @@ const seen = { corner: 0, wheel: 0, xidach: 0, xdSolo: 0, pot: 0, freeBuild: 0, 
 
 for (let gi = 0; gi < GAMES; gi++) {
   let clock = 0;
-  const g = new Game([
+  let g = new Game([
     { id: 'a', name: 'An', color: 'r', zodiac: 0 },
     { id: 'b', name: 'Bình', color: 'g', zodiac: 1 },
     { id: 'c', name: 'Chi', color: 'b', zodiac: 2 },
@@ -50,6 +51,8 @@ for (let gi = 0; gi < GAMES; gi++) {
   while (!g.winner && steps < 6000) {
     steps++;
     clock += 1000;
+    // máy chủ khởi động lại giữa ván: dựng lại từ bản lưu rồi chơi tiếp
+    if (Math.random() < 0.05) { const js = JSON.stringify(g), r = save.unpack(save.pack({ code: 'X', members: [], game: g })); assert(r, 'khôi phục được'); assert.strictEqual(JSON.stringify(r.game), js); g = r.game; g.now = () => clock; delete g.resume; seen.restored = (seen.restored || 0) + 1; }
     // Đôi khi để hết giờ
     if (Math.random() < 0.01) { clock += 61000; if (g.tick()) seen.timeout++; continue; }
 

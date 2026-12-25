@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
+const save = require('./save');
 const { Game, normalizeSettings, DEFAULT_SETTINGS } = require('./game');
 const { TILES, GROUPS, ZODIAC, LEVELS, HOTEL, TOWER_ROUND, PLEDGE_ROUND, BUS_LEVELS, BUS_COST, BUS_MULT, UTIL_LEVELS, UTIL_COST, UTIL_MULT, EVENTS, WHEEL, BADGES, COLLECTORS, SHOW_LEVELS } = require('./board');
 
@@ -19,6 +20,7 @@ const { makeBoard, BOARD_SIZES } = require('./board');
 const { parseYoutube } = require('./youtube');
 const BOARDS = Object.fromEntries(BOARD_SIZES.map(n => { const b = makeBoard(n); return [n, { size: n, tiles: b.tiles, roads: b.roads, groups: b.groups, startMoney: b.startMoney, go: b.go }]; }));
 app.get('/board.json', (_req, res) => res.json({ boards: BOARDS, size: 40, tiles: TILES, groups: GROUPS, zodiac: ZODIAC, levels: LEVELS, hotel: HOTEL, towerRound: TOWER_ROUND, pledgeRound: PLEDGE_ROUND, busLevels: BUS_LEVELS, busCost: BUS_COST, busMult: BUS_MULT, utilLevels: UTIL_LEVELS, utilCost: UTIL_COST, utilMult: UTIL_MULT, events: EVENTS, emotes: EMOTES, wheel: WHEEL, badges: BADGES, collectors: COLLECTORS, showLevels: SHOW_LEVELS, quizPacks: require('./quiz').PACKS }));
+app.get('/health', (_req, res) => res.json({ ok: true, saveKey: save.keySource }));
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -45,12 +47,48 @@ function publicRoom(room) {
     members: room.members.map(m => ({ id: m.id, name: m.name, color: m.color, zodiac: m.zodiac, connected: m.connected })),
     game: room.game ? room.game.toJSON() : null,
     chat: room.chat.slice(-40),
+    hold: !!room.hold,
     // video chung: sec = đang ở giây thứ mấy, để người vào sau xem đúng đoạn
     yt: room.yt ? { seq: room.yt.seq, id: room.yt.id, by: room.yt.by, byId: room.yt.byId, sec: Math.floor(room.yt.start + (Date.now() - room.yt.at) / 1000) } : null,
   };
 }
 
+// ---------- Lưu ván ở máy người chơi (xem save.js) ----------
+const SAVE_EVERY = 1500, HOLD_MS = 20000;
+function sendSave(room) {
+  clearTimeout(room.saveTimer); room.saveTimer = null;
+  room.saveSeq = (room.saveSeq || 0) + 1;
+  try { io.to(room.code).emit('save', { code: room.code, data: save.pack(room) }); } catch (e) { console.error('Không lưu được ván', e.message); }
+}
+// Dựng lại phòng từ bản lưu người chơi gửi. Lúc chờ mọi người vào lại, ai có bản mới hơn thì dùng bản đó
+function restoreRoom(code, token, text) {
+  const cur = rooms.get(code);
+  if (cur && !cur.hold) return cur;
+  const s = text && save.unpack(text);
+  if (!s || s.code !== code || !s.members.some(m => m.token === token) || (cur && s.seq <= cur.restoredSeq)) return cur;
+  const room = cur || { code, saveTimer: null };
+  const { was, ...rest } = { was: s.members.filter(m => m.was).map(m => m.id), hostId: s.hostId, settings: s.settings, chat: s.chat, yt: s.yt, ytSeq: s.ytSeq, game: s.game, saveSeq: s.seq, restoredSeq: s.seq };
+  const old = room.members || [];
+  // giữ nguyên đối tượng của người đang nối (socket của họ đang trỏ vào)
+  room.members = s.members.map(({ was: _w, ...m }) => { const o = old.find(x => x.id === m.id); return o ? Object.assign(o, m, { left: o.connected ? false : m.left }) : { ...m, connected: false }; });
+  old.filter(o => !room.members.includes(o)).forEach(o => io.sockets.sockets.get(o.socketId)?.disconnect());
+  Object.assign(room, rest);
+  room.chat.push({ name: '🎲', color: '#888', text: 'Máy chủ vừa khởi động lại, đã khôi phục phòng từ bản lưu.' });
+  if (room.hold) clearTimeout(room.hold.timer);
+  room.hold = { was, timer: setTimeout(() => release(room), HOLD_MS) };
+  rooms.set(code, room);
+  return room;
+}
+function release(room) {
+  if (!room.hold) return;
+  clearTimeout(room.hold.timer); room.hold = null;
+  if (room.game && room.game.resume) room.game.resume();
+  broadcast(room);
+}
+const HOLD_MSG = 'Đang khôi phục ván, chờ mọi người vào lại nhé';
+
 function broadcast(room) {
+  if (!room.hold && !room.saveTimer) room.saveTimer = setTimeout(() => sendSave(room), SAVE_EVERY);
   const base = publicRoom(room);
   if (!room.game || !room.game.xdHidden()) return io.to(room.code).emit('state', base);
   // Xì dách solo đang chơi: mỗi người chỉ thấy bài mình
@@ -63,7 +101,7 @@ function scheduleCleanup(room) {
   clearTimeout(room.cleanupTimer);
   if (room.members.some(m => m.connected)) return;
   room.cleanupTimer = setTimeout(() => {
-    if (!room.members.some(m => m.connected)) rooms.delete(room.code);
+    if (!room.members.some(m => m.connected)) { clearTimeout(room.saveTimer); rooms.delete(room.code); }
   }, 60 * 60 * 1000); // giữ phòng 1 giờ sau khi mọi người rời đi
 }
 
@@ -91,9 +129,10 @@ io.on('connection', socket => {
     broadcast(r);
   });
 
-  socket.on('join', ({ code, name, token } = {}, cb = () => {}) => {
+  socket.on('join', ({ code, name, token, save: saved } = {}, cb = () => {}) => {
     if (room) return cb({ error: 'Bạn đã ở trong một phòng' });
-    const r = rooms.get(String(code || '').toUpperCase().trim());
+    const key = String(code || '').toUpperCase().trim();
+    const r = token && saved ? restoreRoom(key, token, saved) : rooms.get(key);
     if (!r) return cb({ error: 'Không tìm thấy phòng' });
     // Vào lại (reconnect) bằng token đã lưu
     const old = token && r.members.find(m => m.token === token);
@@ -102,6 +141,7 @@ io.on('connection', socket => {
       if (old.connected && old.socketId !== socket.id) io.sockets.sockets.get(old.socketId)?.disconnect();
       attach(r, old);
       cb({ code: r.code, id: old.id, token: old.token });
+      if (r.hold && r.hold.was.every(id => r.members.find(m => m.id === id)?.connected)) return release(r);
       return broadcast(r);
     }
     if (r.game) return cb({ error: 'Ván đã bắt đầu, không thể vào thêm' });
@@ -120,6 +160,7 @@ io.on('connection', socket => {
 
   socket.on('start', (_d, cb = () => {}) => {
     if (!room) return cb({ error: 'Chưa vào phòng' });
+    if (room.hold) return cb({ error: HOLD_MSG });
     if (room.hostId !== member.id) return cb({ error: 'Chỉ chủ phòng mới bắt đầu được' });
     if (room.game) return cb({ error: 'Ván đã bắt đầu' });
     if (room.members.length < 2) return cb({ error: 'Cần ít nhất 2 người' });
@@ -130,6 +171,7 @@ io.on('connection', socket => {
 
   socket.on('pickZodiac', ({ zodiac } = {}, cb = () => {}) => {
     if (!room) return cb({ error: 'Chưa vào phòng' });
+    if (room.hold) return cb({ error: HOLD_MSG });
     if (room.game) return cb({ error: 'Ván đã bắt đầu' });
     const z = Number(zodiac);
     if (!Number.isInteger(z) || z < 0 || z >= ZODIAC.length) return cb({ error: 'Con giáp không hợp lệ' });
@@ -141,6 +183,7 @@ io.on('connection', socket => {
 
   socket.on('settings', (input = {}, cb = () => {}) => {
     if (!room) return cb({ error: 'Chưa vào phòng' });
+    if (room.hold) return cb({ error: HOLD_MSG });
     if (room.hostId !== member.id) return cb({ error: 'Chỉ chủ phòng mới đổi được cài đặt' });
     if (room.game) return cb({ error: 'Ván đã bắt đầu' });
     room.settings = normalizeSettings(input, room.settings);
@@ -150,6 +193,7 @@ io.on('connection', socket => {
 
   socket.on('action', (a = {}, cb = () => {}) => {
     if (!room || !room.game) return cb({ error: 'Ván chưa bắt đầu' });
+    if (room.hold) return cb({ error: HOLD_MSG });
     const g = room.game;
     let err;
     if (a.type === 'forceSkip') {
@@ -217,7 +261,7 @@ io.on('connection', socket => {
     if (!room.game) {
       room.members = room.members.filter(m => m !== member);
       if (room.hostId === member.id && room.members[0]) room.hostId = room.members[0].id;
-      if (!room.members.length) rooms.delete(room.code);
+      if (!room.members.length) { clearTimeout(room.saveTimer); rooms.delete(room.code); }
       else broadcast(room);
     } else {
       member.connected = false;
@@ -240,9 +284,15 @@ io.on('connection', socket => {
 // Đồng hồ: kết thúc đấu giá, hết giờ lượt, hết thời gian ván
 setInterval(() => {
   for (const room of rooms.values()) {
-    if (!room.game || !room.members.some(m => m.connected)) continue; // tạm dừng khi cả phòng vắng
+    if (!room.game || room.hold || !room.members.some(m => m.connected)) continue; // tạm dừng khi cả phòng vắng
     if (room.game.tick()) broadcast(room);
   }
 }, 500);
 
 server.listen(PORT, () => console.log(`Cờ Tỷ Phú Việt Nam chạy tại http://localhost:${PORT}`));
+
+// Render tắt máy cũ khi cập nhật: gửi bản lưu mới nhất cho mọi người rồi mới tắt
+for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => {
+  for (const room of rooms.values()) if (!room.hold) sendSave(room);
+  setTimeout(() => process.exit(0), 700);
+});
