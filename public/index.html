@@ -22,6 +22,7 @@
   </script>
 </head>
 <body>
+  <main>
   <!-- Màn hình vào phòng -->
   <section id="home" class="screen">
     <div id="home3d" aria-hidden="true"></div>
@@ -30,16 +31,18 @@
       <p class="homeSub">Rủ bạn bè vào chơi qua một đường link. 2–5 người, không cần tài khoản.</p>
       <div class="card homeForm">
         <label for="nameInput">Tên của bạn</label>
-        <input id="nameInput" maxlength="16" placeholder="VD: Minh" autocomplete="nickname">
+        <input id="nameInput" maxlength="16" placeholder="VD: Minh" autocomplete="nickname" aria-describedby="nameInputErr">
+        <p id="nameInputErr" class="fieldErr hidden"></p>
         <button id="createBtn" class="primary big">🎲 Tạo phòng mới</button>
         <div class="joinRow">
-          <input id="codeInput" maxlength="5" placeholder="Mã phòng" aria-label="Mã phòng" autocomplete="off" autocapitalize="characters">
+          <input id="codeInput" maxlength="5" placeholder="Mã phòng" aria-label="Mã phòng" aria-describedby="codeInputErr" autocomplete="off" autocapitalize="characters">
           <button id="joinBtn" class="gold">Vào phòng</button>
         </div>
+        <p id="codeInputErr" class="fieldErr hidden"></p>
       </div>
       <div class="homeMore">
-        <button id="quickRulesBtn" class="ghostBtn">⚡ Luật nhanh 30 giây</button>
-        <button id="installBtn" class="ghostBtn hidden">📲 Cài như app</button>
+        <button id="quickRulesBtn" class="ghost">⚡ Luật nhanh 30 giây</button>
+        <button id="installBtn" class="ghost hidden">📲 Cài như app</button>
       </div>
     </div>
   </section>
@@ -48,24 +51,24 @@
   <section id="lobby" class="screen hidden">
     <div class="card lobbyCard">
       <header class="lbHead">
-        <div><h2>Phòng chờ · mã phòng</h2><div class="code" id="roomCode"></div></div>
+        <div><h1>Phòng chờ · mã phòng</h1><div class="code" id="roomCode"></div></div>
         <button id="copyBtn" class="gold">🔗 Mời bạn</button>
       </header>
       <div class="lbMain">
       <ul id="memberList"></ul>
-      <h3 class="lbTitle">Bàn cờ <span id="sizeNote" class="muted"></span></h3>
-      <div id="sizePick">
+      <h2 class="lbTitle">Bàn cờ <span id="sizeNote" class="muted"></span></h2>
+      <div id="sizePick" role="group" aria-label="Cỡ bàn cờ">
         <button data-size="40"><i class="bd"></i><span><b>40 ô</b><small>Ván nhanh</small></span></button>
         <button data-size="60"><i class="bd in"></i><span><b>60 ô</b><small>Có vòng trong</small></span></button>
       </div>
-      <h3 class="lbTitle">Con giáp của bạn<span id="myZodiac"></span></h3>
-      <div id="zodiacGrid"></div>
+      <h2 class="lbTitle">Con giáp của bạn<span id="myZodiac"></span></h2>
+      <div id="zodiacGrid" role="group" aria-label="Chọn con giáp"></div>
       <details id="settingsBox">
         <summary><span><b>Luật chơi</b><small id="settingsSum"></small></span><em id="settingsNote"></em></summary>
         <div class="setList">
-        <label class="row2"><span>Số xúc xắc</span><select data-set="diceCount">
-            <option value="2">🎲🎲 2 xúc xắc (tung đôi được đi tiếp)</option>
-            <option value="1">🎲 1 xúc xắc (tung ra 6 được đi tiếp)</option>
+        <label class="row2"><span>Số xúc xắc<small>Tung đôi (1 xúc xắc: ra 6) được đi tiếp</small></span><select data-set="diceCount">
+            <option value="2">🎲🎲 2 xúc xắc</option>
+            <option value="1">🎲 1 xúc xắc</option>
           </select></label>
         <label class="row2"><span>Giới hạn ván</span><select data-set="limit">
             <option value="0">Không giới hạn</option>
@@ -105,14 +108,14 @@
         <form id="ytForm" class="hidden"><input id="ytLink" inputmode="url" autocomplete="off" maxlength="500" placeholder="Dán link YouTube" aria-label="Link YouTube"><button class="primary">Mở</button></form>
         <div id="ytFoot" class="hidden"><button id="ytChange" type="button">🎵 Đổi video</button><button id="ytStop" type="button">⏹ Tắt cho cả phòng</button></div>
       </div></div>
-      <button id="leaveBtn" class="link">Rời phòng</button>
       </div>
-      <footer class="lbFoot"><p id="waitText"></p><button id="startBtn" class="primary">Bắt đầu ván</button></footer>
+      <footer class="lbFoot"><button id="leaveBtn">Rời phòng</button><p id="waitText"></p><button id="startBtn" class="primary">Bắt đầu ván</button></footer>
     </div>
   </section>
 
   <!-- Ván chơi -->
   <section id="game" class="screen hidden">
+    <h1 class="srOnly">Ván cờ</h1>
     <div id="stage">
       <div id="three"></div>
       <div id="hudTop">
@@ -120,7 +123,7 @@
           <div id="timerBar" class="hidden"><div id="timerFill"></div><span id="timerText"></span></div>
           <div id="roundText"></div></div>
         <div id="hudChips"><div id="diceText"></div><div id="extraText"></div>
-          <div id="eventText" class="hidden"></div></div>
+          <button id="eventText" type="button" class="hidden"></button></div>
       </div>
       <div id="hudBtns">
         <button id="tradeBtn" title="Trao đổi đất với người khác">🤝<span> Trao đổi</span></button>
@@ -128,18 +131,19 @@
         <button id="creditBtn" title="Vay tiền bạn bè">🤲<span> Vay bạn</span></button>
         <button id="bankBtn" title="Ngân hàng">🏦<span> Ngân hàng</span></button>
         <button id="statsBtn" title="Thống kê ván">📊<span> Thống kê</span></button>
-        <button id="moreBtn" title="Thêm" aria-haspopup="true" aria-expanded="false"><b class="mIcon">☰</b><span> Thêm</span></button>
-        <div id="moreMenu" class="hidden" role="menu">
-          <button class="phoneOnly" data-fwd="tradeBtn" role="menuitem"><i>🤝</i> Trao đổi đất, tiền</button>
-          <button class="phoneOnly" data-fwd="bankBtn" role="menuitem"><i>🏦</i> Ngân hàng</button>
-          <button class="phoneOnly" data-fwd="creditBtn" role="menuitem"><i>🤲</i> Vay bạn bè</button>
-          <button class="phoneOnly" data-fwd="donateBtn" role="menuitem"><i>🎁</i> Tặng tiền</button>
-          <button class="phoneOnly" data-fwd="statsBtn" role="menuitem"><i>📊</i> Thống kê ván</button>
-          <button id="viewBtn" role="menuitem"><i>🎥</i> Về góc nhìn ban đầu</button>
-          <button id="followBtn" role="menuitem"><i>📷</i> Camera theo quân cờ</button>
-          <button id="sfxBtn" role="menuitem"><i>🔊</i> Âm thanh</button>
-          <button id="musicBtn" role="menuitem"><i>🎵</i> Nhạc nền</button>
-          <button id="endGameBtn" role="menuitem" class="hidden"><i>🏁</i> Kết thúc ván (tính tài sản)</button>
+        <button id="moreBtn" title="Thêm" aria-expanded="false" aria-controls="moreMenu"><b class="mIcon">☰</b><span> Thêm</span></button>
+        <div id="moreMenu" class="hidden">
+          <button id="tilesBtn"><i>🗺️</i> Danh sách ô đất</button>
+          <button class="phoneOnly" data-fwd="tradeBtn"><i>🤝</i> Trao đổi đất, tiền</button>
+          <button class="phoneOnly" data-fwd="bankBtn"><i>🏦</i> Ngân hàng</button>
+          <button class="phoneOnly" data-fwd="creditBtn"><i>🤲</i> Vay bạn bè</button>
+          <button class="phoneOnly" data-fwd="donateBtn"><i>🎁</i> Tặng tiền</button>
+          <button class="phoneOnly" data-fwd="statsBtn"><i>📊</i> Thống kê ván</button>
+          <button id="viewBtn"><i>🎥</i> Về góc nhìn ban đầu</button>
+          <button id="followBtn"><i>📷</i> <span>Camera theo quân cờ</span> <em class="sw" aria-hidden="true"></em></button>
+          <button id="sfxBtn"><i>🔊</i> <span>Âm thanh</span> <em class="sw" aria-hidden="true"></em></button>
+          <button id="musicBtn"><i>🎵</i> <span>Nhạc nền</span> <em class="sw" aria-hidden="true"></em></button>
+          <button id="endGameBtn" class="hidden"><i>🏁</i> Kết thúc ván (tính tài sản)</button>
           <div id="brightRow"><i>🔆</i><label for="brightRange">Độ sáng</label><input id="brightRange" type="range" min="60" max="140" step="5" value="100"><button id="brightReset" type="button" title="Về mức chuẩn">100%</button></div>
         </div>
       </div>
@@ -164,66 +168,84 @@
       <div id="players"></div>
       <div id="emoteBar" class="panel" aria-label="Gửi biểu cảm"></div>
       <div id="ytGame"></div>
-      <div id="tabs" role="tablist">
-        <button data-tab="logPanel" class="on" role="tab">Nhật ký</button>
-        <button data-tab="chatPanel" role="tab">Trò chuyện <b id="chatDot" class="hidden">●</b></button>
+      <div id="tabs" role="tablist" aria-label="Nhật ký và trò chuyện">
+        <button data-tab="logPanel" id="tabLog" aria-controls="logPanel" class="on" role="tab">Nhật ký</button>
+        <button data-tab="chatPanel" id="tabChat" aria-controls="chatPanel" role="tab">Trò chuyện <b id="chatDot" class="hidden">●</b></button>
       </div>
-      <div class="panel" id="logPanel">
+      <div class="panel" id="logPanel" role="tabpanel" aria-labelledby="tabLog">
         <h3>Nhật ký</h3>
         <div id="log"></div>
       </div>
-      <div class="panel" id="chatPanel">
+      <div class="panel" id="chatPanel" role="tabpanel" aria-labelledby="tabChat">
         <h3>Trò chuyện</h3>
         <div id="chat"></div>
-        <form id="chatForm"><input id="chatInput" maxlength="200" placeholder="Nhắn gì đó..."><button>Gửi</button></form>
+        <form id="chatForm"><input id="chatInput" maxlength="200" placeholder="Nhắn gì đó..." aria-label="Tin nhắn"><button>Gửi</button></form>
       </div>
       <details class="panel rules">
         <summary>📖 Luật chơi</summary>
+        <details class="ruleGroup" open><summary>Cơ bản</summary>
         <ul>
           <li>Mỗi người bắt đầu với <b>1.500tr</b>. Đi qua Bắt đầu nhận <b>200tr</b> (bàn 40 ô). Bàn 60 ô: tiền khởi đầu 1.700tr, lương 200tr.</li>
           <li><b>🗺️ Bàn 60 ô:</b> vòng ngoài vẫn là bàn 40 ô, thêm vòng trong hình vuông 20 ô quanh sông Sài Gòn, 4 góc là Cơ hội, Khí vận, Du lịch (bay tới ô bất kỳ) và Thuế. Lối vào là thảm xanh, lối ra là thảm đỏ, mũi tên chạy theo hướng đi. <b>Vào:</b> dừng đúng 1 trong 4 bến xe giữa cạnh thì lượt sau tự đi vào; tung đôi mà đi ngang bến thì rẽ vào luôn. <b>Ra:</b> đang ở trong mà đổ đôi thì được ra ở cửa tới (chưa tới cửa thì giữ quyền ra cho lượt sau); không đổ đôi thì phải đi hết 1 vòng 20 ô, ra lại bến đã vào. Vừa ra mà dừng đúng bến thì không phải vào lại.</li>
-          <li><b>🏘️ Giới hạn số nhà (tuỳ chọn):</b> ngân hàng có kho chung 32 nhà + 12 khách sạn (bàn 60 ô: 48 nhà + 18 khách sạn), không phụ thuộc số người chơi. Nhà cấp 4 → Cao ốc mỗi cấp dùng 1 nhà; lên Khách sạn trả 4 nhà về kho và lấy 1 khách sạn. Kho hết thì không ai xây được, chờ có người bán nhà hoặc phá sản. Bán khách sạn mà kho không đủ 4 nhà thì hạ xuống mức kho cho phép. Bến xe, công ty không tính.</li>
           <li>2 xúc xắc: tung đôi được đi tiếp, đôi 3 lần liên tiếp thì vào tù. 1 xúc xắc: tung ra 6 tương tự.</li>
-          <li>Dừng ở đất trống: mua hoặc bỏ qua. Dừng ở đất người khác: trả tiền thuê, rồi có thể <b>mua lại</b> với giá gấp đôi (đất + công trình, trừ Khách sạn).</li>
-          <li><b>Xây dần từng cấp:</b> mua đất xong được xây Nhà cấp 4 hoặc lên thẳng Nhà phố; mỗi lần sau dừng ở đất của mình được nâng thêm 1 cấp: Biệt thự → Cao ốc → Khách sạn.</li>
-          <li><b>🔨 Đấu giá:</b> trong lượt của mình, bấm vào ô đất của bạn → đặt giá sàn → đem ra đấu giá. Người khác trả giá, người trả cao nhất mua (kèm nhà), tiền về bạn. Không ai trả đủ giá sàn thì đất vẫn của bạn.</li>
-          <li><b>🏛️ Ngân hàng đấu giá (từ vòng 40):</b> đạp vô ô trống mà không mua thì ngân hàng đem ô đó ra đấu giá, khởi điểm bằng giá đất. Ai cũng trả giá được, kể cả người vừa bỏ qua. Người trúng được xây ngay tới <b>Biệt thự</b> (tự trả tiền xây). Người bỏ qua nhận <b>20%</b> giá trúng, 80% còn lại vào hũ chung. Người bỏ qua mà tự trúng thì toàn bộ vào hũ. Không ai trả giá thì ô vẫn trống.</li>
-          <li><b>🤝 Trao đổi:</b> trong lượt của mình, đề nghị đổi đất/tiền với người khác.</li>
           <li><b>🎲 Tung xúc xắc:</b> bấm Tung để xúc xắc quay, bấm Dừng (hoặc chờ 5 giây) để ra kết quả.</li>
-          <li><b>🏅 Huy hiệu:</b> đạt thành tích (tậu đất đầu tiên, trùm khu phố, thần bài Xì dách, tù nhân gương mẫu...) thì cả bàn được báo. Chỉ để khoe, xem ở thẻ người chơi và bảng thống kê.</li>
-          <li><b>🎉 Ô góc Lễ hội:</b> chọn 1 trong 4: 🎡 Vòng quay may mắn · 💥 Nổ hũ (thuế, phạt, thua cược dồn vào hũ giữa bàn; đổ 2 xúc xắc, ăn tổng × 2,5% hũ, tối đa 30%) · 🃏 Xì dách: người đứng ở ô mở sới, cược 50–500tr (không quá tiền mặt). Cả bàn được mời vào trong 10 giây, ai vào cũng cược bằng mức đó (phải đủ tiền mặt). Từ 2 người: solo, mỗi người 2 lá úp, tự rút tối đa 5 lá, dưới 16 điểm (non) phải rút; lật bài khi tất cả dằn xong. Hạng: Xì bàng (2 lá A) > Xì dách (A + 10/J/Q/K) > Ngũ linh (5 lá ≤21, ít điểm hơn thắng) > điểm cao; quắc (trên 21) thua. Người cao nhất ăn hết tiền cược trên bàn (không nhân hệ số), bằng nhau chia đều (phần lẻ vào hũ), tất cả quắc thì hoàn tiền. Không ai vào: đánh với Nhà cái (Nhà cái rút tới 17); Xì bàng ×3, Xì dách ×2, Ngũ linh ×2, thường ×1, thắng thì ngân hàng trả, thua thì tiền vào hũ chung. Mỗi lần bấm có 20 giây · 🏔️ Đường lên đỉnh Olympia: chọn gói 40/60/80, 3 câu trắc nghiệm lớp 12 (Toán, Lý, Hóa, Văn, Sử ngẫu nhiên; gói càng cao càng khó; câu lý thuyết và thực tế, không bắt tính), mỗi câu 10 giây. Sai hoặc hết giờ câu 1 → tù 2/3/4 lượt (gói 80 mất thêm 150tr vào hũ), phải ngồi đủ (không nộp tiền, không dùng thẻ, tung đôi cũng không ra). Đúng 1 câu: +100/150/200tr · đúng 2 câu: +200/300/400tr · đúng cả 3: +450/650/700tr và mỗi người mừng quán quân 100/200/300tr.</li>
-          <li><b>🃏 Cơ hội / Khí vận:</b> dừng ở ô thẻ thì chọn <i>Bốc ngay</i> hoặc <i>Để dành</i> (thẻ úp, giữ tối đa 2). Mở thẻ để dành trong lượt mình trước khi tung, mở xong vẫn được tung. Sau 5 lượt chưa mở thì tự mở.</li>
-          <li><b>🔌 Cúp điện</b> (thẻ Cơ hội): chọn 1 ô của đối thủ, ô đó không thu được tiền thuê tới hết 3 vòng sau. <b>🌪️ Bão:</b> một cạnh bàn ngẫu nhiên đang có nhà bị quét, mọi nhà trên cạnh đó hạ 1 cấp (kể cả nhà của bạn), trừ Khách sạn. Tắt được ở phòng chờ.</li>
-          <li><b>🏁 Dừng đúng ô Bắt đầu:</b> chọn tung thêm 1 lần hoặc nâng miễn phí 1 cấp cho 1 thành phố của bạn. Bay tới bằng Du lịch thì không có thưởng này.</li>
-          <li><b>✨ Tân trang:</b> bốc trúng thẻ sửa chữa và mất tiền thì mọi nhà, khách sạn của bạn được trang hoàng đẹp hơn, tối đa 3 bậc. Chỉ đổi hình, tiền thuê giữ nguyên.</li>
-          <li><b>🌸 Mùa:</b> cứ 5 vòng bàn cờ dời sang nơi khác: đường hoa Tết, bãi biển, miền Tây mùa mưa, phố cổ Trung thu, Sài Gòn Giáng sinh. Chỉ đổi cảnh, không đổi luật.</li>
-          <li><b>🤲 Vay bạn:</b> hỏi vay người khác (lãi 0–50%, hạn 1–10 vòng). Đến hạn người cho vay chọn đòi tiền hoặc siết đất; siết đất tính theo giá trị ô, đắt hơn nợ thì phải thối lại, rẻ hơn thì trừ bớt rồi siết tiếp.</li>
-          <li><b>🧾 Thuê người đòi nợ:</b> người cho vay chọn 1 trong 4 nhân vật (Anh Ba Đầu Trọc, Cô Tư Bán Cá, Bà Sáu Cho Vay, Bé Bi) đi theo con nợ, 20tr mỗi vòng, thuê 1–5 vòng, trả trước. Cuối mỗi vòng tự thu 10% tổng nợ, thiếu tiền thì con nợ bị âm và phải tự xoay xở hoặc phá sản. Con nợ mua đất, xây nhà hay nhận tiền thì bị réo đòi (chỉ để vui). Con nợ vào tù: bị chửi, người đòi nợ đứng ngoài tù than vãn, vòng đó không tính và không thu.</li>
-          <li><b>🏦 Ngân hàng:</b> trước hạn trả vay 1 vòng, xe ngân hàng tới nhắc nợ. Đến hạn thì thu tiền, thiếu thì xe cẩu tới siết nhà. Mỗi lần bị siết (ngân hàng hay bạn siết) đều hiện giấy niêm phong ghi rõ ô, giá trị, trừ nợ, thối lại.</li>
-          <li><b>🎭 Cho người đòi nợ diễn:</b> trong lượt của mình (1 lần/lượt), người cho vay đang thuê người đòi nợ chọn mức diễn: Lố 10tr, Rất lố 20tr, Siêu lố 50tr, Cực kỳ lố 80tr. Tiền vào hũ chung, nhân vật diễn 2 lần trước con nợ. Chỉ để vui, không trừ nợ.</li>
-          <li><b>🌋 Động đất</b> (thẻ Cơ hội/Khí vận): quân của mọi người (trừ người ở tù) trượt tới hoặc lùi 1–3 ô, ô mới tới không tính gì.</li>
-          <li><b>🎲 Xúc xắc khổng lồ</b> (khi bật sự kiện mỗi vòng): đầu mỗi vòng 10% có xúc xắc khổng lồ lăn dọc một cạnh bàn, ai đứng ở đó bị đè bẹp, mất 1 lượt.</li>
-          <li><b>🎁 Tặng tiền:</b> lúc nào cũng được, chọn người và số tiền (không quá tiền mặt đang có).</li>
           <li><b>🏆 Thắng nhanh:</b> độc quyền 3 nhóm màu hoặc tất cả thành phố trên 1 cạnh.</li>
-          <li><b>🧧 Sự kiện:</b> đầu mỗi vòng có 1 sự kiện ảnh hưởng cả bàn.</li>
-          <li><b>🏦 Ngân hàng:</b> vay tối đa 50% tài sản ròng, lãi 10% mỗi lần qua Bắt đầu, hạn trả gốc 5 vòng; đến hạn thiếu tiền thì ngân hàng siết đất (thừa thối lại).</li>
-          <li><b>🏨 Tầng khách sạn (từ vòng 100):</b> ô đã có Khách sạn, mỗi lần dừng được nâng thêm 1 tầng, tối đa +4 tầng; mỗi tầng tốn bằng 1 cấp xây và tăng tiền thuê thêm 30% so với Khách sạn. Muốn nâng tầng phải trả lời đúng 1 câu hỏi (10 giây); sai thì không xây, không mất tiền, lượt sau thử lại.</li>
-          <li><b>🎆 Cao ốc trở lên:</b> có người dừng ở là cả tòa nhấp nháy, bắn pháo hoa, cư dân ra nhảy múa ăn mừng.</li>
-          <li><b>🚌 Nâng cấp bến xe:</b> sở hữu từ 2 bến xe thì dừng ở bến của mình được nâng 1 cấp: Bến xe liên tỉnh (100tr, thuê x1.5) → Bến xe khách VIP (150tr, x2) → Trung tâm vận tải (200tr, x3).</li>
-          <li><b>⚡💧🔥 Công ty Điện / Nước / Gas:</b> thuê 4× xúc xắc (có 2 công ty: 10×, cả 3: 20×). Sở hữu từ 2 công ty thì dừng ở công ty của mình được nâng 1 cấp: Nhà máy (100tr, thuê x2) → Tổng công ty (150tr, x4) → Tập đoàn (200tr, x8).</li>
-          <li><b>🔒 Cầm cố khi vay (từ vòng 80):</b> vay ngân hàng phải chọn đất cầm cố có tổng giá trị ≥ số vay. Đất cầm cố bị khoá (không bán, hạ cấp, thế chấp, trao đổi, đấu giá, người khác không mua lại/siết được) tới khi trả hết khoản đó; quá hạn thì ngân hàng siết đúng đất này trước.</li>
-          <li><b>🚫 Không đảo nợ:</b> đang nợ ngân hàng mà vay thêm thì khoản mới có cùng hạn với khoản cũ sớm nhất, nên không thể vay mới trả cũ để kéo dài hạn.</li>
           <li><b>⏭️ Tự kết thúc lượt:</b> đi xong game đếm 3 giây rồi tự chuyển lượt. Bấm "✋ Chờ đã" (hoặc mở Trao đổi/Ngân hàng/ô đất của mình) để dừng đếm.</li>
           <li>Hết giờ lượt: game tự làm thay (tung, bỏ qua, kết thúc). Đang nợ mà hết giờ thì phá sản.</li>
           <li>Hết tiền: hạ cấp nhà, thế chấp hoặc vay để trả nợ, nếu không được thì phá sản.</li>
-        </ul>
+        </ul></details>
+        <details class="ruleGroup"><summary>Đất và nhà</summary>
+        <ul>
+          <li>Dừng ở đất trống: mua hoặc bỏ qua. Dừng ở đất người khác: trả tiền thuê, rồi có thể <b>mua lại</b> với giá gấp đôi (đất + công trình, trừ Khách sạn).</li>
+          <li><b>Xây dần từng cấp:</b> mua đất xong được xây Nhà cấp 4 hoặc lên thẳng Nhà phố; mỗi lần sau dừng ở đất của mình được nâng thêm 1 cấp: Biệt thự → Cao ốc → Khách sạn.</li>
+          <li><b>🏘️ Giới hạn số nhà (tuỳ chọn):</b> ngân hàng có kho chung 32 nhà + 12 khách sạn (bàn 60 ô: 48 nhà + 18 khách sạn), không phụ thuộc số người chơi. Nhà cấp 4 → Cao ốc mỗi cấp dùng 1 nhà; lên Khách sạn trả 4 nhà về kho và lấy 1 khách sạn. Kho hết thì không ai xây được, chờ có người bán nhà hoặc phá sản. Bán khách sạn mà kho không đủ 4 nhà thì hạ xuống mức kho cho phép. Bến xe, công ty không tính.</li>
+          <li><b>🔨 Đấu giá:</b> trong lượt của mình, bấm vào ô đất của bạn → đặt giá sàn → đem ra đấu giá. Người khác trả giá, người trả cao nhất mua (kèm nhà), tiền về bạn. Không ai trả đủ giá sàn thì đất vẫn của bạn.</li>
+          <li><b>🏛️ Ngân hàng đấu giá (từ vòng 40):</b> dừng ở ô trống mà không mua thì ngân hàng đem ô đó ra đấu giá, khởi điểm bằng giá đất. Ai cũng trả giá được, kể cả người vừa bỏ qua. Người trúng được xây ngay tới <b>Biệt thự</b> (tự trả tiền xây). Người bỏ qua nhận <b>20%</b> giá trúng, 80% còn lại vào hũ chung. Người bỏ qua mà tự trúng thì toàn bộ vào hũ. Không ai trả giá thì ô vẫn trống.</li>
+          <li><b>🤝 Trao đổi:</b> trong lượt của mình, đề nghị đổi đất/tiền với người khác.</li>
+          <li><b>🏨 Tầng khách sạn (từ vòng 100):</b> ô đã có Khách sạn, mỗi lần dừng được nâng thêm 1 tầng, tối đa +4 tầng; mỗi tầng tốn bằng 1 cấp xây và tăng tiền thuê thêm 30% so với Khách sạn. Muốn nâng tầng phải trả lời đúng 1 câu hỏi (10 giây); sai thì không xây, không mất tiền, lượt sau thử lại.</li>
+          <li><b>🚌 Nâng cấp bến xe:</b> sở hữu từ 2 bến xe thì dừng ở bến của mình được nâng 1 cấp: Bến xe liên tỉnh (100tr, thuê x1.5) → Bến xe khách VIP (150tr, x2) → Trung tâm vận tải (200tr, x3).</li>
+          <li><b>⚡💧🔥 Công ty Điện / Nước / Gas:</b> thuê 4× xúc xắc (có 2 công ty: 10×, cả 3: 20×). Sở hữu từ 2 công ty thì dừng ở công ty của mình được nâng 1 cấp: Nhà máy (100tr, thuê x2) → Tổng công ty (150tr, x4) → Tập đoàn (200tr, x8).</li>
+        </ul></details>
+        <details class="ruleGroup"><summary>Tiền, vay và nợ</summary>
+        <ul>
+          <li><b>🎁 Tặng tiền:</b> lúc nào cũng được, chọn người và số tiền (không quá tiền mặt đang có).</li>
+          <li><b>🤲 Vay bạn:</b> hỏi vay người khác (lãi 0–50%, hạn 1–10 vòng). Đến hạn người cho vay chọn đòi tiền hoặc siết đất; siết đất tính theo giá trị ô, đắt hơn nợ thì phải thối lại, rẻ hơn thì trừ bớt rồi siết tiếp.</li>
+          <li><b>🧾 Thuê người đòi nợ:</b> người cho vay chọn 1 trong 4 nhân vật (Anh Ba Đầu Trọc, Cô Tư Bán Cá, Bà Sáu Cho Vay, Bé Bi) đi theo con nợ, 20tr mỗi vòng, thuê 1–5 vòng, trả trước. Cuối mỗi vòng tự thu 10% tổng nợ, thiếu tiền thì con nợ bị âm và phải tự xoay xở hoặc phá sản. Con nợ mua đất, xây nhà hay nhận tiền thì bị réo đòi (chỉ để vui). Con nợ vào tù: bị chửi, người đòi nợ đứng ngoài tù than vãn, vòng đó không tính và không thu.</li>
+          <li><b>🎭 Cho người đòi nợ diễn:</b> trong lượt của mình (1 lần/lượt), người cho vay đang thuê người đòi nợ chọn mức diễn: Lố 10tr, Rất lố 20tr, Siêu lố 50tr, Cực kỳ lố 80tr. Tiền vào hũ chung, nhân vật diễn 2 lần trước con nợ. Chỉ để vui, không trừ nợ.</li>
+          <li><b>🏦 Ngân hàng:</b> trước hạn trả vay 1 vòng, xe ngân hàng tới nhắc nợ. Đến hạn thì thu tiền, thiếu thì xe cẩu tới siết nhà. Mỗi lần bị siết (ngân hàng hay bạn siết) đều hiện giấy niêm phong ghi rõ ô, giá trị, trừ nợ, thối lại.</li>
+          <li><b>🏦 Ngân hàng:</b> vay tối đa 50% tài sản ròng, lãi 10% mỗi lần qua Bắt đầu, hạn trả gốc 5 vòng; đến hạn thiếu tiền thì ngân hàng siết đất (thừa thối lại).</li>
+          <li><b>🔒 Cầm cố khi vay (từ vòng 80):</b> vay ngân hàng phải chọn đất cầm cố có tổng giá trị ≥ số vay. Đất cầm cố bị khoá (không bán, hạ cấp, thế chấp, trao đổi, đấu giá, người khác không mua lại/siết được) tới khi trả hết khoản đó; quá hạn thì ngân hàng siết đúng đất này trước.</li>
+          <li><b>🚫 Không đảo nợ:</b> đang nợ ngân hàng mà vay thêm thì khoản mới có cùng hạn với khoản cũ sớm nhất, nên không thể vay mới trả cũ để kéo dài hạn.</li>
+        </ul></details>
+        <details class="ruleGroup"><summary>Ô đặc biệt và thẻ</summary>
+        <ul>
+          <li><b>🏁 Dừng đúng ô Bắt đầu:</b> chọn tung thêm 1 lần hoặc nâng miễn phí 1 cấp cho 1 thành phố của bạn. Bay tới bằng Du lịch thì không có thưởng này.</li>
+          <li><b>🎉 Ô góc Lễ hội:</b> chọn 1 trong 4: 🎡 Vòng quay may mắn · 💥 Nổ hũ (thuế, phạt, thua cược dồn vào hũ giữa bàn; đổ 2 xúc xắc, ăn tổng × 2,5% hũ, tối đa 30%) · 🃏 Xì dách: người đứng ở ô mở sới, cược 50–500tr (không quá tiền mặt). Cả bàn được mời vào trong 10 giây, ai vào cũng cược bằng mức đó (phải đủ tiền mặt). Từ 2 người: solo, mỗi người 2 lá úp, tự rút tối đa 5 lá, dưới 16 điểm (non) phải rút; lật bài khi tất cả dằn xong. Hạng: Xì bàng (2 lá A) > Xì dách (A + 10/J/Q/K) > Ngũ linh (5 lá ≤21, ít điểm hơn thắng) > điểm cao; quắc (trên 21) thua. Người cao nhất ăn hết tiền cược trên bàn (không nhân hệ số), bằng nhau chia đều (phần lẻ vào hũ), tất cả quắc thì hoàn tiền. Không ai vào: đánh với Nhà cái (Nhà cái rút tới 17); Xì bàng ×3, Xì dách ×2, Ngũ linh ×2, thường ×1, thắng thì ngân hàng trả, thua thì tiền vào hũ chung. Mỗi lần bấm có 20 giây · 🏔️ Đường lên đỉnh Olympia: chọn gói 40/60/80, 3 câu trắc nghiệm lớp 12 (Toán, Lý, Hóa, Văn, Sử ngẫu nhiên; gói càng cao càng khó; câu lý thuyết và thực tế, không bắt tính), mỗi câu 10 giây. Sai hoặc hết giờ câu 1 → tù 2/3/4 lượt (gói 80 mất thêm 150tr vào hũ), phải ngồi đủ (không nộp tiền, không dùng thẻ, tung đôi cũng không ra). Đúng 1 câu: +100/150/200tr · đúng 2 câu: +200/300/400tr · đúng cả 3: +450/650/700tr và mỗi người mừng quán quân 100/200/300tr.</li>
+          <li><b>🃏 Cơ hội / Khí vận:</b> dừng ở ô thẻ thì chọn <i>Bốc ngay</i> hoặc <i>Để dành</i> (thẻ úp, giữ tối đa 2). Mở thẻ để dành trong lượt mình trước khi tung, mở xong vẫn được tung. Sau 5 lượt chưa mở thì tự mở.</li>
+          <li><b>🔌 Cúp điện</b> (thẻ Cơ hội): chọn 1 ô của đối thủ, ô đó không thu được tiền thuê tới hết 3 vòng sau. <b>🌪️ Bão:</b> một cạnh bàn ngẫu nhiên đang có nhà bị quét, mọi nhà trên cạnh đó hạ 1 cấp (kể cả nhà của bạn), trừ Khách sạn. Tắt được ở phòng chờ.</li>
+          <li><b>✨ Tân trang:</b> bốc trúng thẻ sửa chữa và mất tiền thì mọi nhà, khách sạn của bạn được trang hoàng đẹp hơn, tối đa 3 bậc. Chỉ đổi hình, tiền thuê giữ nguyên.</li>
+          <li><b>🌋 Động đất</b> (thẻ Cơ hội/Khí vận): quân của mọi người (trừ người ở tù) trượt tới hoặc lùi 1–3 ô, ô mới tới không tính gì.</li>
+        </ul></details>
+        <details class="ruleGroup"><summary>Sự kiện và trang trí</summary>
+        <ul>
+          <li><b>🧧 Sự kiện:</b> đầu mỗi vòng có 1 sự kiện ảnh hưởng cả bàn.</li>
+          <li><b>🎲 Xúc xắc khổng lồ</b> (khi bật sự kiện mỗi vòng): đầu mỗi vòng 10% có xúc xắc khổng lồ lăn dọc một cạnh bàn, ai đứng ở đó bị đè bẹp, mất 1 lượt.</li>
+          <li><b>🌸 Mùa:</b> cứ 5 vòng bàn cờ dời sang nơi khác: đường hoa Tết, bãi biển, miền Tây mùa mưa, phố cổ Trung thu, Sài Gòn Giáng sinh. Chỉ đổi cảnh, không đổi luật.</li>
+          <li><b>🏅 Huy hiệu:</b> đạt thành tích (tậu đất đầu tiên, trùm khu phố, thần bài Xì dách, tù nhân gương mẫu...) thì cả bàn được báo. Chỉ để khoe, xem ở thẻ người chơi và bảng thống kê.</li>
+          <li><b>🎆 Cao ốc trở lên:</b> có người dừng ở là cả tòa nhấp nháy, bắn pháo hoa, cư dân ra nhảy múa ăn mừng.</li>
+        </ul></details>
       </details>
     </aside>
   </section>
 
+  </main>
+
   <!-- Hộp thoại -->
-  <div id="modal" class="hidden"><div class="card" id="modalBody"></div></div>
-  <div id="toast" class="hidden"></div>
+  <div id="modal" class="hidden"><div class="card" id="modalBody" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+  <dialog id="askBox" class="card" aria-labelledby="askMsg"><p id="askMsg"></p><div class="mbtns"><button id="askNo">Huỷ</button><button id="askYes" class="primary"></button></div></dialog>
+  <div id="toast" class="hidden" aria-hidden="true"></div>
+  <!-- Trình đọc màn hình đọc thông báo, lượt và nhật ký từ đây -->
+  <div id="live" class="srOnly" role="log" aria-live="polite" aria-label="Thông báo"></div>
   <div id="netBar" class="hidden" role="status"></div>
 
   <script src="/socket.io/socket.io.js"></script>

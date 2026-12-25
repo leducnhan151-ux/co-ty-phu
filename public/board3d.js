@@ -516,7 +516,8 @@ export class Board3D {
     this.perfParts = [];
     this.floaters = [];        // hiệu ứng bay (biểu cảm, tiền, đồng xu)
     this.prevMoney = null;
-    this.follow = localStorage.getItem('ctp_follow') !== 'off';
+    const follow = localStorage.getItem('ctp_follow');
+    this.follow = follow ? follow === 'on' : !matchMedia('(prefers-reduced-motion: reduce)').matches;   // máy xin giảm chuyển động thì mặc định đứng yên
     this.board = board;
     this.container = container;
     this.onTileClick = onTileClick;
@@ -534,6 +535,7 @@ export class Board3D {
     r.shadowMap.autoUpdate = false;     // bóng chỉ vẽ lại liên tục khi có thứ chuyển động (xem frame)
     this.shadowHot = 2; this.shadowTick = 0;
     container.appendChild(r.domElement);
+    r.domElement.setAttribute('role', 'img'); r.domElement.setAttribute('aria-label', 'Bàn cờ 3D. Xem từng ô bằng bàn phím ở menu Thêm, mục Danh sách ô đất.');
 
     const scene = this.scene = new THREE.Scene();
     // Gom vật thể bị gỡ khỏi scene để giải phóng bộ nhớ GPU (xem gcScene)

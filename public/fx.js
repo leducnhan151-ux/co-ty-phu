@@ -1,7 +1,7 @@
 // Pháo hoa + giấy màu khi có người thắng (canvas 2D phủ toàn màn hình)
 export function fireworks(durationMs = 6000) {
   const cv = document.createElement('canvas');
-  cv.className = 'fxCanvas';
+  cv.className = 'fxCanvas'; cv.setAttribute('aria-hidden', 'true');
   Object.assign(cv.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: 30 });
   document.body.appendChild(cv);
   const ctx = cv.getContext('2d');

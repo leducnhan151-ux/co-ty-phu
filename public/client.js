@@ -3,6 +3,7 @@ import { setupInstall, installSteps } from './install.js';
 import { play, toggleSfx, toggleMusic, soundState } from './sound.js';
 import { fireworks } from './fx.js';
 import { breakdown, noteURL } from './money.js';
+import { toast, toastErr, fieldErr, busy, setSwitch, ask, say, calm, enterLayer, leaveLayer } from './ui.js';
 
 const socket = io();
 const $ = (id) => document.getElementById(id);
@@ -20,16 +21,10 @@ let board3d = null;
 let board3dLoading = false;
 let lastCardSeq = -1, logKey = '', chatKey = '';
 let turnDeadline = null, turnTotal = 1, auctionDeadline = null, autoEndDeadline = null, spinDeadline = null, wheelDeadline = null, stateAt = 0;
-let shownWinner = null;
+let shownWinner = null, turnSaid = '';
 let olyOpen = false, quizDeadline = null, quizKey = '', quizTimer = null, quizLastSeen = '', quizSent = '';
 
 // ---------------- Helpers ----------------
-function toast(msg) {
-  const t = $('toast');
-  t.textContent = msg; t.classList.remove('hidden');
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.add('hidden'), 3000);
-}
 let curScreen = null;
 let homeStop = null, homeTimer = 0;
 // Cảnh 3D màn đầu vào: chỉ chạy khi đang ở màn này (chờ một chút để người đang vào lại ván không phải tải thừa)
@@ -51,9 +46,9 @@ const QUICK = [
 ];
 function quickRules() {
   modal = { kind: 'quick' }; $('modalBody').classList.remove('wideModal');
-  $('modalBody').innerHTML = `<div class="mhead" style="background:#0f5a3f">⚡ Luật nhanh 30 giây</div><div class="mcontent"><ol class="qrules">${QUICK.map(([i, t, d]) => `<li><i>${i}</i><div><b>${t}</b><span>${d}</span></div></li>`).join('')}</ol>
+  $('modalBody').innerHTML = `<div class="mhead" style="background:var(--brand)">⚡ Luật nhanh 30 giây</div><div class="mcontent"><ol class="qrules">${QUICK.map(([i, t, d]) => `<li><i>${i}</i><div><b>${t}</b><span>${d}</span></div></li>`).join('')}</ol>
     <p class="muted">Tới lượt bạn, game luôn hiện nút để bấm. Luật đầy đủ nằm ở mục 📖 Luật chơi trong ván.</p><div class="mbtns"><button class="primary" data-close>Đã hiểu</button></div></div>`;
-  wireModal(); $('modal').classList.remove('hidden');
+  wireModal(); revealModal();
 }
 function show(screen) {
   ['home', 'lobby', 'game'].forEach(s => $(s).classList.toggle('hidden', s !== screen));
@@ -76,15 +71,16 @@ function clearSession() {
 function resetGameView() {
   prevGame = null; shownWinner = null;
   if (board3d) { board3d.renderer.setAnimationLoop(null); board3d.renderer.domElement.remove(); board3d = null; }
-  lastCardSeq = -1; logKey = ''; actionsKey = '';
+  lastCardSeq = -1; logKey = ''; logSeen = null; turnSaid = ''; actionsKey = '';
   wheelUI.seq = null; wheelUI.target = null; wheelUI.done = false; newsSeen = null; newsQueue.length = 0; xdUI.key = ''; xdUI.seq = null;
   $('wheelBox').classList.add('hidden'); if ($('xdBox')) $('xdBox').classList.add('hidden');
   if (modal) closeModal();
+  if ($('askBox').open) $('askBox').close('');
   hideCard(); $('setBox').className = 'hidden'; $('debtBox').classList.add('hidden');
   document.querySelectorAll('canvas.fxCanvas').forEach(c => c.remove());
 }
 function act(type, extra = {}) {
-  socket.emit('action', { type, ...extra }, res => { if (res && res.error) toast(res.error); });
+  socket.emit('action', { type, ...extra }, res => { if (res && res.error) toastErr(res.error); });
 }
 function playerById(id) { return S.game.players.find(p => p.id === id); }
 function memberById(id) { return S.members.find(m => m.id === id); }
@@ -113,7 +109,7 @@ function ensureBoard3D() {
     try {
       board3d = new Board3D($('three'), BOARD, { onTileClick: onTileClick, onStep: () => play('step'), onSfx: name => play(name) });
       board3d.setBrightness(brightness / 100);
-      $('followBtn').classList.toggle('off', !board3d.follow);
+      setSwitch($('followBtn'), board3d.follow);
       if (S && S.game) { board3d.setSeason(S.game.season); board3d.update(S.game, me.id); board3d.setEventFx(S.game.winner ? null : S.game.event); updatePickable(); syncPicking(); }
     } catch (e) {
       console.error(e);
@@ -125,19 +121,22 @@ function ensureBoard3D() {
   }).finally(() => { board3dLoading = false; });
 }
 
-function onTileClick(i) {
+function onTileClick(i, from) {
   const g = S && S.game;
   if (g && isMyTurn()) {
     const pd = g.turn.pending;
     const p = pd && ['travel', 'freeBuild', 'blackout'].includes(pd.kind) && pickableTiles();
-    if (p && p.tiles.includes(i)) { pickTile(i); return; }   // chỉ đánh dấu; bấm nút trong bảng mới đi
+    if (p && p.tiles.includes(i)) { if (from) closeModal(); pickTile(i); return; }   // chỉ đánh dấu; bấm nút trong bảng mới đi
   }
   const o = g && g.raise[me.id] && g.raise[me.id].opts.find(x => x.tile === i);
   if (o) {
-    if (confirm(`${o.act === 'sell' ? `Hạ cấp ${lvName(i, g.props[i].houses)} ở` : 'Thế chấp'} ${BOARD.tiles[i].name}, nhận ${money(o.gain)}?`)) act(o.act, { tile: i });
+    ask(`${o.act === 'sell' ? `Hạ cấp ${lvName(i, g.props[i].houses)} ở` : 'Thế chấp'} ${BOARD.tiles[i].name}, nhận ${money(o.gain)}?`, o.act === 'sell' ? 'Hạ cấp' : 'Thế chấp').then(ok => {
+      const r = S && S.game && S.game.raise[me.id], now = r && r.opts.find(x => x.tile === i);
+      if (ok && now && now.act === o.act) act(o.act, { tile: i });   // trong lúc hỏi có thể đã hết nợ hoặc ô đã đổi
+    });
     return;
   }
-  openModal({ kind: 'tile', i });
+  openModal({ kind: 'tile', i, from });
 }
 
 // Ô chọn được trên bàn: { tiles, labels }. Có labels thì các ô khác tối đi
@@ -184,7 +183,7 @@ function reactToChanges(prev, g) {
 function celebrate(g) {
   if (!g.winner || shownWinner === g.winner) return;
   shownWinner = g.winner;
-  if (prevGame) { play('win'); fireworks(); }
+  if (prevGame) { play('win'); calm.matches || fireworks(); }
   setTimeout(() => S && S.game && S.game.winner && openModal({ kind: 'end' }), prevGame ? 1500 : 0);
 }
 
@@ -247,7 +246,7 @@ function renderLobby() {
   const nOn = document.querySelectorAll('#settingsBox input:checked').length;
   $('settingsSum').textContent = `${nOn} luật bật · ${st.diceCount} xúc xắc · ${st.turnSeconds ? st.turnSeconds + ' giây/lượt' : 'không tính giờ'}`;
   $('settingsNote').textContent = $('settingsBox').open ? 'Thu gọn' : isHost ? 'Chỉnh' : 'Xem';
-  document.querySelectorAll('#sizePick button').forEach(b => { b.classList.toggle('on', +b.dataset.size === (st.boardSize || 40)); b.disabled = !isHost; });
+  document.querySelectorAll('#sizePick button').forEach(b => { const on = +b.dataset.size === (st.boardSize || 40); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = !isHost; });
   $('sizeNote').textContent = isHost ? '' : '(chủ phòng chọn)';
   $('startBtn').classList.toggle('hidden', !isHost);
   $('startBtn').disabled = S.members.length < 2;
@@ -306,7 +305,7 @@ function renderDebt(g, myP) {
   renderDebt.html = html; box.innerHTML = html;
   box.querySelector('[data-d=auto]')?.addEventListener('click', () => act('raiseAuto'));
   box.querySelector('[data-d=bank]').addEventListener('click', () => openModal({ kind: 'bank' }));
-  box.querySelector('[data-d=broke]').addEventListener('click', () => { if (confirm('Bạn chắc chắn muốn phá sản?')) act('bankrupt'); });
+  box.querySelector('[data-d=broke]').addEventListener('click', () => { ask('Bạn chắc chắn muốn phá sản?', 'Phá sản').then(ok => { if (ok && S && S.game && S.game.raise[me.id]) act('bankrupt'); }); });
 }
 
 function hideCard() { clearTimeout(renderHud.cardTimer); $('cardBox').classList.add('hidden'); $('stage').classList.remove('cardOn'); }
@@ -339,7 +338,7 @@ function renderHud() {
   if (ev && evKey !== eventKey) {
     eventKey = evKey;
     $('eventText').innerHTML = `<span class="evIcon">${ev.icon}</span><span class="evBody"> <b>${esc(ev.name)}</b>: ${esc(ev.text)}</span>`;
-    $('eventText').title = `${ev.name}: ${ev.text}`;
+    $('eventText').title = `${ev.name}: ${ev.text}`; $('eventText').setAttribute('aria-label', `Sự kiện: ${ev.name}: ${ev.text}`);
     expandEvent();
   }
   $('endGameBtn').classList.toggle('hidden', S.hostId !== me.id || !!g.winner);
@@ -399,9 +398,10 @@ function renderHud() {
   }
 
   $('turnText').innerHTML = mine
-    ? `${zEmoji(cur.zodiac)} <span style="color:#b3261e">Đến lượt bạn!</span>`
+    ? `${zEmoji(cur.zodiac)} <span style="color:var(--danger-ink)">Đến lượt bạn!</span>`
     : `${zEmoji(cur.zodiac)} Lượt của <span style="color:${inkP(cur.color)}">${esc(cur.name)}</span>${spinDeadline ? ' · đang tung 🎲' : g.turn.phase === 'card' ? ' · đang chọn thẻ 🃏' : ''}`;
 
+  if (turnSaid !== cur.id) { turnSaid = cur.id; if (mine) say('Đến lượt bạn!'); }
   if (mine) {
     const ph = g.turn.phase, pd = g.turn.pending;
     if (ph === 'roll') {
@@ -424,7 +424,7 @@ function renderHud() {
       }
     } else if (ph === 'goBonus') {
       const n = g.pickTiles.length;
-      A.insertAdjacentHTML('beforeend', '<h4 class="shHead">🏁 Đúng ô Bắt đầu: chọn 1 thưởng</h4>');
+      A.insertAdjacentHTML('beforeend', '<h2 class="shHead">🏁 Đúng ô Bắt đầu: chọn 1 thưởng</h2>');
       const grid = document.createElement('div'); grid.className = 'cornerMenu go';
       [['🎲', 'Tung thêm', 'thêm 1 lần nữa', 'roll', false], ['🏗️', 'Nâng 1 cấp', n ? 'miễn phí 1 nhà' : 'chưa có đất', 'build', !n]].forEach(([ic, t, sub, opt, off]) => {
         const b = document.createElement('button'); b.className = 'cc ' + opt; b.disabled = off;
@@ -441,7 +441,7 @@ function renderHud() {
         b.innerHTML = `<i>${icon}</i><span><b>${title}</b><small>${sub}</small></span>`;
         b.addEventListener('click', onClick); grid.appendChild(b);
       };
-      const head = document.createElement('h4'); head.className = 'shHead';
+      const head = document.createElement('h2'); head.className = 'shHead';
       if (!olyOpen) {
         head.textContent = 'Ô Lễ hội: chọn 1 trò';
         card('🎡', 'Vòng quay', '8 ô may rủi', () => act('corner', { opt: 'wheel' }), false, 'wheel');
@@ -534,7 +534,7 @@ function renderAuction(g) {
     const w = playerById(a.bidder);
     if (w.id === me.id) { box.classList.add('hidden'); return; }
     box.className = 'floatPanel';
-    box.innerHTML = `<h4>🔨 <span style="color:${inkP(w.color)}">${pName(w)}</span> trúng ${esc(t.name)}</h4><div class="bidnow">${money(a.bid)}</div><div>Đang chọn xây tới Biệt thự…</div><div class="clock"></div>`;
+    box.innerHTML = `<h2>🔨 <span style="color:${inkP(w.color)}">${pName(w)}</span> trúng ${esc(t.name)}</h2><div class="bidnow">${money(a.bid)}</div><div>Đang chọn xây tới Biệt thự…</div><div class="clock"></div>`;
     box.classList.remove('hidden');
     return;
   }
@@ -545,7 +545,7 @@ function renderAuction(g) {
   // Chưa ai trả: giá sàn, sàn+50, sàn+100. Đã có người trả: +10/+50/+100
   const opts = a.bid ? [10, 50, 100].map(d => [`+${d}`, a.bid + d]) : [[a.bank ? 'Khởi điểm' : 'Giá sàn', a.floor], ['+50', a.floor + 50], ['+100', a.floor + 100]];
   box.className = 'floatPanel';
-  box.innerHTML = `<h4>🔨 ${a.bank ? 'Ngân hàng' : pName(seller)} đấu giá <span style="background:${tileColor(t)};color:${inkOn(tileColor(t))};padding:1px 8px;border-radius:6px">${esc(t.name)}</span>${s.houses ? ` (kèm ${lvName(a.tile, s.houses)})` : ''}</h4>
+  box.innerHTML = `<h2>🔨 ${a.bank ? 'Ngân hàng' : pName(seller)} đấu giá <span style="background:${tileColor(t)};color:${inkOn(tileColor(t))};padding:1px 8px;border-radius:6px">${esc(t.name)}</span>${s.houses ? ` (kèm ${lvName(a.tile, s.houses)})` : ''}</h2>
     <div class="muted">${a.bank ? `${t.type === 'property' ? 'Trúng được xây ngay tới Biệt thự. ' : ''}${by.id === me.id ? 'Bạn' : pName(by)} nhận 20% giá trúng, còn lại vào hũ${by.id === me.id ? '; bạn tự trúng thì không có 20%' : ''}` : `Giá sàn ${money(a.floor)} · tiền về người bán`}</div>
     <div class="bidnow">${a.bid ? money(a.bid) : 'Chưa ai trả giá'}</div>
     <div>${leader ? `Đang dẫn: <b style="color:${inkP(leader.color)}">${pName(leader)}</b>` : `Trả từ ${money(a.floor)} trở lên`}</div>
@@ -573,7 +573,7 @@ function renderTrade(g) {
   let btns = '';
   if (tr.to === me.id) btns = '<button class="primary" data-t="tradeAccept">✅ Đồng ý</button><button data-t="tradeDecline">❌ Từ chối</button>';
   else if (tr.from === me.id) btns = `<span class="muted">Đang chờ ${esc(to.name)} trả lời…</span><button data-t="tradeCancel">Huỷ đề nghị</button>`;
-  box.innerHTML = `<h4>🤝 ${pName(from)} đề nghị trao đổi với ${pName(to)}</h4>
+  box.innerHTML = `<h2>🤝 ${pName(from)} đề nghị trao đổi với ${pName(to)}</h2>
     <div class="cols"><div><b>${esc(from.name)} đưa:</b><br>${tradeDesc(tr.give.money, tr.give.tiles)}</div>
       <div><b>${esc(to.name)} đưa:</b><br>${tradeDesc(tr.get.money, tr.get.tiles)}</div></div>
     <div class="mbtns">${btns}</div>`;
@@ -596,20 +596,20 @@ function renderCredit(g) {
     let btns = '';
     if (r.lender === me.id) btns = `<button class="primary" data-c="creditAccept" ${l.money < r.amount ? 'disabled' : ''}>✅ Cho vay</button><button data-c="creditDecline">❌ Từ chối</button>`;
     else if (r.borrower === me.id) btns = `<span class="muted">Đang chờ ${esc(l.name)} trả lời…</span><button data-c="creditCancel">Huỷ</button>`;
-    html += `<h4>🤲 ${pName(b)} hỏi vay ${pName(l)}</h4>
+    html += `<h2>🤲 ${pName(b)} hỏi vay ${pName(l)}</h2>
       <div class="cterms"><b>${money(r.amount)}</b> · lãi ${r.rate}% · hạn ${r.rounds} vòng<br>
       <span class="muted">Đến vòng ${g.round + r.rounds} trả ${money(owed)}. Đến hạn, người cho vay chọn đòi tiền hoặc siết đất (tính theo giá trị ô, thừa thì thối lại).</span></div>
       <div class="mbtns">${btns}</div>`;
   }
   if (z && z.stage === 'choose') {
     const b = playerById(z.borrower);
-    html += `<h4>⏰ ${pName(b)} đến hạn trả bạn ${money(z.remaining)}</h4>
+    html += `<h2>⏰ ${pName(b)} đến hạn trả bạn ${money(z.remaining)}</h2>
       <div class="muted">${esc(b.name)} đang có ${money(b.money)} tiền mặt. Bạn muốn đòi tiền hay siết đất? <span class="seizeClock"></span></div>
       <div class="mbtns"><button class="primary" data-due="demand">💵 Đòi tiền</button><button class="gold" data-due="seize">🏚️ Siết đất</button></div>`;
   } else if (z) {
     const b = playerById(z.borrower), l = playerById(me.id);
     const tiles = Object.keys(g.props).map(Number).filter(i => g.props[i].owner === z.borrower && !(g.auction && g.auction.tile === i) && !isPledged(i));
-    html += `<h4>🏚️ Siết đất của ${pName(b)} · còn nợ bạn ${money(z.remaining)}</h4>
+    html += `<h2>🏚️ Siết đất của ${pName(b)} · còn nợ bạn ${money(z.remaining)}</h2>
       <div class="muted">Ô đáng giá hơn số nợ thì bạn thối lại phần dư, rẻ hơn thì trừ bớt nợ rồi chọn tiếp. <span class="seizeClock"></span></div>
       <div class="seizeList">${tiles.map(i => {
         const t = BOARD.tiles[i], s = g.props[i], v = tileValue(i), change = Math.max(0, v - z.remaining);
@@ -620,7 +620,7 @@ function renderCredit(g) {
       <div class="mbtns"><button data-due="demand">💵 Thôi, đòi tiền phần còn lại</button></div>`;
   } else if (zb) {
     const l = playerById(zb.lender);
-    html += `<h4>⏰ Đến hạn trả ${pName(l)} ${money(zb.remaining)}</h4>
+    html += `<h2>⏰ Đến hạn trả ${pName(l)} ${money(zb.remaining)}</h2>
       <div class="muted">${esc(l.name)} đang ${zb.stage === 'choose' ? 'quyết định đòi tiền hay siết đất' : 'chọn ô đất của bạn để siết'}…</div>`;
   }
   box.innerHTML = html;
@@ -694,7 +694,7 @@ function renderBetForm(box, cur) {
   box.innerHTML = `<b>🃏 Mở sới Xì dách: cược 50–500tr</b>
     <div class="muted">Cả bàn được mời vào, ai cao điểm nhất ăn hết tiền cược. Không ai vào thì đánh với Nhà cái (Xì bàng ×3 · Xì dách ×2 · Ngũ linh ×2).</div>
     <div class="row chips">${[50, 100, 200, 500].map(v => `<button data-v="${v}" ${v > cur.money ? 'disabled' : ''}>${v}tr</button>`).join('')}
-      <input id="betAmt" type="number" min="50" max="${max}" step="10" value="${prev}"></div>
+      <input id="betAmt" aria-label="Tiền cược (tr)" type="number" min="50" max="${max}" step="10" value="${prev}"></div>
     <div class="row"><button class="gold big" id="betGo">🃏 Mở sới</button><button id="pickSkip">Bỏ qua</button></div>`;
   box.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => { $('betAmt').value = b.dataset.v; }));
   $('betGo').addEventListener('click', () => act('xdBet', { amount: Math.floor(Number($('betAmt').value)) }));
@@ -939,9 +939,9 @@ function xdCard(c, delay) {
 }
 function renderXd(g) {
   let box = $('xdBox');
-  if (!box) { box = document.createElement('div'); box.id = 'xdBox'; box.className = 'hidden'; document.body.appendChild(box); }
+  if (!box) { box = document.createElement('div'); box.id = 'xdBox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Xì dách'); box.className = 'hidden'; document.body.appendChild(box); }
   const z = g && g.xd;
-  if (!z) { box.classList.add('hidden'); return; }
+  if (!z) { leaveLayer(box); box.classList.add('hidden'); return; }
   if (z.stage === 'done' && z.seq !== xdUI.seq && !prevGame) { xdUI.seq = z.seq; xdUI.key = `${z.seq}:done`; return; }   // vừa vào lại trang: không chiếu lại ván cũ
   const key = z.stage === 'done' ? `${z.seq}:done` : JSON.stringify([z.seq, z.stage, z.answers, z.hands.map(h => [h.n, h.done])]);
   const mh = z.hands.find(h => h.id === me.id);
@@ -987,7 +987,7 @@ function renderXd(g) {
       xdUI.hide = setTimeout(() => {
         const f = box.querySelector('.xfoot'); if (f) f.innerHTML = res;
         play(!meIn ? 'card' : iWon ? 'coin' : 'pay');
-        xdUI.hide = setTimeout(() => box.classList.add('hidden'), 4000);
+        xdUI.hide = setTimeout(() => { leaveLayer(box); box.classList.add('hidden'); }, 4000);
       }, flips * 350 + 500);
     } else if (mh && !mh.done) {
       foot = `<div class="row"><button class="gold big" id="xdHit" ${mh.n >= 5 ? 'disabled' : ''}>🂠 Rút</button><button class="primary big" id="xdStand" ${mh.hand.pts < 16 ? 'disabled' : ''}>✋ Dằn</button></div>
@@ -998,7 +998,7 @@ function renderXd(g) {
   const title = z.stage === 'invite' ? 'MỜI VÀO SỚI' : z.mode === 'solo' ? `SOLO ${z.hands.length} NGƯỜI · ${money(z.pot)}` : `${esc(host.name)} vs NHÀ CÁI · ${money(z.bet)}`;
   box.innerHTML = `<div class="xt"><div class="xhead">🃏 XÌ DÁCH · ${title}</div>${body}
     <div class="xfoot">${foot}${bar ? '<div class="qzBar"><i></i><span></span></div>' : ''}</div></div>`;
-  box.classList.remove('hidden');
+  if (box.classList.contains('hidden')) { box.classList.remove('hidden'); if (z.host === me.id || z.invited.includes(me.id)) enterLayer(box); }
   if (flips) play('card');
   const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', e => { e.target.disabled = true; f(); }); };
   on('xdYes', () => act('xdJoin', { yes: true })); on('xdNo', () => act('xdJoin', { yes: false }));
@@ -1130,12 +1130,20 @@ function renderBuildBox(g, cur, mine) {
     else if (b.classList.contains('bpGo')) act(v.kind === 'buy' ? 'buy' : v.kind === 'buyout' ? 'buyout' : 'buildTo', v.kind === 'buyout' ? {} : { tile: v.tile, level: bp.sel });
   }); }
 
+let logSeen = null;
 function renderLog() {
   const g = S.game;
   const el = $('log');
   const key = g.log.length + g.log[g.log.length - 1];
   if (key === logKey) return;
   logKey = key;
+  // đọc các dòng mới; vừa vào ván (chưa có dòng cũ) thì không đọc lại cả nhật ký
+  if (logSeen) {
+    const same = i => g.log[i] === logSeen[logSeen.length - 1] && (i === 0 || logSeen.length < 2 || g.log[i - 1] === logSeen[logSeen.length - 2]);
+    let i = g.log.length - 1; while (i >= 0 && !same(i)) i--;
+    g.log.slice(i + 1).slice(-6).forEach(say);
+  }
+  logSeen = g.log.slice(-2);
   el.innerHTML = g.log.map(l => `<div>${esc(l)}</div>`).join('');
   el.scrollTop = el.scrollHeight;
 }
@@ -1192,7 +1200,8 @@ function openModal(m) {
     (m.kind === 'tile' && S.game.props[m.i] && S.game.props[m.i].owner === me.id))) holdIfCounting();
   modal = m;
   $('modalBody').classList.toggle('wideModal', m.kind === 'trade' || m.kind === 'stats');
-  $('modalBody').classList.toggle('full', ['trade', 'bank', 'stats', 'credit'].includes(m.kind));
+  $('modalBody').classList.toggle('full', ['trade', 'bank', 'stats', 'credit', 'tiles'].includes(m.kind));
+  const scroller = () => $('modalBody').querySelector('.fMain') || $('modalBody'), top = fresh ? 0 : scroller().scrollTop;
   if (m.kind === 'tile') tileModal(m.i);
   else if (m.kind === 'bank') bankModal();
   else if (m.kind === 'trade') tradeModal();
@@ -1201,16 +1210,60 @@ function openModal(m) {
   else if (m.kind === 'stats') statsModal();
   else if (m.kind === 'end') endModal();
   else if (m.kind === 'show') showModal();
-  $('modal').classList.remove('hidden');
+  else if (m.kind === 'tiles') tilesModal();
+  if (!modal) return;   // hộp thoại tự đóng vì không còn dùng được
+  revealModal(); scroller().scrollTop = top;
 }
 const mHead = (title, color, extra = '') => `<div class="fHead" style="background:${color}"><div><h3>${title}</h3><button data-close aria-label="Đóng">✕</button></div>${extra}</div>`;
-function closeModal() { modal = null; $('modal').classList.add('hidden'); }
+let modalOpener = null;
+const SCREENS = ['home', 'lobby', 'game'];
+// Hiện hộp thoại: khoá phần phía sau, đưa focus vào hộp; đóng thì trả focus về nút đã mở
+function revealModal() {
+  const body = $('modalBody'), h = body.querySelector('.fHead h3, .mhead, h2');
+  body.setAttribute('aria-label', h ? h.textContent : 'Hộp thoại');
+  if (!$('modal').classList.contains('hidden')) return;
+  modalOpener = document.activeElement;
+  $('modal').classList.remove('hidden');
+  SCREENS.forEach(id => { $(id).inert = true; });
+  body.focus({ preventScroll: true });
+}
+function closeModal() {
+  modal = null;
+  if ($('modal').classList.contains('hidden')) return;
+  $('modal').classList.add('hidden');
+  SCREENS.forEach(id => { $(id).inert = false; });
+  const back = [modalOpener, $('moreBtn')].find(e => e && e !== document.body && e.isConnected && !e.disabled && e.getClientRects().length);
+  if (back) back.focus({ preventScroll: true });
+  modalOpener = null;
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || $('askBox').open || ['quizBox', 'xdBox'].some(id => $(id) && !$(id).classList.contains('hidden'))) return;
+  if (modal) closeModal();
+  else if (!$('moreMenu').classList.contains('hidden')) setMore(false);
+  else if (!$('cardBox').classList.contains('hidden')) hideCard();
+});
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 
 function wireModal(handlers = {}) {
   const body = $('modalBody');
   body.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => handlers[b.dataset.a](b)));
   body.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModal));
+}
+
+// Danh sách mọi ô: xem và quản lý đất không cần bấm trên bàn 3D
+function tilesModal() {
+  const g = S.game, f = modal.f || 'all', mineN = Object.values(g.props).filter(p => p.owner === me.id).length;
+  const raise = g.raise[me.id], rows = BOARD.tiles.map((t, i) => [t, i, g.props[i]])
+    .filter(([, , p]) => f === 'all' || (p && (f === 'mine' ? p.owner === me.id : !p.owner)));
+  $('modalBody').innerHTML = `${mHead('🗺️ Danh sách ô đất', 'var(--brand)')}<div class="fMain">
+    <div class="seg crTabs">${[['all', 'Tất cả'], ['mine', `Của bạn (${mineN})`], ['free', 'Chưa có chủ']].map(([k, t]) => `<button data-a="tab" data-tab="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>
+    <ul class="tileList">${rows.map(([t, i, p]) => {
+    const owner = p && p.owner && playerById(p.owner), here = g.players.filter(x => x.pos === i && !x.bankrupt), o = raise && raise.opts.find(x => x.tile === i);
+    const sub = !p ? '' : owner ? `Chủ: ${esc(owner.name)}${p.houses ? ` · ${lvName(i, p.houses)}` : ''}${p.mortgaged ? ' · đang thế chấp' : ''}` : 'Chưa có chủ';
+    return `<li><button data-a="tile" data-i="${i}"><i style="background:${tileColor(t)}"></i><span><b>${esc(t.name)}</b><small>${[sub, here.length && `📍 ${here.map(x => esc(x.name)).join(', ')}`].filter(Boolean).join(' · ')}</small></span>
+      <strong>${o ? `Bán được +${money(o.gain)}` : t.price ? money(t.price) : ''}</strong></button></li>`;
+  }).join('') || '<li class="tNone">Chưa có ô nào</li>'}</ul></div>`;
+  wireModal({ tab: b => openModal({ kind: 'tiles', f: b.dataset.tab }), tile: b => onTileClick(Number(b.dataset.i), f) });
 }
 
 function tileModal(i) {
@@ -1254,9 +1307,9 @@ function tileModal(i) {
 
   if (s) {
     const owner = s.owner ? playerById(s.owner) : null;
-    html += `<div style="margin-top:6px">Chủ sở hữu: <b style="color:${owner ? inkP(owner.color) : 'inherit'}">${owner ? pName(owner) : 'Chưa có'}</b>${s.mortgaged ? ' · <span style="color:#a00">đang thế chấp</span>' : ''}</div>`;
+    html += `<div style="margin-top:6px">Chủ sở hữu: <b style="color:${owner ? inkP(owner.color) : 'inherit'}">${owner ? pName(owner) : 'Chưa có'}</b>${s.mortgaged ? ' · <span style="color:var(--danger-ink)">đang thế chấp</span>' : ''}</div>`;
     if (s.houses) html += `<div>Công trình: <b>${lvName(i, s.houses)}</b>${s.reno ? ` · ✨ Đã tân trang bậc ${s.reno}/3` : ''}</div>`;
-    if (isPledged(i)) html += '<div style="color:#1f4fb5;font-weight:700">🔒 Đang cầm cố cho ngân hàng: không bán, hạ cấp, thế chấp, trao đổi hay đấu giá được tới khi trả hết khoản vay</div>';
+    if (isPledged(i)) html += '<div style="color:var(--info);font-weight:700">🔒 Đang cầm cố cho ngân hàng: không bán, hạ cấp, thế chấp, trao đổi hay đấu giá được tới khi trả hết khoản vay</div>';
     if (g.tileRent[i]) html += `<div class="muted">Đã thu được: ${money(g.tileRent[i])} tiền thuê</div>`;
     html += `<div class="muted">Giá trị thế chấp: ${money(t.price / 2)}</div>`;
     if (owner && owner.id === me.id && !g.winner) {
@@ -1281,14 +1334,15 @@ function tileModal(i) {
       html += '</div>';
     }
   }
-  html += '<div class="mbtns"><button data-close>Đóng</button></div></div>';
+  html += `<div class="mbtns">${modal.from ? '<button data-a="back">‹ Danh sách ô</button>' : ''}<button data-close>Đóng</button></div></div>`;
   $('modalBody').innerHTML = html;
   wireModal({
+    back: () => openModal({ kind: 'tiles', f: modal.from }),
     sell: () => act('sell', { tile: i }),
     mortgage: () => act('mortgage', { tile: i }),
     unmortgage: () => act('unmortgage', { tile: i }),
     auction: () => socket.emit('action', { type: 'auctionStart', tile: i, floor: Math.floor(Number($('floorInput').value)) },
-      res => { if (res && res.error) toast(res.error); else closeModal(); }),
+      res => { if (res && res.error) toastErr(res.error); else closeModal(); }),
   });
 }
 
@@ -1312,7 +1366,7 @@ function bankModal() {
   if (modal.amt == null) modal.amt = vay ? 500 : max;
   modal.amt = Math.max(0, Math.min(max, modal.amt));
   const due = loans.length ? loans[0].due : g.round + 5;
-  $('modalBody').innerHTML = `${mHead('🏦 Ngân hàng Sài Gòn', '#1f4fb5', `<dl><div><dt>Tiền mặt</dt><dd>${money(p.money)}</dd></div><div><dt>Đang nợ</dt><dd>${money(p.loan)}</dd></div><div><dt>Vay thêm được</dt><dd>${money(p.maxBorrow)}</dd></div></dl>`)}
+  $('modalBody').innerHTML = `${mHead('🏦 Ngân hàng Sài Gòn', 'var(--info)', `<dl><div><dt>Tiền mặt</dt><dd>${money(p.money)}</dd></div><div><dt>Đang nợ</dt><dd>${money(p.loan)}</dd></div><div><dt>Vay thêm được</dt><dd>${money(p.maxBorrow)}</dd></div></dl>`)}
     <div class="fMain">
       <div class="seg"><button data-tab="vay" aria-pressed="${vay}">Vay tiền</button><button data-tab="tra" aria-pressed="${!vay}">Trả nợ</button></div>
       ${max > 0 ? `<div class="bkAmt"><button data-st="-50" aria-label="Bớt 50tr">−</button><label><input id="bankAmount" type="number" inputmode="numeric" min="0" max="${max}" aria-label="Số tiền (tr)"><span>tr</span></label><button data-st="50" aria-label="Thêm 50tr">+</button></div>
@@ -1386,7 +1440,7 @@ function tradeModal() {
       return `<label class="tRow"><i style="background:${tileColor(t)}"></i><span><b>${esc(t.name)}</b><small>${sub}</small></span><input type="checkbox" name="${name}" value="${i}" ${lock ? 'disabled' : ''}></label>`;
     }).join('');
   };
-  $('modalBody').innerHTML = `${mHead('🤝 Đề nghị trao đổi', '#1565c0')}
+  $('modalBody').innerHTML = `${mHead('🤝 Đề nghị trao đổi', 'var(--info)')}
     <div class="fMain tradeMain">
       <label class="tTo">Đổi với <select id="tradeTo">${others.map(o => `<option value="${o.id}" ${o.id === sel ? 'selected' : ''}>${zEmoji(o.zodiac)} ${esc(o.name)} · có ${money(o.money)}</option>`).join('')}</select></label>
       <div class="tCols">${sides.map(([p, title, k]) => `<section class="${k}"><h4>${title}</h4><div class="tList">${list(p.id, k)}</div>
@@ -1411,7 +1465,7 @@ function tradeModal() {
       socket.emit('action', {
         type: 'tradePropose', to: sel,
         giveTiles: checked('give'), getTiles: checked('get'), giveMoney: cash('give'), getMoney: cash('get'),
-      }, res => { if (res.error) toast(res.error); else closeModal(); });
+      }, res => { if (res.error) toastErr(res.error); else closeModal(); });
     },
   });
 }
@@ -1423,7 +1477,7 @@ function donateModal() {
   const others = g.players.filter(p => !p.bankrupt && p.id !== me.id);
   if (!mine || mine.bankrupt || !others.length || g.winner) return closeModal();
   const can = mine.money > 0;
-  $('modalBody').innerHTML = `<div class="mhead" style="background:#2e9d4a">🎁 Tặng tiền</div><div class="mcontent">
+  $('modalBody').innerHTML = `<div class="mhead" style="background:var(--success)">🎁 Tặng tiền</div><div class="mcontent">
     <label>Tặng cho
       <select id="donateTo">${others.map(o => `<option value="${o.id}">${zEmoji(o.zodiac)} ${esc(o.name)} · đang có ${money(o.money)}</option>`).join('')}</select></label>
     <label>Số tiền (tr) · bạn có ${money(mine.money)}<input id="donateAmount" type="number" min="1" step="10" value="50"></label>
@@ -1436,7 +1490,7 @@ function donateModal() {
     send: () => {
       const to = $('donateTo').value, amount = Math.floor(Number($('donateAmount').value));
       socket.emit('action', { type: 'donate', to, amount }, res => {
-        if (res && res.error) toast(res.error);
+        if (res && res.error) toastErr(res.error);
         else { closeModal(); toast(`Đã tặng ${playerById(to).name} ${money(amount)}`); }
       });
     },
@@ -1456,7 +1510,7 @@ function creditModal() {
   const tab = modal.tab || (owe.length ? 'no' : lent.length ? 'cho' : 'hoi'), sy = $('modalBody').querySelector('.fMain')?.scrollTop || 0;
   modal.tab = tab;
   const sum = l => l.reduce((x, y) => x + y.owed, 0), canAsk = others.length && !g.creditReq;
-  $('modalBody').innerHTML = `${mHead('🤲 Vay tiền bạn bè', '#6d4c41', `<dl><div><dt>Tiền mặt</dt><dd>${money(mine.money)}</dd></div><div><dt>Bạn nợ</dt><dd>${money(sum(owe))}</dd></div><div><dt>Bạn cho vay</dt><dd>${money(sum(lent))}</dd></div></dl>`)}
+  $('modalBody').innerHTML = `${mHead('🤲 Vay tiền bạn bè', 'var(--brown)', `<dl><div><dt>Tiền mặt</dt><dd>${money(mine.money)}</dd></div><div><dt>Bạn nợ</dt><dd>${money(sum(owe))}</dd></div><div><dt>Bạn cho vay</dt><dd>${money(sum(lent))}</dd></div></dl>`)}
     <div class="fMain">
     <div class="seg crTabs">${tabs.map(([k, t, n]) => `<button data-a="tab" data-tab="${k}" aria-pressed="${tab === k}">${t}${n ? ` (${n})` : ''}</button>`).join('')}</div>
     ${tab === 'no' ? owe.map(c => `<div class="crCard"><div class="crTop"><span>Nợ <b>${nm(c.lender)}</b><small>Hạn vòng ${c.dueRound}</small></span><b>${money(c.owed)}</b></div>
@@ -1492,7 +1546,7 @@ function creditModal() {
     hire: b => {
       const id = Number(b.dataset.id);
       socket.emit('action', { type: 'collectorHire', id, who: hirePick[id] ?? 0, rounds: Number(document.querySelector(`[data-hr="${id}"]`).value) },
-        res => { if (res && res.error) toast(res.error); else setTimeout(() => modal && modal.kind === 'credit' && creditModal(), 300); });
+        res => { if (res && res.error) toastErr(res.error); else setTimeout(() => modal && modal.kind === 'credit' && creditModal(), 300); });
     },
     repay: b => {
       const id = Number(b.dataset.id);
@@ -1502,7 +1556,7 @@ function creditModal() {
     send: () => socket.emit('action', {
       type: 'creditPropose', to: $('crTo').value, amount: Math.floor(Number($('crAmount').value)),
       rate: Number($('crRate').value), rounds: Number($('crRounds').value),
-    }, res => { if (res && res.error) toast(res.error); else closeModal(); }),
+    }, res => { if (res && res.error) toastErr(res.error); else closeModal(); }),
   });
 }
 
@@ -1511,7 +1565,7 @@ function showModal() {
   const g = S.game, mine = playerById(me.id);
   const list = g.credits.filter(c => c.lender === me.id && c.collector);
   if (!mine || g.winner || !isMyTurn() || g.turn.showed || !list.length) return closeModal();
-  $('modalBody').innerHTML = `<div class="mhead" style="background:#8e24aa">🎭 Cho người đòi nợ diễn</div><div class="mcontent">
+  $('modalBody').innerHTML = `<div class="mhead" style="background:var(--purple)">🎭 Cho người đòi nợ diễn</div><div class="mcontent">
     <div class="muted">Diễn liền 2 lần cho cả bàn xem. Chỉ để vui, không đổi số nợ. Tiền diễn vào hũ chung. Mỗi lượt cho diễn 1 lần.</div>
     ${list.map(c => {
       const w = BOARD.collectors[c.collector.who], b = playerById(c.borrower);
@@ -1522,7 +1576,7 @@ function showModal() {
     <div class="mbtns"><button data-close>Đóng</button></div></div>`;
   wireModal({
     show: b => socket.emit('action', { type: 'collectorShow', id: Number(b.dataset.id), level: Number(b.dataset.lv) },
-      res => { if (res && res.error) toast(res.error); else closeModal(); }),
+      res => { if (res && res.error) toastErr(res.error); else closeModal(); }),
   });
 }
 
@@ -1589,7 +1643,7 @@ function statsModal() {
     <tbody>${list.map(([t, f]) => { const m = Math.max(...ps.map(f)), solo = m > 0 && ps.filter(p => f(p) === m).length === 1;
       return `<tr><th scope="row">${t}</th>${sorted.map(p => `<td${solo && f(p) === m ? ' class="hi"' : ''}>${n(f(p))}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`;
   const old = $('modalBody').querySelector('.fMain.st'), sy = old ? old.scrollTop : 0, open = !!(old && old.querySelector('details[open]'));
-  $('modalBody').innerHTML = `${mHead(`📊 Thống kê · Vòng ${g.round}`, '#7a4518')}<div class="fMain st">
+  $('modalBody').innerHTML = `${mHead(`📊 Thống kê · Vòng ${g.round}`, 'var(--brown)')}<div class="fMain st">
     ${winner ? `<div class="stWin">🏆 <b>${pName(winner)}</b> thắng vì ${esc(g.winReason)}</div>` : ''}
     <ol class="stRank">${sorted.map((p, k) => `<li class="${p.id === me.id ? 'me' : ''}" style="--c:${p.color}"><b class="no">${k + 1}</b>${zPic(p.zodiac, 'zs')}<div><div class="l1"><b>${esc(p.name)}${p.id === me.id ? ' (bạn)' : ''}${p.bankrupt ? ' 💀' : ''}</b><b>${money(p.worth)}</b></div>
       <div class="bar"><i style="width:${Math.max(0, Math.round(p.worth / top * 100))}%"></i></div><small>Tiền mặt ${money(p.money)}${p.badges.length ? ' · ' + p.badges.map(k2 => `<span title="${esc(BOARD.badges[k2].name)}">${BOARD.badges[k2].icon}</span>`).join('') : ''}</small></div></li>`).join('')}</ol>
@@ -1608,7 +1662,7 @@ function rejoin() {
   let save = null;   // bản lưu đã mã hoá: máy chủ vừa khởi động lại thì dựng lại ván từ đây
   try { const v = JSON.parse(localStorage.getItem('ctp_save')); if (v && v.code === me.code) save = v.data; } catch { /* bỏ qua */ }
   socket.emit('join', { code: me.code, token: me.token, save }, res => {
-    if (res.error) { toast(res.error); clearSession(); render(); }
+    if (res.error) { toastErr(res.error); clearSession(); render(); }
   });
 }
 socket.on('connect', () => { clearTimeout(lostTimer); netBar(''); rejoin(); });
@@ -1638,16 +1692,16 @@ $('nameInput').value = localStorage.getItem('ctp_name') || '';
 
 function getName() {
   const n = $('nameInput').value.trim();
-  if (!n) { toast('Hãy nhập tên của bạn'); $('nameInput').focus(); return null; }
+  if (!n) { fieldErr('nameInput', 'Hãy nhập tên của bạn'); return null; }
   localStorage.setItem('ctp_name', n);
   return n;
 }
 $('quickRulesBtn').addEventListener('click', quickRules);
 setupInstall($('installBtn'), () => {
   modal = { kind: 'quick' }; $('modalBody').classList.remove('wideModal');
-  $('modalBody').innerHTML = `<div class="mhead" style="background:#0f5a3f">📲 Cài như app</div><div class="mcontent"><ol class="qrules">${installSteps().map((t, i) => `<li><i class="stepNo">${i + 1}</i><div>${t}</div></li>`).join('')}</ol>
+  $('modalBody').innerHTML = `<div class="mhead" style="background:var(--brand)">📲 Cài như app</div><div class="mcontent"><ol class="qrules">${installSteps().map((t, i) => `<li><i class="stepNo">${i + 1}</i><div>${t}</div></li>`).join('')}</ol>
     <div class="mbtns"><button class="primary" data-close>Đã hiểu</button></div></div>`;
-  wireModal(); $('modal').classList.remove('hidden');
+  wireModal(); revealModal();
 });
 // Mở từ link mời: nút vào phòng thành nút chính. Enter ở ô nào thì bấm nút của ô đó
 const invited = () => $('codeInput').value.trim().length === 5;
@@ -1657,14 +1711,18 @@ $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('join
 $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $(invited() ? 'joinBtn' : 'createBtn').click(); });
 $('createBtn').addEventListener('click', () => {
   const name = getName(); if (!name) return;
-  socket.emit('create', { name }, res => { if (res.error) return toast(res.error); saveSession(res); });
+  busy($('createBtn'), true, 'Đang tạo phòng…');
+  socket.emit('create', { name }, res => { busy($('createBtn'), false); if (res.error) return toastErr(res.error); saveSession(res); });
 });
 $('joinBtn').addEventListener('click', () => {
   const name = getName(); if (!name) return;
   const code = $('codeInput').value.trim().toUpperCase();
-  if (!code) return toast('Hãy nhập mã phòng');
-  socket.emit('join', { code, name }, res => { if (res.error) return toast(res.error); saveSession(res); });
+  if (!code) return fieldErr('codeInput', 'Hãy nhập mã phòng');
+  busy($('joinBtn'), true, 'Đang vào…');
+  socket.emit('join', { code, name }, res => { busy($('joinBtn'), false); if (res.error) return fieldErr('codeInput', res.error); saveSession(res); });
 });
+['nameInput', 'codeInput'].forEach(id => $(id).addEventListener('input', () => fieldErr(id)));
+socket.on('disconnect', () => { busy($('createBtn'), false); busy($('joinBtn'), false); });   // máy chủ sẽ không trả lời lần bấm cũ nữa
 const ytForm = open => { yt.form = open; renderYt(); if (open) $('ytLink').focus(); };
 $('ytOpen').addEventListener('click', () => ytForm(true));
 $('ytChange').addEventListener('click', () => ytForm(true));
@@ -1673,14 +1731,14 @@ $('ytForm').addEventListener('submit', e => {
   e.preventDefault();
   const link = $('ytLink').value.trim();
   if (!link) return ytForm(false);
-  socket.emit('youtube', link, res => { if (res.error) return toast(res.error); $('ytLink').value = ''; });
+  socket.emit('youtube', link, res => { if (res.error) return toastErr(res.error); $('ytLink').value = ''; });
 });
 $('ytSync').addEventListener('click', ytPlay);
 $('ytMine').addEventListener('click', () => { yt.off = yt.off === S.yt.seq ? 0 : S.yt.seq; renderYt(); });
-$('ytStop').addEventListener('click', () => socket.emit('youtube', null, res => { if (res.error) toast(res.error); }));
+$('ytStop').addEventListener('click', () => socket.emit('youtube', null, res => { if (res.error) toastErr(res.error); }));
 $('zodiacGrid').addEventListener('click', e => {
   const b = e.target.closest('[data-z]');
-  if (b) socket.emit('pickZodiac', { zodiac: Number(b.dataset.z) }, res => { if (res.error) toast(res.error); });
+  if (b) socket.emit('pickZodiac', { zodiac: Number(b.dataset.z) }, res => { if (res.error) toastErr(res.error); });
 });
 document.querySelectorAll('[data-set]').forEach(el => el.addEventListener('change', () => {
   const k = el.dataset.set;
@@ -1689,27 +1747,27 @@ document.querySelectorAll('[data-set]').forEach(el => el.addEventListener('chang
     const v = el.value;
     input = { limitRounds: v[0] === 'r' ? Number(v.slice(1)) : 0, limitMinutes: v[0] === 'm' ? Number(v.slice(1)) : 0 };
   } else input = { [k]: el.type === 'checkbox' ? el.checked : Number(el.value) };
-  socket.emit('settings', input, res => { if (res.error) toast(res.error); });
+  socket.emit('settings', input, res => { if (res.error) toastErr(res.error); });
 }));
 document.querySelectorAll('#sizePick button').forEach(b => b.addEventListener('click', () =>
-  socket.emit('settings', { boardSize: +b.dataset.size }, res => { if (res.error) toast(res.error); })));
+  socket.emit('settings', { boardSize: +b.dataset.size }, res => { if (res.error) toastErr(res.error); })));
 if (innerWidth > 900) $('settingsBox').open = true;   // máy tính đủ chỗ: mở sẵn luật ở cột phải
-$('settingsBox').addEventListener('toggle', () => { if (!S || S.game) return; renderLobby(); if ($('settingsBox').open && innerWidth <= 900) $('settingsBox').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
-$('startBtn').addEventListener('click', () => socket.emit('start', null, res => { if (res.error) toast(res.error); }));
+$('settingsBox').addEventListener('toggle', () => { if (!S || S.game) return; renderLobby(); if ($('settingsBox').open && innerWidth <= 900) $('settingsBox').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); });
+$('startBtn').addEventListener('click', () => socket.emit('start', null, res => { if (res.error) toastErr(res.error); }));
 $('copyBtn').addEventListener('click', () => {
   const link = `${location.origin}${location.pathname}?room=${S.code}`;
   navigator.clipboard?.writeText(link).then(() => toast('Đã chép link mời, dán gửi bạn bè nhé!'), () => prompt('Sao chép link này:', link));
 });
-$('leaveBtn').addEventListener('click', () => { socket.emit('leave'); clearSession(); render(); });
+$('leaveBtn').addEventListener('click', () => ask('Rời phòng chờ này?', 'Rời phòng').then(ok => { if (ok && S && !S.game) { socket.emit('leave'); clearSession(); render(); } }));
 $('viewBtn').addEventListener('click', () => board3d && board3d.resetView());
 $('followBtn').addEventListener('click', () => {
   if (!board3d) return;
   board3d.setFollow(!board3d.follow);
-  $('followBtn').classList.toggle('off', !board3d.follow);
+  setSwitch($('followBtn'), board3d.follow);
   toast(board3d.follow ? 'Camera sẽ theo quân cờ đang đi' : 'Đã tắt camera theo quân cờ');
 });
-$('sfxBtn').addEventListener('click', () => { const on = toggleSfx(); $('sfxBtn').classList.toggle('off', !on); $('sfxBtn').querySelector('i').textContent = on ? '🔊' : '🔇'; });
-$('musicBtn').addEventListener('click', () => { const on = toggleMusic(); $('musicBtn').classList.toggle('off', !on); });
+$('sfxBtn').addEventListener('click', () => { const on = toggleSfx(); setSwitch($('sfxBtn'), on); $('sfxBtn').querySelector('i').textContent = on ? '🔊' : '🔇'; });
+$('musicBtn').addEventListener('click', () => { const on = toggleMusic(); setSwitch($('musicBtn'), on); });
 $('sfxBtn').querySelector('i').textContent = soundState.sfx ? '🔊' : '🔇';
 // menu ⋯: các nút ít dùng (camera, âm thanh, kết thúc ván)
 // Độ sáng cảnh 3D: mỗi máy tự chỉnh, tự nhớ
@@ -1723,11 +1781,11 @@ const keepBright = () => { try { localStorage.setItem('ctp_bright', brightness);
 $('brightRange').addEventListener('input', e => setBright(+e.target.value));
 $('brightRange').addEventListener('change', keepBright);
 $('brightReset').addEventListener('click', () => { setBright(100); keepBright(); });
-const setMore = open => { $('moreMenu').classList.toggle('hidden', !open); $('moreBtn').setAttribute('aria-expanded', open); };
+const setMore = open => { if (!open && $('moreMenu').contains(document.activeElement)) $('moreBtn').focus(); $('moreMenu').classList.toggle('hidden', !open); $('moreBtn').setAttribute('aria-expanded', open); };
 $('moreBtn').addEventListener('click', e => { e.stopPropagation(); setMore($('moreMenu').classList.contains('hidden')); });
 $('moreMenu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.id === 'brightReset') return; setMore(false); if (b.dataset.fwd) $(b.dataset.fwd).click(); });
 document.addEventListener('click', e => { if (!e.target.closest('#moreMenu, #moreBtn')) setMore(false); });
-$('endGameBtn').addEventListener('click', () => { if (confirm('Kết thúc ván ngay? Người có tổng tài sản cao nhất sẽ thắng.')) act('endGame'); });
+$('endGameBtn').addEventListener('click', () => { ask('Kết thúc ván ngay? Người có tổng tài sản cao nhất sẽ thắng.', 'Kết thúc ván').then(ok => { if (ok && S && S.game && !S.game.winner) act('endGame'); }); });
 // bảng sự kiện: bấm để mở lại / thu gọn
 let eventKey = null, eventTimer = null;
 function expandEvent() {
@@ -1739,18 +1797,20 @@ $('eventText').addEventListener('click', () => { if ($('eventText').classList.co
 let tab = 'logPanel';
 function setTab(t) {
   tab = t;
-  document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   for (const id of ['logPanel', 'chatPanel']) $(id).classList.toggle('tabOff', id !== t);
   if (t === 'chatPanel') $('chatDot').classList.add('hidden');
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+$('tabs').addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; setTab(tab === 'logPanel' ? 'chatPanel' : 'logPanel'); $('tabs').querySelector('.on').focus(); });
 setTab('logPanel');
-$('sfxBtn').classList.toggle('off', !soundState.sfx);
-$('musicBtn').classList.toggle('off', !soundState.music);
+setSwitch($('sfxBtn'), soundState.sfx);
+setSwitch($('musicBtn'), soundState.music);
 $('bankBtn').addEventListener('click', () => openModal({ kind: 'bank' }));
 $('tradeBtn').addEventListener('click', () => openModal({ kind: 'trade' }));
 $('donateBtn').addEventListener('click', () => openModal({ kind: 'donate' }));
 $('creditBtn').addEventListener('click', () => openModal({ kind: 'credit' }));
+$('tilesBtn').addEventListener('click', () => openModal({ kind: 'tiles' }));
 $('statsBtn').addEventListener('click', () => openModal({ kind: 'stats' }));
 $('chatForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -1773,9 +1833,9 @@ fetch('board.json').then(r => r.json()).then(b => {
 // ---------- Đường lên đỉnh Olympia / câu hỏi nâng tầng: ai cũng xem được, chỉ người chơi bấm được ----------
 function renderQuiz(g) {
   let box = $('quizBox');
-  if (!box) { box = document.createElement('div'); box.id = 'quizBox'; box.className = 'hidden'; document.body.appendChild(box); }
+  if (!box) { box = document.createElement('div'); box.id = 'quizBox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Câu hỏi'); box.className = 'hidden'; document.body.appendChild(box); }
   const z = g && g.quiz;
-  if (!z) { box.classList.add('hidden'); quizKey = ''; clearInterval(quizTimer); quizTimer = null; return; }
+  if (!z) { leaveLayer(box); box.classList.add('hidden'); quizKey = ''; clearInterval(quizTimer); quizTimer = null; return; }
   // vừa có kết quả câu trước: phát âm thanh đúng/sai
   const lk = z.last ? `${z.seq}:${z.last.seq}` : '';
   if (lk && lk !== quizLastSeen) { quizLastSeen = lk; play(z.last.ok ? 'coin' : 'pay'); }
@@ -1811,7 +1871,7 @@ function renderQuiz(g) {
       act('quizAnswer', { choice: Number(b.dataset.qa) });
     }));
   }
-  box.classList.remove('hidden');
+  if (box.classList.contains('hidden')) { box.classList.remove('hidden'); if (z.player === me.id) enterLayer(box); }
   if (!quizTimer) {
     let lastSec = null;
     quizTimer = setInterval(() => {
