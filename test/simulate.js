@@ -39,6 +39,8 @@ for (let gi = 0; gi < GAMES; gi++) {
     buyout: gi % 5 !== 0,
     auction: gi % 6 !== 0,
     bankAuction: gi % 5 !== 1,
+    attackCards: gi % 4 !== 1,
+    goBonus: gi % 5 !== 2,
     limitRounds: gi % 7 === 0 ? 10 : 0,
     limitMinutes: gi % 11 === 0 ? 30 : 0,
     turnSeconds: 60,
@@ -56,6 +58,7 @@ for (let gi = 0; gi < GAMES; gi++) {
       if (p.bankrupt || p.money >= 0 || g.winner) continue;
       const own = Object.keys(g.props).filter(i => g.props[i].owner === p.id);
       let fixed = false;
+      if (Math.random() < 0.5 && !g.handle(p.id, { type: 'raiseAuto' })) { assert(p.money >= 0); seen.raiseAuto = (seen.raiseAuto || 0) + 1; continue; }
       for (const i of own) { if (!g.handle(p.id, { type: 'sell', tile: i })) { fixed = true; break; } }
       if (!fixed) for (const i of own) { if (!g.handle(p.id, { type: 'mortgage', tile: i })) { fixed = true; break; } }
       if (!fixed && g.maxBorrow(p) > 0 && Math.random() < 0.5) tryBorrow(g, p, g.maxBorrow(p));
@@ -241,6 +244,12 @@ for (let gi = 0; gi < GAMES; gi++) {
       if (p.heldCards.length >= 2) assert(g.handle(p.id, { type: 'cardKeep' }), 'giữ tối đa 2 thẻ');
       if (p.heldCards.length < 2 && Math.random() < 0.4) { assert.strictEqual(g.handle(p.id, { type: 'cardKeep' }), null); seen.kept++; }
       else assert.strictEqual(g.handle(p.id, { type: 'cardDraw' }), null);
+    } else if (ph === 'blackout') {
+      const l = g.toJSON().pickTiles; assert(l.length);
+      if (Math.random() < 0.9) { assert.strictEqual(g.handle(p.id, { type: 'blackout', tile: pick(l) }), null); seen.blackout = (seen.blackout || 0) + 1; } else g.handle(p.id, { type: 'skip' });
+    } else if (ph === 'goBonus') {
+      const o = g.toJSON().pickTiles.length ? pick(['roll', 'build', 'skip']) : 'roll'; seen.goBonus = (seen.goBonus || 0) + 1;
+      assert.strictEqual(g.handle(p.id, o === 'skip' ? { type: 'skip' } : { type: 'goBonus', opt: o }), null);
     } else if (ph === 'corner') {
       seen.corner++;
       const opts = ['wheel', 'xidach', 'pot', 'quiz', 'skip'];
@@ -340,7 +349,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     // Bất biến
     for (const [deck, list] of [['chance', CHANCE], ['chest', CHEST]]) {
       const n = g.decks[deck].length + g.players.reduce((a, pl) => a + pl.heldCards.filter(h => h.deck === deck).length + pl.jailCards.filter(d => d === deck).length, 0);
-      assert.strictEqual(n, list.length, 'mất hoặc thừa thẻ ' + deck);
+      assert.strictEqual(n, list.filter(c => g.settings.attackCards || !c.attack).length, 'mất hoặc thừa thẻ ' + deck);
     }
     if (g.settings.houseLimit) { const st = g.stockLeft(); assert(st.houses >= 0 && st.hotels >= 0, 'kho nhà âm'); seen.stockOut = (seen.stockOut || 0) + (st.houses === 0 ? 1 : 0); }
     for (const pl of g.players) assert(pl.heldCards.length <= 2 && pl.heldCards.every(h => h.turnsLeft >= 0), 'thẻ để dành sai');

@@ -489,7 +489,7 @@ function setup(opts = {}) {
   g.props[39].owner = B.id; g.props[39].houses = 5; g.turn = g.newTurn(); A.inJail = false; A.pos = 39; g.land(A, 5);
   assert(g.news.some(x => x.kind === 'rent' && x.amount >= 300));
   assert(B.badges.includes('bigRent') && A.badges.includes('ouch'));
-  assert(g.news.length <= 8, 'chỉ giữ 8 tin gần nhất');
+  assert(g.news.length <= 16, 'chỉ giữ 16 tin gần nhất');
   console.log('✔ Huy hiệu và tin nóng'); }
 
 // 19. Xây dần: vừa mua được xây tới Nhà phố, mỗi lần dừng sau nâng đúng 1 cấp
@@ -891,5 +891,59 @@ function setup(opts = {}) {
   assert.strictEqual(y('https://youtu.be/' + id + '?t=1m30s').start, 90); assert.strictEqual(y('https://youtu.be/' + id + '?t=75').start, 75); assert.strictEqual(y('https://youtu.be/' + id + '?t=abc').start, 0);
   for (const l of ['', null, {}, 'abc', 'https://evil.com/watch?v=' + id, 'https://youtube.com.evil.com/watch?v=' + id, 'javascript:alert(1)', 'https://youtu.be/"><script>', 'https://www.youtube.com/@kenh']) assert.strictEqual(y(l), null, String(l));
   console.log('✔ Link YouTube'); }
+
+// Thẻ tấn công Cúp điện, Bão
+{ const { CHANCE } = require('../board'), bo = CHANCE.findIndex(c => c.kind === 'blackout'), ty = CHANCE.findIndex(c => c.kind === 'typhoon');
+  assert(!setup({ attackCards: false }).g.decks.chance.some(i => CHANCE[i].attack), 'tắt thì không có trong bộ bài');
+  const { g, A, B, C } = setup({ quickWin: false }); assert(g.decks.chance.includes(bo) && g.decks.chance.includes(ty));
+  g.turn = g.newTurn(); g.applyCard(A, 'chance', bo, 5); g.afterAction(); assert.notStrictEqual(g.turn.phase, 'blackout', 'chưa ai có đất thì bỏ qua');
+  g.props[39].owner = B.id; g.props[37].owner = B.id; g.props[37].mortgaged = true; g.props[1].owner = A.id;
+  g.turn = g.newTurn(); g.applyCard(A, 'chance', bo, 5); g.afterAction();
+  assert.strictEqual(g.turn.phase, 'blackout'); assert.deepStrictEqual(g.toJSON().pickTiles, [39]);
+  assert(g.handle(A.id, { type: 'blackout', tile: 1 })); assert(g.handle(A.id, { type: 'blackout', tile: 37 })); assert(g.handle(B.id, { type: 'blackout', tile: 39 }));
+  assert.strictEqual(g.handle(A.id, { type: 'blackout', tile: 39 }), null); assert.strictEqual(g.props[39].dark, 4);
+  // vòng 1 tới hết vòng 4 không thu tiền, vòng 5 thu lại
+  for (const r of [1, 2, 3, 4, 5]) { if (r > 1) { g.round = r; g.startRound(); } const m = C.money; C.pos = 39; g.turn = g.newTurn(); g.land(C, 5); assert.strictEqual(m - C.money, r < 5 ? 0 : 100, 'vòng ' + r); }
+  // bão: chỉ 1 cạnh, hạ đúng 1 cấp, chừa khách sạn, kể cả nhà mình
+  const M = g.players.map(p => p.money); [[1, 1], [3, 4], [6, 5], [11, 2]].forEach(([i, h]) => { g.props[i].owner = A.id; g.props[i].houses = h; });
+  g.turn = g.newTurn(); g.doTyphoon(A); const n = g.news[g.news.length - 1]; assert(n.side === 0 || n.side === 1);
+  assert.deepStrictEqual([1, 3, 6, 11].map(i => g.props[i].houses), n.side === 0 ? [0, 3, 5, 2] : [1, 4, 5, 1]);
+  assert.deepStrictEqual(g.players.map(p => p.money), M, 'bão không đụng tiền');
+  // đất về ngân hàng thì hết cúp điện
+  g.props[39].dark = 99; B.money = -5; g.declareBankrupt(B); assert.strictEqual(g.props[39].dark, undefined);
+  // hết giờ khi đang chọn ô: tự bỏ qua
+  { const x = setup(); x.g.props[39].owner = x.B.id; x.g.applyCard(x.A, 'chance', bo, 5); x.g.afterAction(); x.g.autoAct(); assert.notStrictEqual(x.g.turn.phase, 'blackout'); assert.strictEqual(x.g.props[39].dark, undefined); }
+  console.log('✔ Thẻ Cúp điện, Bão'); }
+
+// Thưởng dừng đúng ô Bắt đầu
+{ const { g, A } = setup();
+  A.pos = 35; g.turn = g.newTurn(); g.moveBy(A, 5, 5); g.afterAction(); assert.strictEqual(A.pos, 0); assert.strictEqual(g.turn.phase, 'goBonus');
+  assert.strictEqual(g.handle(A.id, { type: 'goBonus', opt: 'build' }), 'Bạn chưa có thành phố nào nâng được');
+  g.props[1].owner = A.id; const m = A.money;
+  assert.strictEqual(g.handle(A.id, { type: 'goBonus', opt: 'build' }), null); assert.strictEqual(g.turn.phase, 'freeBuild');
+  assert.strictEqual(g.handle(A.id, { type: 'freeBuild', tile: 1 }), null); assert.strictEqual(g.props[1].houses, 1); assert.strictEqual(A.money, m); assert.strictEqual(g.turn.phase, 'done');
+  // tung thêm: đang có lượt tung đôi thì được cả hai lượt
+  g.turn = g.newTurn(); g.turn.extraRoll = true; g.land(A, 5); g.afterAction(); assert.strictEqual(g.handle(A.id, { type: 'goBonus', opt: 'roll' }), null); assert.strictEqual(g.turn.phase, 'roll');
+  const R = Math.random; let q = [0.0, 0.2, 0.0, 0.2]; Math.random = () => (q.length ? q.shift() : 0.5);   // 1+2 = 3, không đôi, tới ô 3
+  try { g.roll(A); g.turn.pending = null; g.afterAction(); assert.strictEqual(g.turn.phase, 'roll', 'còn lượt thưởng'); g.roll(A); g.turn.pending = null; g.afterAction(); assert.strictEqual(g.turn.phase, 'done', 'hết lượt'); } finally { Math.random = R; }
+  // bay tới bằng Du lịch, hoặc tắt luật: không thưởng
+  A.pos = 30; g.turn = g.newTurn(); g.turn.pending = { kind: 'travel', tile: 30 }; g.turn.phase = 'travel'; assert.strictEqual(g.handle(A.id, { type: 'travel', tile: 0 }), null); assert.strictEqual(g.turn.phase, 'done');
+  { const x = setup({ goBonus: false }); x.A.pos = 0; x.g.land(x.A, 5); x.g.afterAction(); assert.strictEqual(x.g.turn.phase, 'done'); }
+  console.log('✔ Thưởng ô Bắt đầu'); }
+
+// Báo trọn bộ, sắp thắng; tự xoay tiền trả nợ; mùa
+{ const { g, A, B } = setup(), own = l => l.forEach(i => { g.props[i].owner = A.id; }), kinds = () => g.news.map(n => n.kind).filter(k => k === 'fullSet' || k === 'nearWin');
+  own([1, 3]); g.checkBadges(); g.checkBadges(); assert.deepStrictEqual(kinds(), ['fullSet'], 'chỉ báo 1 lần');
+  own([37, 39]); g.checkBadges(); assert.deepStrictEqual(kinds(), ['fullSet', 'fullSet', 'nearWin']); assert.deepStrictEqual(g.toJSON().nearWin, [{ player: A.id, why: 'groups' }]);
+  g.props[39].owner = B.id; g.checkBadges(); assert.deepStrictEqual(g.toJSON().nearWin, []);
+  own([6, 8]); g.checkBadges(); assert.deepStrictEqual(g.toJSON().nearWin, [{ player: A.id, why: 'side', side: 0, tile: 9 }]);
+  { const x = setup({ quickWin: false }).g; [1, 3, 6, 8].forEach(i => { x.props[i].owner = 'a'; }); x.checkBadges(); assert.deepStrictEqual(x.nearWin, []); }
+  // nợ: tổng xoay được khớp với bán sạch; tự xoay chỉ bán vừa đủ
+  g.props[1].houses = 2; A.money = -20; const v = g.toJSON().raise[A.id];
+  assert.deepStrictEqual(v.opts.find(o => o.tile === 1), { tile: 1, act: 'sell', gain: 25 }); assert.strictEqual(v.max, 50 + [1, 3, 6, 8, 37].reduce((a, i) => a + g.B.T[i].price / 2, 0));
+  assert.strictEqual(g.handle(A.id, { type: 'raiseAuto' }), null); assert(A.money >= 0 && A.money < 30); assert.strictEqual(g.handle(A.id, { type: 'raiseAuto' }), 'Bạn không nợ');
+  A.money = -90000; assert(/vẫn thiếu/.test(g.handle(A.id, { type: 'raiseAuto' }))); A.money = 0;
+  const s0 = g.toJSON().season; g.round = 11; assert.strictEqual(g.toJSON().season, (s0 + 1) % 5); g.round = 10; assert.strictEqual(g.toJSON().season, s0);
+  console.log('✔ Báo trọn bộ/sắp thắng, tự xoay tiền, đổi mùa'); }
 
 console.log('Tất cả luật OK');

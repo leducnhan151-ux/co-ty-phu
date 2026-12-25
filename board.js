@@ -78,6 +78,9 @@ const CHANCE = [
   { icon: '🤝', text: 'Gặp lại cố nhân, được tặng 150tr.', kind: 'money', amount: 150 },
   { icon: '🌋', text: 'ĐỘNG ĐẤT! Bàn cờ nghiêng, quân của mọi người trượt 1–3 ô (ô mới tới không tính gì).', kind: 'quake' },
   { icon: '🎉', text: 'Đi dự Lễ hội. Đi ngang Bắt đầu nhận 200tr.', kind: 'moveTo', pos: 20 },
+  // thẻ tấn công: chỉ có trong bộ bài khi bật attackCards
+  { icon: '🔌', text: 'CÚP ĐIỆN! Chọn 1 ô của đối thủ: ô đó không thu được tiền thuê trong 3 vòng.', kind: 'blackout', attack: true },
+  { icon: '🌪️', text: 'BÃO! Một cạnh bàn bị bão quét: nhà trên cạnh đó hạ 1 cấp, trừ Khách sạn.', kind: 'typhoon', attack: true },
 ];
 
 const CHEST = [
