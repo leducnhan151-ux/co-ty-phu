@@ -987,6 +987,7 @@ export class Board3D {
     const el = this.renderer.domElement;
     let down = null;
     el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+    el.addEventListener('pointermove', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { this.camGoal = null; this.camBack = null; } });
     el.addEventListener('pointerup', e => {
       if (!down) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
@@ -1004,7 +1005,7 @@ export class Board3D {
         if (i !== null && this.onTileClick) this.onTileClick(i);
       }
     });
-    el.addEventListener('wheel', () => { this.userMovedCamera = true; }, { passive: true });
+    el.addEventListener('wheel', () => { this.userMovedCamera = true; this.camGoal = null; this.camBack = null; }, { passive: true });
   }
 
   // ---------- Vẽ mặt bàn ----------
@@ -1390,6 +1391,12 @@ export class Board3D {
       const level = game.props[i].houses, reno = level ? game.props[i].reno || 0 : 0;
       const cur = this.buildings.get(i);
       if (cur && cur.level === level && cur.reno === reno) return;
+      // vừa trúng thẻ tân trang: chờ thẻ đóng (client gọi showReno) mới thay nhà, để cả phòng kịp thấy
+      if (cur && cur.level === level && reno > cur.reno && !(this.renoNow && this.renoNow.has(i))) {
+        this.renoWait = this.renoWait || new Map();
+        if (!this.renoWait.has(i)) this.renoWait.set(i, setTimeout(() => this.showReno([i], false), 9000));   // phòng khi client không gọi
+        return;
+      }
       if (cur) this.scene.remove(cur.holder || cur.obj);
       this.buildings.delete(i);
       if (!level) return;
@@ -1416,6 +1423,65 @@ export class Board3D {
       this.scene.add(holder);
       this.buildings.set(i, { level, reno, glint, obj, holder: holder !== obj ? holder : null });
     });
+  }
+
+  // Thay nhà tân trang: camera ghé tối đa 3 cụm nhà, tới cụm nào cụm đó mới bung sao
+  showReno(tiles, tour = true) {
+    const game = this.lastGame, wait = this.renoWait; if (!game || !wait) return;
+    const left = tiles.filter(i => wait.has(i)).sort((a, b) => game.props[b].houses - game.props[a].houses);
+    if (!left.length) return;
+    const stops = [];
+    for (const i of left) {
+      const g = tileGeom(i), near = stops.map(s => [Math.hypot(s.g.cx - g.cx, s.g.cz - g.cz), s]).sort((a, b) => a[0] - b[0])[0];
+      if (near && (near[0] < 3 || stops.length === 3)) near[1].tiles.push(i); else stops.push({ g, tiles: [i] });
+    }
+    const move = tour && this.follow && !this.userMovedCamera && this.home;
+    stops.forEach((s, k) => setTimeout(() => {
+      if (move && !this.userMovedCamera && !this.overview) {
+        const target = new THREE.Vector3(s.g.cx, 0, s.g.cz);
+        this.camGoal = { target, pos: this.home.pos.clone().sub(this.home.target).multiplyScalar(0.42).add(target), rate: 5 };
+      }
+      setTimeout(() => {
+        s.tiles.forEach(i => { clearTimeout(wait.get(i)); wait.delete(i); });
+        this.renoNow = new Set(s.tiles); this.updateBuildings(this.lastGame); this.renoNow = null;
+      }, move ? 450 : 0);
+    }, k * 1500));
+    if (move) setTimeout(() => { if (!this.overview) this.camGoal = null; }, stops.length * 1500 + 300);
+  }
+
+  // Đang chọn ô (bay, xây miễn phí, cúp điện): thu cả bàn cờ vào phần màn hình không bị bảng chọn che. insets: px
+  setOverview(insets) {
+    if (!insets) {
+      if (!this.overview) return;
+      this.overview = null; this.camGoal = this.camBack || null; this.camBack = null;
+      if (this.camGoal) { const g = this.camGoal; setTimeout(() => { if (this.camGoal === g) { this.camGoal = null; this.userMovedCamera = true; } }, 1500); }
+      return;
+    }
+    const w = this.renderer.domElement.clientWidth, h = this.renderer.domElement.clientHeight, key = [w, h, insets.top, insets.bottom].join();
+    if (!this.home || (this.overview === key)) return;
+    if (!this.overview) this.camBack = this.userMovedCamera || !this.follow ? { pos: this.camera.position.clone(), target: this.controls.target.clone(), rate: 5 } : null;
+    this.overview = key;
+    const dir = this.home.pos.clone().sub(this.home.target), target = new THREE.Vector3(), cam = this.camera.clone(), v = new THREE.Vector3();
+    const Y0 = 1 - 2 * insets.top / h, Y1 = -1 + 2 * insets.bottom / h; let s = 1;
+    for (let n = 0; n < 24; n++) {
+      cam.position.copy(target).addScaledVector(dir, s); cam.lookAt(target); cam.updateMatrixWorld();
+      let x = 0, lo = 9, hi = -9;
+      for (const a of [-1, 1]) for (const b of [-1, 1]) { v.set(a * HALF, 0, b * HALF).project(cam); x = Math.max(x, Math.abs(v.x)); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); }
+      const k = Math.max(x / 0.97, (hi - lo) / (Y0 - Y1));
+      target.z += ((Y0 + Y1) - (hi + lo)) / 2 * (2 * HALF / (hi - lo));   // khung cần lên cao thì tâm nhìn lùi về phía người xem
+      s = Math.min(2.2, Math.max(0.6, s * (1 + (k - 1) * 0.7)));
+    }
+    this.camGoal = { target, pos: target.clone().addScaledVector(dir, s), rate: 5 };
+  }
+
+  // Ô đang được chọn: tô vàng, kèm nhãn tên ô
+  setPickSel(i, text) {
+    const key = i == null ? null : i + text; if (key === this.pickSelKey) return; this.pickSelKey = key;
+    if (this.selLabel) { this.scene.remove(this.selLabel); this.selLabel.material.map.dispose(); this.selLabel.material.dispose(); this.selLabel = null; }
+    (this.pickMarks || []).forEach((m, k) => { m.material.color.set(k === i ? '#ffc400' : '#4fc3f7'); m.material.opacity = k === i ? 0.75 : 0.35; });
+    if (i == null) return;
+    const g = tileGeom(i), sp = pillSprite(text, this.compact ? 1.7 : 1.15);
+    sp.position.set(Math.max(-HALF + 1.6, Math.min(HALF - 1.6, g.cx)), 1.5, g.cz); sp.renderOrder = 12; this.scene.add(sp); this.selLabel = sp;
   }
 
   // Vừa tân trang xong: sao lấp lánh bung lên quanh nhà
@@ -1461,6 +1527,7 @@ export class Board3D {
   }
 
   update(game, meId) {
+    this.lastGame = game;
     this.shadowHot = Math.max(this.shadowHot, 1.5);   // có state mới: vẽ bóng liên tục một lúc
     this.updateTileOverlays(game);
     this.updateDark(game);
@@ -2261,8 +2328,13 @@ export class Board3D {
       return true;
     });
 
+    // Camera có điểm đến riêng (ngắm nhà tân trang, xem cả bàn để chọn ô); chạm kéo là trả lại cho người xem
+    if (this.camGoal) {
+      const a = 1 - Math.exp(-dt * this.camGoal.rate);
+      this.controls.target.lerp(this.camGoal.target, a); this.camera.position.lerp(this.camGoal.pos, a);
+    } else if (this.overview) { /* người chơi tự xoay trong lúc chọn ô */
     // Camera theo quân cờ đang di chuyển
-    if (this.follow && !this.userMovedCamera && this.home) {
+    } else if (this.follow && !this.userMovedCamera && this.home) {
       let mover = null;
       for (const tk of this.tokens.values()) if (tk.anim || tk.queue.length) { mover = tk; break; }
       if (mover) this.lastMove = time;

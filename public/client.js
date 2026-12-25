@@ -109,7 +109,7 @@ function ensureBoard3D() {
     try {
       board3d = new Board3D($('three'), BOARD, { onTileClick: onTileClick, onStep: () => play('step'), onSfx: name => play(name) });
       $('followBtn').classList.toggle('off', !board3d.follow);
-      if (S && S.game) { board3d.setSeason(S.game.season); board3d.update(S.game, me.id); board3d.setEventFx(S.game.winner ? null : S.game.event); updatePickable(); }
+      if (S && S.game) { board3d.setSeason(S.game.season); board3d.update(S.game, me.id); board3d.setEventFx(S.game.winner ? null : S.game.event); updatePickable(); syncPicking(); }
     } catch (e) {
       console.error(e);
       $('three').innerHTML = '<div class="nogl">Trình duyệt không hỗ trợ đồ họa 3D (WebGL). Hãy thử Chrome/Edge bản mới.</div>';
@@ -124,18 +124,8 @@ function onTileClick(i) {
   const g = S && S.game;
   if (g && isMyTurn()) {
     const pd = g.turn.pending;
-    if (pd && pd.kind === 'travel' && i !== pd.tile) {
-      if (confirm(`Bay tới ${BOARD.tiles[i].name}?`)) act('travel', { tile: i });
-      return;
-    }
-    if (pd && pd.kind === 'freeBuild' && freeBuildTiles().includes(i)) {
-      if (confirm(`Xây miễn phí 1 cấp ở ${BOARD.tiles[i].name}?`)) act('freeBuild', { tile: i });
-      return;
-    }
-    if (pd && pd.kind === 'blackout' && g.pickTiles.includes(i)) {
-      if (confirm(`Cúp điện ${BOARD.tiles[i].name} của ${playerById(g.props[i].owner).name}?`)) act('blackout', { tile: i });
-      return;
-    }
+    const p = pd && ['travel', 'freeBuild', 'blackout'].includes(pd.kind) && pickableTiles();
+    if (p && p.tiles.includes(i)) { pickTile(i); return; }   // chỉ đánh dấu; bấm nút trong bảng mới đi
   }
   const o = g && g.raise[me.id] && g.raise[me.id].opts.find(x => x.tile === i);
   if (o) {
@@ -210,7 +200,7 @@ function render() {
   processNews(S.game);
   updatePickable();
   renderPlayers();
-  renderHud();
+  renderHud(); syncPicking();   // sau khi nút lượt đã đổi, để đo đúng chỗ trống
   renderLog();
   renderYt();
   renderChat();
@@ -360,7 +350,7 @@ function renderHud() {
       // Thẻ 3D bay ra và lật mặt trước, rồi mới hiện hộp chữ để đọc cho rõ
       renderHud.cardTimer = setTimeout(() => {
         cb.classList.remove('hidden');
-        renderHud.cardTimer = setTimeout(() => cb.classList.add('hidden'), 4500);
+        renderHud.cardTimer = setTimeout(() => cb.classList.add('hidden'), $('stage').classList.contains('picking') ? 2200 : 4500);   // đang phải chọn ô thì trả bàn cờ sớm
       }, board3d ? 1400 : 0);
     }
   }
@@ -639,24 +629,47 @@ function renderPickBox(g, cur, mine) {
   const pd = g.turn.pending;
   if (!mine || g.winner || !pd || !['travel', 'freeBuild', 'blackout', 'xidach'].includes(pd.kind) || (pd.kind === 'xidach' && g.xd && g.xd.stage !== 'done')) { box.classList.add('hidden'); return; }
   if (pd.kind === 'xidach') return renderBetForm(box, cur);
-  const kind = pd.kind;
-  const opts = kind === 'travel' ? BOARD.tiles.map((t, i) => [i, t]).filter(([i]) => i !== pd.tile)
-    : [...g.pickTiles].sort((a, b) => (kind === 'blackout' ? rentRank(b) - rentRank(a) : 0)).map(i => [i, BOARD.tiles[i]]);
-  const prev = $('pickSel') ? $('pickSel').value : '';
-  const title = { travel: '✈️ Chọn nơi muốn bay tới', freeBuild: '🏗️ Xây miễn phí 1 cấp: chọn thành phố', blackout: '🔌 Cúp điện: chọn 1 ô của đối thủ' }[kind];
-  box.innerHTML = `<b>${title}</b>
-    <div class="muted">${kind === 'blackout' ? 'Ô bị cúp không thu tiền thuê tới hết 3 vòng sau. ' : ''}Hoặc bấm thẳng vào ô sáng trên bàn</div>
-    <div class="row"><select id="pickSel">${opts.map(([i, t]) => {
-      const s = g.props[i];
-      const who = kind === 'blackout' ? ` · ${playerById(s.owner).name} · ${rentText(i)}` : kind !== 'travel' ? (s.houses ? ` · ${lvName(i, s.houses)}` : '') : s && s.owner ? ` · ${playerById(s.owner).name}` : (s ? ' · chưa có chủ' : '');
-      return `<option value="${i}">${esc(t.name)}${who}</option>`;
-    }).join('')}</select>
-    <button class="gold" id="pickGo">${{ travel: 'Bay ✈️', freeBuild: 'Xây 🏗️', blackout: 'Cúp 🔌' }[kind]}</button>
-    <button id="pickSkip">${kind === 'travel' ? 'Ở lại' : 'Bỏ qua'}</button></div>`;
-  if (prev && opts.some(([i]) => String(i) === prev)) $('pickSel').value = prev;
-  $('pickGo').addEventListener('click', () => act(kind, { tile: Number($('pickSel').value) }));
-  $('pickSkip').addEventListener('click', () => act('skip'));
+  const kind = pd.kind, T = BOARD.tiles;
+  const ids = kind === 'travel' ? T.map((_, i) => i).filter(i => i !== pd.tile) : [...g.pickTiles].sort((a, b) => (kind === 'blackout' ? rentRank(b) - rentRank(a) : 0));
+  const mineOf = i => g.props[i] && g.props[i].owner;
+  const note = i => kind === 'blackout' ? rentText(i) : kind === 'freeBuild' ? `lên ${lvName(i, g.props[i].houses + 1)}`
+    : !g.props[i] ? '' : !mineOf(i) ? `giá ${money(T[i].price)}` : mineOf(i) === me.id ? (g.props[i].houses ? lvName(i, g.props[i].houses) : 'đất trống') : g.props[i].mortgaged ? 'đang thế chấp' : rentText(i);
+  // chia nhóm theo điều người chơi cần biết: ô nào mua được, ô nào phải trả tiền
+  const groups = kind === 'freeBuild' ? [['Nhà của bạn', ids]] : [
+    ...(kind === 'travel' ? [['🟢 Chưa có chủ', ids.filter(i => g.props[i] && !mineOf(i))], ['🏠 Của bạn', ids.filter(i => mineOf(i) === me.id)]] : []),
+    ...g.players.filter(p => p.id !== me.id).map(p => [`💸 Của ${p.name}`, ids.filter(i => mineOf(i) === p.id)]),
+    ...(kind === 'travel' ? [['✨ Ô đặc biệt', ids.filter(i => !g.props[i])]] : [])].filter(([, l]) => l.length);
+  const html = `${kind === 'blackout' ? '<div class="muted">Ô bị cúp không thu tiền thuê tới hết 3 vòng sau</div>' : ''}
+    <select id="pickSel" aria-label="Chọn ô"><option value="">${{ travel: '✈️ Bay tới đâu?', freeBuild: '🏗️ Xây miễn phí ở đâu?', blackout: '🔌 Cúp điện ô nào?' }[kind]} Bấm ô hoặc chọn</option>${groups.map(([n, l]) =>
+      `<optgroup label="${esc(n)}">${l.map(i => `<option value="${i}">${esc(T[i].name)}${note(i) ? ' · ' + note(i) : ''}</option>`).join('')}</optgroup>`).join('')}</select>
+    <div class="row"><button id="pickSkip">${kind === 'travel' ? 'Ở lại' : 'Bỏ qua'}</button><button class="primary" id="pickGo"></button></div>`;
   box.classList.remove('hidden');
+  if (html !== pickKey) {   // chỉ dựng lại khi nội dung đổi, để danh sách đang mở không bị đóng
+    pickKey = html; box.innerHTML = html;
+    if (!ids.includes(pickCur)) pickCur = ids.length === 1 ? ids[0] : null;
+    $('pickSel').addEventListener('change', e => pickTile(e.target.value === '' ? null : Number(e.target.value)));
+    $('pickGo').addEventListener('click', () => { if (pickCur != null) act(kind, { tile: pickCur }); });
+    $('pickSkip').addEventListener('click', () => act('skip'));
+  }
+  pickTile(pickCur);
+}
+let pickCur = null, pickKey = '';
+function pickTile(i) {
+  const pd = S.game.turn.pending, sel = $('pickSel'), go = $('pickGo'); if (!pd || !sel) return;
+  pickCur = i; sel.value = i == null ? '' : String(i); go.disabled = i == null;
+  const name = i == null ? '' : BOARD.tiles[i].name;
+  go.textContent = i == null ? 'Chọn 1 ô trước' : { travel: `✈️ Bay tới ${name}`, freeBuild: `🏗️ Xây ở ${name}`, blackout: `🔌 Cúp điện ${name}` }[pd.kind];
+  if (board3d) board3d.setPickSel(i, name);
+}
+// Đang chọn ô: gọn HUD và lùi camera cho thấy đủ bàn cờ
+function syncPicking() {
+  const box = $('pickBox'), on = !box.classList.contains('hidden') && !!$('pickSel'), st = $('stage');
+  st.classList.toggle('picking', on);
+  if (!on) { pickCur = null; pickKey = ''; }
+  if (!board3d) return;
+  if (!on) { board3d.setPickSel(null); return board3d.setOverview(null); }
+  const r = st.getBoundingClientRect(), narrow = innerWidth <= 900;
+  board3d.setOverview({ top: narrow ? $('hudTop').getBoundingClientRect().bottom - r.top + 6 : 60, bottom: r.bottom - box.getBoundingClientRect().top + 8 });
 }
 
 function renderBetForm(box, cur) {
@@ -745,6 +758,10 @@ function processNews(g) {
     if (n.kind === 'xidach') { setTimeout(() => { newsQueue.push(n); if (!processNews.busy) showNextNews(); }, 4000); continue; }   // chờ lật bài xong, không lộ kết quả
     if (n.kind === 'typhoon') {   // để đọc xong thẻ rồi bão mới tới
       setTimeout(() => { $('cardBox').classList.add('hidden'); if (board3d) board3d.typhoon(n.side); newsQueue.push(n); if (!processNews.busy) showNextNews(); }, 3400);
+      continue;
+    }
+    if (n.kind === 'reno') {   // đọc thẻ xong, đóng thẻ rồi camera mới ghé xem nhà vừa tân trang
+      setTimeout(() => { $('cardBox').classList.add('hidden'); if (board3d) board3d.showReno(n.tiles); newsQueue.push(n); if (!processNews.busy) showNextNews(); }, 3600);
       continue;
     }
     newsQueue.push(n);

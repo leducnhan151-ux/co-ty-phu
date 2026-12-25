@@ -3,13 +3,13 @@
 html, body { margin: 0; height: 100%; }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
 .hidden { display: none !important; }
-.muted { color: #6b7770; font-size: 14px; }
+.muted { color: #59645e; font-size: 14px; }
 button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #b9b39a; background: #fff; cursor: pointer; color: var(--ink); }
 button:hover:not(:disabled) { filter: brightness(.95); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
 button.gold { background: var(--gold); border-color: #c79300; font-weight: 600; }
-button.link { background: none; border: none; color: #6b7770; text-decoration: underline; }
+button.link { background: none; border: none; color: #59645e; text-decoration: underline; }
 select, input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #b9b39a; width: 100%; background: #fff; }
 label { display: block; text-align: left; font-size: 14px; font-weight: 600; margin: 10px 0 6px; }
 .card { background: var(--paper); border-radius: 14px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
@@ -88,6 +88,8 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 #actions:empty { display: none; }
 #actions button { font-size: 16px; padding: 10px 18px; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
 #actions .warn { width: 100%; text-align: center; color: #fff; background: rgba(214,40,40,.9); padding: 6px 10px; border-radius: 8px; font-weight: 700; }
+#actions > button { min-height: 44px; }
+#actions > button.primary { min-height: 52px; min-width: 240px; font-size: 18px; font-weight: 800; border-radius: 14px; }
 #actions button.link { color: #e8efe9; box-shadow: none; font-size: 14px; }
 /* Bảng mua đất / nâng cấp */
 #buildBox { width: 100%; background: var(--paper); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
@@ -231,6 +233,10 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 #pickBox { background: rgba(244,241,228,.97); border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.35); text-align: center; }
 #pickBox .row { display: flex; gap: 6px; margin-top: 6px; }
 #pickBox select { flex: 1; }
+#pickBox > select { width: 100%; min-height: 44px; font-size: 16px; font-weight: 600; }
+#pickBox #pickSkip { min-height: 48px; }
+#pickBox #pickGo { flex: 1; min-width: 0; min-height: 48px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pickBox #pickGo:disabled { background: #d8d2c0; color: #5b5646; opacity: 1; }
 /* biểu cảm: hàng nút trong cột bên, không đè lên bàn cờ */
 #emoteBar { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 4px; }
 #emoteBar button { font-size: 20px; padding: 0; background: #fff; border-radius: 10px; height: 40px; line-height: 1; }
@@ -273,7 +279,11 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
   #stage { flex: none; height: 68vh; }
   #side { width: 100%; }
   #turnText { font-size: 15px; }
+  #actions { width: 100%; }
   #actions button { font-size: 14px; padding: 8px 12px; }
+  #actions > button.primary { flex: 3 1 210px; min-width: 0; font-size: 18px; }
+  #stage.picking #hudBtns, #stage.picking #roundText, #stage.picking #diceText, #stage.picking #eventText { display: none; }
+  #stage.picking #hudTop { top: 6px; flex-direction: row; align-items: center; }
   #hudBtns button { padding: 4px 6px; font-size: 18px; min-width: 50px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
   #zodiacGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #hudBtns { max-width: none; left: 6px; right: 6px; top: 6px; gap: 4px; flex-wrap: nowrap; justify-content: flex-end; }
@@ -319,6 +329,10 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 .creditRow input { width: 90px; }
 #modalBody h5 { margin: 10px 0 4px; }
 #actions button.spin { animation: pulse .6s infinite alternate; }
+@keyframes pulseWide { from { transform: scale(1); filter: none; } to { transform: scale(1.015); filter: brightness(1.15); } }
+#actions > button.primary.spin { animation-name: pulseWide; }
+/* đang mở bảng nâng nhà: nút nâng là chính, Kết thúc lượt lùi thành nút phụ */
+#buildBox:not(.hidden) ~ #actions > #endBtn { background: var(--paper); color: var(--ink); border-color: #b9b19c; min-height: 44px; font-size: 16px; }
 @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.07); } }
 
 /* Thẻ Cơ hội / Khí vận để dành */
@@ -599,7 +613,7 @@ body.quakeShake #three { animation: quake .09s 18 alternate; }
 #memberList .zs { position: relative; display: block; width: 100%; height: 92px; object-fit: contain; font-size: 52px; line-height: 92px; }
 #memberList b { display: block; margin-top: 8px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #memberList small { font-size: 12px; color: #4a554d; }
 #memberList .off .zs { filter: grayscale(1); opacity: .6; } #memberList .off small { color: #a31616; }
-#memberList .seat { display: block; width: 100%; padding: 0; background: none; box-shadow: none; border: 0; color: #4a554d; } #memberList .seat .zs { color: #6b7770; font-size: 38px; }
+#memberList .seat { display: block; width: 100%; padding: 0; background: none; box-shadow: none; border: 0; color: #4a554d; } #memberList .seat .zs { color: #59645e; font-size: 38px; }
 .endTop { position: relative; height: 176px; overflow: hidden; border-radius: 12px 12px 0 0; text-align: center; background: var(--c); }
 .endTop img, .endTop .emo { position: relative; height: 158px; margin-top: 4px; font-size: 100px; line-height: 158px; } .endTop .podium { --c: #ffc928; position: relative; width: 150px; margin-top: -20px; }
 .end { text-align: center; } .end h2 { margin: 2px 0; font-size: 26px; } .endSub { font-size: 13px; color: #5c675f; font-weight: 700; } .endWhy { margin-bottom: 8px; } .endWait { padding: 10px; }

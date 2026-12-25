@@ -380,7 +380,7 @@ class Game {
     }
     // Tự kết thúc lượt sau khi đi xong
     if (this.canAutoEnd()) {
-      if (!this.autoEndAt) { this.autoEndAt = now + AUTO_END_MS; return true; }
+      if (!this.autoEndAt) { this.autoEndAt = now + AUTO_END_MS + (this.turn.showMs || 0); return true; }
       if (now >= this.autoEndAt) {
         this.autoEndAt = null;
         this.endTurn(this.current());
@@ -920,6 +920,7 @@ class Game {
           // đã mất tiền thì nhà đẹp lên: s.reno = bậc tân trang 1–3 (chỉ là hình ảnh)
           for (const i of fixed) this.props[i].reno = Math.min(RENO_MAX, (this.props[i].reno || 0) + 1);
           this.headline('reno', { player: p.id, tiles: fixed, paid: total });
+          this.turn.showMs = 4500;   // chờ thẻ đóng rồi ngắm nhà mới xong mới tự kết thúc lượt
         }
         break;
       }
