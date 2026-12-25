@@ -156,11 +156,11 @@ function rain(n) {
 
 // ---------- 5 mùa ----------
 const LOOK = [
-  { sky: '#5a1622', ground: '#8f2f2b', hemi: ['#fff4e6', '#6b2a22'], sun: '#ffe9c0' },
+  { sky: '#e58a5f', ground: '#cf6a4e', hemi: ['#fff4e6', '#a8604c'], sun: '#ffe9c0' },
   { sky: '#8fd6f2', ground: '#35b6c8', hemi: ['#ffffff', '#6a9a8a'], sun: '#fff3cf' },
-  { sky: '#5b6f72', ground: '#5c8a82', hemi: ['#eef6ff', '#33504a'], sun: '#e6efff' },
-  { sky: '#1c1645', ground: '#33306b', hemi: ['#f0ecff', '#3a3270'], sun: '#ffe7b8' },
-  { sky: '#13264a', ground: '#dfe9f5', hemi: ['#f2f7ff', '#8fa3c4'], sun: '#fff0d8' },
+  { sky: '#a3bcc2', ground: '#6fb0a6', hemi: ['#f4faff', '#5f8078'], sun: '#e6efff' },
+  { sky: '#4d43a0', ground: '#5d55b0', hemi: ['#f6f2ff', '#6d62b8'], sun: '#ffe7b8' },
+  { sky: '#3f68ab', ground: '#dfe9f5', hemi: ['#f2f7ff', '#8fa3c4'], sun: '#fff0d8' },
 ];
 export function makeSeason(k, { lite = false } = {}) {
   const parts = [], fx = [], live = new THREE.Group(), g = new THREE.Group(), E = HALF, still = new THREE.Group();

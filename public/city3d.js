@@ -71,7 +71,7 @@ class Signs {
 
 // ---------- Sắc thái ----------
 // tint: độ sáng khu phố; lit: tỉ lệ cửa sổ sáng đèn; tree: màu tán cây; string: đèn treo dọc phố
-const MOOD = { tint: '#b4c0e0', lit: 0.8, pave: ['#d5deec', '#c6d1e3'], walk: '#eef3fa', road: '#4b5670', tree: ['#2e6b45', '#e9f2fb', '#37784f'], string: ['#ff4d4d', '#ffd21f', '#4dc3ff', '#6dff8a'], wet: 0.7, snow: true };
+const MOOD = { tint: '#e6ecfb', lit: 0.8, pave: ['#d5deec', '#c6d1e3'], walk: '#eef3fa', road: '#4b5670', tree: ['#2e6b45', '#e9f2fb', '#37784f'], string: ['#ff4d4d', '#ffd21f', '#4dc3ff', '#6dff8a'], wet: 0.7, snow: true };
 const WALLS = ['#f6d98f', '#f2b8a0', '#a9d6c9', '#f3efe2', '#b7cfe8', '#e9a7a1', '#cfe0a6', '#f7c873', '#d9c3e6'], AWN = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa'];
 
 // ---------- Nhà cửa (mặt tiền hướng +z) ----------

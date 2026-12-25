@@ -8,9 +8,10 @@ UNIT.leaf = (() => { const g = new THREE.ConeGeometry(0.12, 1, 4, 3).toNonIndexe
 UNIT.torus = new THREE.TorusGeometry(1, 0.32, 6, 14).rotateX(Math.PI / 2).toNonIndexed();
 UNIT.hull = (() => { const g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 6).translate(0, 0.5, 0).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) * 2, y = p.getY(i); p.setX(i, p.getX(i) * (1 - 0.8 * z * z * z * z) * (0.62 + 0.38 * y)); p.setY(i, y + 0.45 * z * z * y); } g.computeVertexNormals(); return g; })();   // thân thuyền nhọn hai đầu
 
-function stage(seed, { tint, lit }) {
+function stage(seed, { tint, lit, glow = 1 }) {   // glow > 1: cảnh sáng hơn ánh đèn chung
   const g = new THREE.Group(), r = rng(seed), pick = a => a[Math.floor(r() * a.length)]; g.position.y = G;
   const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, color: tint }), light = new THREE.MeshBasicMaterial({ vertexColors: true }), sign = new THREE.MeshBasicMaterial({ map: signTexture() });
+  solid.color.multiplyScalar(glow);
   const sides = [], live = [];
   // bộ cọ: P khối thường, L khối phát sáng (ban ngày thì như khối thường), S bảng hiệu
   const kit = () => { const P = new Paint(), L = new Paint(), S = new Signs(); return { P, L, S, W: lit ? L : P, at(x, z = 0, ry = 0, s = 1, y = 0) { P.at(x, y, z, ry, s); L.base.copy(P.base); }, build() { return [P.mesh(solid), L.mesh(light), S.mesh(sign)].filter(Boolean); } }; };
@@ -43,7 +44,7 @@ const pagoda = ({ P, L }, x, z, n, w, wall, tile) => { for (let j = 0; j < n; j+
 
 // ========== 0. Tết: đường hoa, chợ hoa, múa lân ==========
 function flowerStreet(lite) {
-  const st = stage(17, { tint: '#f2d2c0', lit: true }), { r, pick } = st, F = ['#ffd21f', '#ffeb3b', '#ff7fab', '#f4433a', '#ff9f1c', '#ffffff'];
+  const st = stage(17, { tint: '#fff0e4', lit: true, glow: 1.15 }), { r, pick } = st, F = ['#ffd21f', '#ffeb3b', '#ff7fab', '#f4433a', '#ff9f1c', '#ffffff'];
   st.ground(P => {
     P.add(ringGeo(PLAZA, 1.6), '#b9503f', 0, 0.012, 0, 1); for (let i = -8; i < 8; i++) for (let j = -8; j < 8; j++) { const x = i + 0.5, z = j + 0.5, m = Math.max(Math.abs(x), Math.abs(z)); if (m > 5.8 && (i + j) % 2 === 0 && !(Math.abs(x) > 7 && Math.abs(z) > 7)) P.add('quad', '#a8432f', x, 0.02, z, 0.96, 0.96, 1, -Math.PI / 2); }
     P.add(ringGeo(R1, 3, R0, 1.7), '#efd9b4', 0, 0.018, 0, 1).add(ringGeo(13.5, 4, R1, 3), '#c9745a', 0, 0.014, 0, 1);
@@ -133,7 +134,7 @@ function beach(lite) {
 
 // ========== 2. Mùa mưa: miền Tây mùa nước nổi ==========
 function delta(lite) {
-  const st = stage(43, { tint: '#ccd8d2', lit: true }), { r, pick, g } = st;
+  const st = stage(43, { tint: '#f6fbf4', lit: true, glow: 1.3 }), { r, pick, g } = st;
   st.ground(P => {
     P.add(ringGeo(9.05, 2.4), '#7a5f3e', 0, 0.01, 0, 1).add(ringGeo(8.85, 2.2), '#5f8f45', 0, 0.018, 0, 1);
     for (let j = 0; j < 90; j++) { const e = 6.5 + r() * 2.1, u = -8.3 + r() * 16.6, q = Math.floor(r() * 4), [x, z] = [[u, e], [u, -e], [e, u], [-e, u]][q]; P.add('cone', r() < 0.5 ? '#77a955' : '#4d7d38', x, 0.02, z, 0.06, 0.12 + r() * 0.1, 0.06); }
@@ -178,7 +179,7 @@ function delta(lite) {
 
 // ========== 3. Trung thu: phố cổ, rước đèn, sông hoa đăng ==========
 function oldTown(lite) {
-  const st = stage(61, { tint: '#d3c0d6', lit: true }), { r, pick } = st, LAN = ['#ff5a36', '#ffc21a', '#ff4fa3', '#43d17a', '#4dc3ff', '#ffe9a8'];
+  const st = stage(61, { tint: '#fbeefc', lit: true, glow: 1.4 }), { r, pick } = st, LAN = ['#ff5a36', '#ffc21a', '#ff4fa3', '#43d17a', '#4dc3ff', '#ffe9a8'];
   st.ground(P => {
     P.add(ringGeo(13.5, 4, 0), '#4d4378', 0, 0.006, 0, 1).add(ringGeo(R1 + 0.1, 3.05, R0, 1.7), '#7c6f9c', 0, 0.014, 0, 1).add(ringGeo(R0, 1.7, PLAZA - 0.06, 1.6), '#b8aacb', 0, 0.02, 0, 1).add(ringGeo(PLAZA - 0.05, 1.6), '#5a4f8c', 0, 0.012, 0, 1);
     const ln = [lane(R0 + 0.35, 1.9, 1), lane(MID, 2.3, 1), lane(R1 - 0.3, 2.8, 1)], o = new THREE.Object3D(); ln.forEach((l, i) => { const n = Math.floor(l.len / 0.52); for (let k = 0; k < n; k++) { l.at((k + i * 0.5) * l.len / n, o); P.add('quad', ['#8b7dab', '#73668f', '#83769f'][(k * 7 + i) % 3], o.position.x, 0.02, o.position.z, 0.38, 0.48, 1, -Math.PI / 2, 0, o.rotation.y); } });   // đường lát đá
