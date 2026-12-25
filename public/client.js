@@ -13,6 +13,7 @@ const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Ma
 let BOARD = null;          // { tiles, groups, zodiac, levels, events, emotes }
 let S = null;              // trạng thái phòng từ server
 let prevGame = null;       // trạng thái ván lần trước (để phát âm thanh/hiệu ứng)
+let brightness = +localStorage.getItem('ctp_bright') || 100;
 let me = JSON.parse(localStorage.getItem('ctp_session') || 'null'); // { code, id, token }
 let modal = null;          // { kind: 'tile'|'bank'|'trade'|'stats', ... }
 let board3d = null;
@@ -111,6 +112,7 @@ function ensureBoard3D() {
   import('./board3d.js').then(({ Board3D }) => {
     try {
       board3d = new Board3D($('three'), BOARD, { onTileClick: onTileClick, onStep: () => play('step'), onSfx: name => play(name) });
+      board3d.setBrightness(brightness / 100);
       $('followBtn').classList.toggle('off', !board3d.follow);
       if (S && S.game) { board3d.setSeason(S.game.season); board3d.update(S.game, me.id); board3d.setEventFx(S.game.winner ? null : S.game.event); updatePickable(); syncPicking(); }
     } catch (e) {
@@ -1710,9 +1712,20 @@ $('sfxBtn').addEventListener('click', () => { const on = toggleSfx(); $('sfxBtn'
 $('musicBtn').addEventListener('click', () => { const on = toggleMusic(); $('musicBtn').classList.toggle('off', !on); });
 $('sfxBtn').querySelector('i').textContent = soundState.sfx ? '🔊' : '🔇';
 // menu ⋯: các nút ít dùng (camera, âm thanh, kết thúc ván)
+// Độ sáng cảnh 3D: mỗi máy tự chỉnh, tự nhớ
+function setBright(v) {
+  brightness = Math.min(140, Math.max(60, Math.round(v) || 100));
+  $('brightRange').value = brightness; $('brightReset').textContent = `${brightness}%`;
+  if (board3d) board3d.setBrightness(brightness / 100);
+}
+setBright(brightness);
+const keepBright = () => { try { localStorage.setItem('ctp_bright', brightness); } catch { /* bỏ qua */ } };
+$('brightRange').addEventListener('input', e => setBright(+e.target.value));
+$('brightRange').addEventListener('change', keepBright);
+$('brightReset').addEventListener('click', () => { setBright(100); keepBright(); });
 const setMore = open => { $('moreMenu').classList.toggle('hidden', !open); $('moreBtn').setAttribute('aria-expanded', open); };
 $('moreBtn').addEventListener('click', e => { e.stopPropagation(); setMore($('moreMenu').classList.contains('hidden')); });
-$('moreMenu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setMore(false); if (b.dataset.fwd) $(b.dataset.fwd).click(); });
+$('moreMenu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.id === 'brightReset') return; setMore(false); if (b.dataset.fwd) $(b.dataset.fwd).click(); });
 document.addEventListener('click', e => { if (!e.target.closest('#moreMenu, #moreBtn')) setMore(false); });
 $('endGameBtn').addEventListener('click', () => { if (confirm('Kết thúc ván ngay? Người có tổng tài sản cao nhất sẽ thắng.')) act('endGame'); });
 // bảng sự kiện: bấm để mở lại / thu gọn

@@ -113,6 +113,7 @@ Khoá mã hoá lấy từ `RENDER_SERVICE_ID`. Muốn dùng khoá riêng thì đ
 - **🏁 Dừng đúng ô Bắt đầu:** chọn tung thêm 1 lần hoặc nâng miễn phí 1 cấp. Bay tới bằng Du lịch thì không có thưởng này.
 - **✨ Tân trang:** thẻ sửa chữa (Cơ hội/Khí vận) lấy tiền thì nhà của người đó lên 1 bậc tân trang (tối đa 3): bệ viền vàng, dây đèn, hoa → thảm đỏ, sao vàng → vương miện. Chỉ là hình ảnh; bán hết nhà thì mất.
 - **🌸 Mùa trên bàn:** cứ 5 vòng bàn cờ dời sang nơi khác: đường hoa Tết, bãi biển mùa nắng, miền Tây mùa mưa, phố cổ Trung thu, Sài Gòn Giáng sinh (mùa mở đầu ngẫu nhiên). Chỉ là hình ảnh.
+- **🔆 Độ sáng:** menu ☰ có thanh chỉnh 60–140%, mỗi máy tự chỉnh và tự nhớ.
 - **🎉 Thẻ Cơ hội "Đi dự Lễ hội":** đi tới ô Lễ hội (đi ngang Bắt đầu nhận lương) và được chọn trò ở đó.
 - **🎲 Xúc xắc khổng lồ** (khi bật Sự kiện mỗi vòng): đầu mỗi vòng có 10% xúc xắc khổng lồ rơi xuống, lăn dọc một cạnh bàn (ưu tiên cạnh có người). Ai đứng ở ô thường trên cạnh đó bị đè bẹp dí và mất 1 lượt.
 - **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.

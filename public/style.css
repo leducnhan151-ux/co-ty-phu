@@ -227,6 +227,11 @@ label { display: block; text-align: left; font-size: 14px; font-weight: 600; mar
 #moreMenu button { text-align: left; box-shadow: none; min-height: 44px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
 #moreMenu button i { font-style: normal; font-size: 18px; width: 24px; text-align: center; }
 #moreMenu button.off { opacity: .55; }
+#brightRow { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; font-size: 15px; font-weight: 700; color: var(--ink, #1b1b1b); grid-column: 1 / -1; }
+#brightRow i { font-style: normal; font-size: 18px; width: 24px; text-align: center; }
+#brightRow label { white-space: nowrap; }
+#brightRow input { flex: 1; min-width: 90px; height: 44px; accent-color: #d62828; cursor: pointer; }
+#moreMenu #brightReset { min-width: 60px; justify-content: center !important; padding: 0 6px; }
 #endGameBtn { color: var(--accent); }
 /* sự kiện vòng: thu gọn còn biểu tượng */
 #eventText { pointer-events: auto; cursor: pointer; }

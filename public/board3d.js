@@ -296,14 +296,16 @@ export function emojiTexture(emoji, size = 128) {
   return tex;
 }
 
-export function textSprite(text, color) {
+export function textSprite(text, color, halo = false) {   // halo: chữ đậm viền trắng, nổi trên mọi màu nền
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
   ctx.font = `900 64px ${FONT}`;
   const w = Math.max(320, Math.ceil(ctx.measureText(text).width) + 28);   // chữ dài thì nới rộng cho khỏi cắt mép
   c.width = w; c.height = 96; ctx.font = `900 64px ${FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(0,0,0,.75)';
+  ctx.lineJoin = 'round';
+  if (halo) { ctx.lineWidth = 22; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeText(text, w / 2, 50); }
+  ctx.lineWidth = halo ? 16 : 12; ctx.strokeStyle = halo ? '#fff' : 'rgba(0,0,0,.75)';
   ctx.strokeText(text, w / 2, 50);
   ctx.fillStyle = color; ctx.fillText(text, w / 2, 50);
   const tex = new THREE.CanvasTexture(c);
@@ -954,7 +956,7 @@ export class Board3D {
       const pos = this.tokenPos(p.id);
       if (!pos) continue;
       (d < 0 ? payers : payees).push({ id: p.id, d });
-      const sp = textSprite(`${d > 0 ? '+' : ''}${d}tr`, d > 0 ? '#7CFC8A' : '#ff6b6b');
+      const sp = textSprite(`${d > 0 ? '+' : ''}${d}tr`, d > 0 ? '#128a35' : '#d01818', true);
       this.addFloater(sp, { from: pos.add(new THREE.Vector3(0, 1.1, 0)), dur: 1.8, rise: 1.0, delay });
     }
     if (payers.length && payees.length) {
@@ -2054,12 +2056,21 @@ export class Board3D {
   }
 
   // ---------- Thời tiết / hiệu ứng theo sự kiện vòng ----------
+  // Ánh sáng = mức của sự kiện × độ sáng người chơi chọn (0.6–1.4, chỉ trên máy này)
+  setLight(hemi, sun) { this.light = [hemi, sun]; this.applyLight(); }
+  setBrightness(v) { this.bright = v; this.applyLight(); }
+  applyLight() {
+    const b = this.bright || 1, [h, s] = this.light || [1.6, 2.2];
+    this.hemi.intensity = h * b; this.sun.intensity = s * b;
+    if (this.season) for (const c of [this.scene.background, this.scene.fog.color]) { c.set(this.season.sky).multiplyScalar(b); c.setRGB(Math.min(1, c.r), Math.min(1, c.g), Math.min(1, c.b)); }
+  }
+
   setEventFx(ev) {
     const key = ev ? `${ev.key}:${ev.group || ''}:${ev.round}` : null;
     if (key === this.fxKey) return;
     this.fxKey = key;
     if (this.fx) { this.scene.remove(this.fx.group); this.fx = null; }
-    this.hemi.intensity = 1.6; this.sun.intensity = 2.2;
+    this.setLight(1.6, 2.2);
     if (!ev) return;
     const group = new THREE.Group();
     const fx = { key: ev.key, group, parts: [], t: 0 };
@@ -2097,7 +2108,7 @@ export class Board3D {
           w.position.set(g.cx, 0.05, g.cz); group.add(w);
           fx.parts.push({ o: w, kind: 'water', ph: rand(0, 6) });
         }
-        this.hemi.intensity = 1.1; this.sun.intensity = 1.3;
+        this.setLight(1.45, 1.8);
         break;
       }
       case 'boom':
@@ -2124,7 +2135,7 @@ export class Board3D {
           const c = sprite('☁️', rand(0.9, 1.4)); c.position.set(rand(-HALF, HALF), rand(6.5, 8), rand(-HALF, HALF)); c.material.color.set('#9aa3ad'); c.material.opacity = 0.75; group.add(c);
           fx.parts.push({ o: c, kind: 'drift', v: rand(0.2, 0.5) });
         }
-        this.hemi.intensity = 0.9; this.sun.intensity = 0.9;
+        this.setLight(1.35, 1.65);
         break;
       case 'cheapBuild': {
         fall(['🧱'], 16, 0.3, 1.4, 0.2);
@@ -2144,7 +2155,7 @@ export class Board3D {
     this.seasonKey = k;
     if (this.season) { this.scene.remove(this.season.group); this.season = null; }
     const s = this.season = makeSeason(k, { lite: this.lite });
-    this.scene.background.set(s.sky); this.scene.fog.color.set(s.sky); this.table.material.color.set(s.ground);
+    this.applyLight(); this.table.material.color.set(s.ground);
     this.hemi.color.set(s.hemi[0]); this.hemi.groundColor.set(s.hemi[1]); this.sun.color.set(s.sun);
     this.scene.add(s.group); this.shadowHot = 2;
   }
