@@ -238,16 +238,10 @@ const NEW_GROUPS = [   // [khoá, tên, màu, [giá 2 đường đầu, giá đ�
 ];
 NEW_GROUPS.forEach(([k, name, color]) => { GROUPS[k] = { name, color }; });
 const EXTRA_UTIL = [['Điện lực Thủ Đức', 'power'], ['Cấp nước Chợ Lớn', 'water'], ['Gas Phú Mỹ', 'gas']];
-// Bàn 60: vòng ngoài luôn là bàn 40 ô, thêm các đường tắt xuyên giữa bàn qua bùng binh ở tâm.
-//  60: chữ thập nối 2 cặp bến xe giữa cạnh (5↔25, 15↔35), mỗi đường 10 ô.
-//  80: chữ thập (mỗi đường 8 ô) + 2 đường chéo nối góc (Bắt đầu↔Lễ hội, Tù↔Vào tù), mỗi đường 12 ô.
-// Mỗi đường: chuỗi nhóm màu (3 ô liền nhau) và ô đặc biệt ở các vị trí cố định.
-const ROAD_PLAN = {
-  60: [
-    { a: 5, b: 25, len: 10, groups: 2, sp: { 0: 'util', 4: 'chance', 5: 'tax', 9: 'chest' } },
-    { a: 15, b: 35, len: 10, groups: 2, sp: { 0: 'chest', 4: 'tax', 5: 'chance', 9: 'util' } },
-  ],
-};
+// Bàn 60: vòng ngoài luôn là bàn 40 ô, thêm 1 vòng trong hình vuông 20 ô (6 ô mỗi cạnh tính cả góc) đi theo chiều kim đồng hồ.
+// 4 cửa ở 4 bến xe giữa cạnh: cửa thứ j (bến gates[j]) nằm ngay trước ô trong thứ 5j. Ô góc là thứ 2, 7, 12, 17.
+// Chuỗi 20 ô: số = nhóm màu mới thứ mấy (theo giá tăng dần), chữ = ô đặc biệt.
+const RING_PLAN = { 60: { gates: [5, 15, 25, 35], seq: [0, 0, 'chance', 1, 1, 1, 'util', 'chest', 2, 2, 2, 'chance', 'tax', 3, 3, 3, 'util', 'tax', 'chest', 0] } };
 const BOARD_MONEY = { 40: [1500, 200], 60: [1700, 200] };
 const BOARD_SIZES = [40, 60];
 
@@ -265,37 +259,26 @@ const newGroupTiles = gs => gs.map(([key, , , [p1, p3], names]) => ({ key, price
   tiles: names.map((n, j) => { const pr = j === 2 ? p3 : p1; return P(n, key, pr, houseCostByPrice(pr), rentByPrice(pr)); }) }));
 
 const boardCache = {};
-// Trả về { size, tiles, roads: [{ a, b, tiles }], groups, startMoney, go }
-// roads[].tiles: chỉ số các ô đường tắt theo thứ tự từ ô a (vòng ngoài) tới ô b (vòng ngoài); nửa đầu là nhánh phía a.
+// Trả về { size, tiles, roads: [{ gates, tiles }], groups, startMoney, go }
+// roads[0] (chỉ bàn 60) là vòng trong: gates = 4 bến xe có cửa, tiles = chỉ số 20 ô theo chiều đi.
 function makeBoard(size) {
   size = BOARD_SIZES.includes(Number(size)) ? Number(size) : 40;
   if (boardCache[size]) return boardCache[size];
   const tiles = [...TILES], roads = [];
   if (size > 40) {
-    const plan = ROAD_PLAN[size];
-    const nGroups = plan.reduce((t, r) => t + r.groups, 0);
-    // nhóm mới xếp theo giá; chia vòng tròn cho các đường để đường nào cũng có nhóm rẻ lẫn đắt
-    const gs = newGroupTiles(NEW_GROUPS.slice(0, nGroups)).sort((x, y) => x.price - y.price);
-    const per = plan.map(() => []);
-    gs.forEach((g, k) => { let r = k % plan.length; while (per[r].length >= plan[r].groups) r = (r + 1) % plan.length; per[r].push(g); });
+    const { gates, seq } = RING_PLAN[size], idx = [], used = {};
+    const gs = newGroupTiles(NEW_GROUPS).sort((x, y) => x.price - y.price);
     let ui = 0;
-    plan.forEach((rp, r) => {
-      const props = per[r].sort((x, y) => x.price - y.price).flatMap(g => g.tiles);
-      let pi = 0;
-      const idx = [];
-      for (let k = 0; k < rp.len; k++) {
-        const sp = rp.sp[k];
-        let t;
-        if (sp === 'chance') t = { type: 'chance', name: 'Cơ hội' };
-        else if (sp === 'chest') t = { type: 'chest', name: 'Khí vận' };
-        else if (sp === 'tax') t = { type: 'tax', name: 'Thuế tài sản', amount: 150 };
-        else if (sp === 'util') { const [n, kind] = EXTRA_UTIL[ui++]; t = U(n, kind); }
-        else t = props[pi++];
-        idx.push(tiles.length); tiles.push(t);
-      }
-      if (pi !== props.length) throw new Error(`Đường tắt ${r}: dư/thiếu ô đất (${pi}/${props.length})`);
-      roads.push({ a: rp.a, b: rp.b, tiles: idx });
-    });
+    for (const sp of seq) {
+      let t;
+      if (sp === 'chance') t = { type: 'chance', name: 'Cơ hội' };
+      else if (sp === 'chest') t = { type: 'chest', name: 'Khí vận' };
+      else if (sp === 'tax') t = { type: 'tax', name: 'Thuế tài sản', amount: 150 };
+      else if (sp === 'util') { const [n, kind] = EXTRA_UTIL[ui++]; t = U(n, kind); }
+      else { used[sp] = (used[sp] || 0) + 1; t = gs[sp].tiles[used[sp] - 1]; }
+      idx.push(tiles.length); tiles.push(t);
+    }
+    roads.push({ gates, tiles: idx });
   }
   if (tiles.length !== size) throw new Error(`Bàn ${size}: ${tiles.length} ô`);
   const groups = {};

@@ -113,37 +113,40 @@ function getBoard(size) {
   const sideTiles = [0, 1, 2, 3].map(sd => T.map((t, i) => i).filter(i => i > sd * q && i < (sd + 1) * q && T[i].type === 'property'));
   // ô đích của thẻ "đi tới": tìm theo tên ô trên bàn 40 (vòng ngoài luôn là bàn 40)
   const posOf = i40 => { const n = TILES40[i40].name; const k = T.findIndex(t => t.name === n); return k < 0 ? 0 : k; };
-  // Đường tắt: route = { r: số đường, dir: 1 (a→b) | -1 (b→a; đường một chiều không có), k: vị trí trên đường theo chiều đi, -1 = đang đứng ở cửa vào }
-  const roads = b.roads || [], roadAt = {}, entry = {};
-  roads.forEach((r, ri) => { r.tiles.forEach((t, k) => { roadAt[t] = { r: ri, k }; }); entry[r.a] = { r: ri, dir: 1 }; entry[r.b] = { r: ri, dir: -1 }; });
-  const lane = rt => (rt.dir > 0 ? roads[rt.r].tiles : [...roads[rt.r].tiles].reverse());
-  const exitOf = rt => (rt.dir > 0 ? roads[rt.r].b : roads[rt.r].a), doorOf = rt => (rt.dir > 0 ? roads[rt.r].a : roads[rt.r].b);
-  // Đi n ô (âm = lùi) từ ô pos theo route. Trả về ô tới, route mới, đường đi, số lần qua Bắt đầu, có vừa ra khỏi đường tắt ở bước cuối không
-  // turn: đi ngang qua cửa vào (chưa phải bước cuối) thì rẽ luôn vào đường tắt (lượt tung đôi), tối đa 1 lần
+  // Vòng trong (bàn 60): route = { g: vào ở cửa thứ mấy, k: vị trí trong vòng (-1 = đang đứng ở bến, lượt sau vào), n: số ô đã đi trong vòng, out: đã đổ đôi nên được ra }
+  // Ra vòng ngoài khi tới 1 cửa mà đã đổ đôi trong vòng, hoặc đã đi đủ 1 vòng (về lại đúng cửa vào).
+  const roads = b.roads || [], ring = roads[0] || null, RL = ring ? ring.tiles.length : 0, STEP = ring ? RL / ring.gates.length : 0;
+  const ringAt = {}, entry = {};
+  if (ring) { ring.tiles.forEach((t, k) => { ringAt[t] = k; }); ring.gates.forEach((t, g) => { entry[t] = g; }); }
+  // route của người vừa bay thẳng vào ô thứ k trong vòng: coi như vào từ cửa liền trước
+  const routeAt = pos => (ringAt[pos] == null ? null : { g: Math.floor(ringAt[pos] / STEP), k: ringAt[pos], n: ringAt[pos] % STEP + 1, out: false });
+  // Đi n ô (âm = lùi). Trả về ô tới, route mới, đường đi, số lần qua Bắt đầu, exited: bước cuối vừa ra khỏi vòng trong, left: ra ở bến nào
+  // turn: lượt tung đôi, đi ngang qua cửa vào (chưa phải bước cuối) thì rẽ luôn vào vòng trong, tối đa 1 lần
   const walk = (pos, route, n, turn = false) => {
-    const path = []; let go = 0, exited = false, turned = null;
+    const path = []; let go = 0, exited = false, turned = null, left = null;
     route = route ? { ...route } : null;
     for (let s = 0; s < Math.abs(n); s++) {
       exited = false;
       if (n > 0) {
         if (route) {
-          const L = lane(route);
-          if (route.k + 1 < L.length) { route.k++; pos = L[route.k]; }
-          else { pos = exitOf(route); exited = true; if (pos === 0) go++; route = null; }
+          const next = route.k < 0 ? route.g * STEP : (route.k + 1) % RL;
+          if (route.k >= 0 && next % STEP === 0 && (route.out || route.n >= RL)) {
+            pos = left = ring.gates[next / STEP]; exited = true; route = null; turn = false;   // vừa ra thì không rẽ vào lại trong cùng lượt
+          } else { route.k = next; route.n++; pos = ring.tiles[next]; }
         } else {
           pos = (pos + 1) % 40; if (pos === 0) go++;
-          if (turn && !turned && s < n - 1 && entry[pos]) { route = { ...entry[pos], k: -1 }; turned = pos; }
+          if (turn && turned == null && s < n - 1 && entry[pos] != null) { route = { g: entry[pos], k: -1, n: 0, out: false }; turned = pos; }
         }
       } else if (route && route.k >= 0) {
-        if (route.k > 0) { route.k--; pos = lane(route)[route.k]; } else { pos = doorOf(route); route = null; }
+        if (route.n > 1) { route.k = (route.k + RL - 1) % RL; route.n--; pos = ring.tiles[route.k]; } else { pos = ring.gates[route.g]; route = null; }
       } else { route = null; pos = (pos + 39) % 40; }
       path.push(pos);
     }
-    return { pos, route, path, go, exited, turned };
+    return { pos, route, path, go, exited, turned, left };
   };
   return (boardInfo[b.size] = { size: b.size, q, T, groups: b.groups, groupTiles, sideTiles, jail: q,
     airports: idx('airport'), utilities: idx('utility'), startMoney: b.startMoney, go: b.go, posOf,
-    roads, roadAt, entry, exitOf, walk });
+    roads, ring, entry, routeAt, walk });
 }
 
 class Game {
@@ -730,11 +733,16 @@ class Game {
     }
   }
 
-  // Đi tới/lùi n ô theo vòng ngoài hoặc theo đường tắt đang đi (bàn 60)
-  // turn = lượt tung đôi: đi ngang qua cửa đường tắt thì rẽ luôn vào
+  // Đi tới/lùi n ô theo vòng ngoài hoặc trong vòng trong (bàn 60)
+  // turn = lượt tung đôi: đi ngang qua bến có cửa thì rẽ luôn vào vòng trong; đang ở vòng trong thì được ra ở cửa tới
   moveBy(p, n, dice, turn = false) {
+    if (turn && n > 0 && p.route && p.route.k >= 0 && !p.route.out) {
+      p.route = { ...p.route, out: true };
+      this.addLog(`🚪 ${p.name} đổ đôi trong vòng trong, được ra ở cửa tới.`);
+    }
     const w = this.B.walk(p.pos, p.route, n, turn);
-    if (w.turned != null) this.addLog(`🔀 ${p.name} tung đôi, đi ngang qua ${this.B.T[w.turned].name} nên rẽ luôn vào đường tắt.`);
+    if (w.turned != null) this.addLog(`🔀 ${p.name} tung đôi, đi ngang qua ${this.B.T[w.turned].name} nên rẽ luôn vào vòng trong.`);
+    if (w.left != null) this.addLog(`🔀 ${p.name} ra khỏi vòng trong ở ${this.B.T[w.left].name}.`);
     for (let k = 0; k < w.go; k++) this.collectGo(p);
     p.pos = w.pos; p.route = w.route;
     p.trail = { seq: ++this.trailSeq, path: w.path };
@@ -746,9 +754,8 @@ class Game {
   moveTo(p, pos, dice) {
     // đi vòng qua Bắt đầu (trên vòng ngoài) hoặc tới thẳng ô Bắt đầu thì nhận lương
     if (pos !== p.pos && (pos === 0 || (pos < 40 && p.pos < 40 && pos < p.pos))) this.collectGo(p);
-    const ra = this.B.roadAt[pos];
-    p.pos = pos; p.route = ra ? { r: ra.r, dir: 1, k: ra.k } : null;   // bay vào đường tắt: đi tiếp theo chiều a→b
-    this.land(p, dice, !!ra);
+    p.pos = pos; p.route = this.B.routeAt(pos);
+    this.land(p, dice, !!p.route);
   }
 
   sendToJail(p, reason = 'Gây rối trật tự') {
@@ -768,11 +775,11 @@ class Game {
 
   land(p, dice, exited = false) {
     const t = this.B.T[p.pos];
-    // dừng đúng cửa vào đường tắt (không phải vừa từ đường tắt ra): lượt sau tự rẽ vào
+    // dừng đúng bến có cửa (không phải vừa từ vòng trong ra): lượt sau tự vào vòng trong
     const door = this.B.entry[p.pos];
-    if (door && !exited && !p.inJail) {
-      p.route = { r: door.r, dir: door.dir, k: -1 };
-      if (t.type !== 'gotojail') this.addLog(`🔀 ${p.name} dừng ở cửa đường tắt, lượt sau tự rẽ vào hướng ${this.B.T[this.B.exitOf(p.route)].name}.`);
+    if (door != null && !exited && !p.inJail) {
+      p.route = { g: door, k: -1, n: 0, out: false };
+      this.addLog(`🔀 ${p.name} dừng ở cửa vòng trong, lượt sau tự đi vào.`);
     } else if (p.pos < 40) p.route = null;
     switch (t.type) {
       case 'property': case 'airport': case 'utility': {

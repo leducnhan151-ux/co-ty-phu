@@ -617,3 +617,4 @@ body.quakeShake #three { animation: quake .09s 18 alternate; }
   .goHead { font-size: 15px; }
   .dbHead { padding: 4px; font-size: 14px; } .dbNums { padding: 6px 6px 2px; } .dbNums div { padding: 2px; } .dbNums b { font-size: 15px; } .dbNote { font-size: 12px; } .dbBtns { padding: 6px; }
 }
+.ringTag { display: inline-block; background: #1565c0; color: #fff; border-radius: 8px; padding: 2px 8px; font-size: 13px; font-weight: 700; margin: 3px 0; }

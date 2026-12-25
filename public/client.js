@@ -272,6 +272,7 @@ function renderPlayers() {
         <span class="money${p.money < 0 ? ' neg' : ''}">${money(p.money)}</span></div>
       <div class="row muted"><span>${p.inJail ? (p.jailLock ? `🚔 Tù Olympia ${p.jailTurns}/${p.jailLock} lượt` : '🚔 Đang ở tù') : '📍 ' + esc(BOARD.tiles[p.pos].name)}${p.jailCards ? ' · 🎫x' + p.jailCards : ''}${p.heldCards.map(h => ` <span class="held ${h.deck}" title="Thẻ ${h.deck === 'chance' ? 'Cơ hội' : 'Khí vận'} để dành (úp), tự mở sau ${h.turnsLeft} lượt">🂠</span>`).join('')}</span>
         <span>Tài sản: ${money(p.worth)}</span></div>
+      ${ringText(p)}
       ${g.nearWin.filter(n => n.player === p.id).map(n => `<div class="nearTag">⚠️ ${nearText(n)}</div>`).join('')}
       ${p.badges.length ? `<div class="badges" title="Huy hiệu">${p.badges.map(k => `<span title="${esc(BOARD.badges[k].name)}: ${esc(BOARD.badges[k].desc)}">${BOARD.badges[k].icon}</span>`).join('')}</div>` : ''}
       ${!p.bankrupt && p.money > 0 ? `<div class="notes" title="Tiền mặt: ${money(p.money)}">${breakdown(p.money).map(n =>
@@ -286,6 +287,8 @@ function renderPlayers() {
 
 const collectorTag = k => { const w = BOARD.collectors[k.who]; return `${w.icon} ${esc(w.name)} đang theo đòi · thu ${money(k.per)}/vòng · còn ${k.roundsLeft} vòng`; };
 
+// Đang ở vòng trong (bàn 60): còn mấy ô nữa hết vòng, có quyền ra chưa
+const ringText = p => { const r = p.route, tag = t => `<div class="ringTag">${t}</div>`; return !r || p.inJail ? '' : r.k < 0 ? tag('🔄 Lượt sau vào vòng trong') : r.out ? tag('🚪 Đã đổ đôi, được ra ở cửa tới') : tag(`🔄 Vòng trong ${r.n}/20 ô${S.game.diceCount === 1 ? '' : ' · đổ đôi để ra sớm'}`); };
 const SIDE = ['dưới', 'trái', 'trên', 'phải'];
 const nearText = n => (n.why === 'groups' ? 'Có 2 bộ màu, thêm 1 bộ là thắng' : `Thiếu ${esc(BOARD.tiles[n.tile].name)} là đủ cạnh ${SIDE[n.side]}, thắng ngay`);
 

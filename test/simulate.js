@@ -355,7 +355,7 @@ for (let gi = 0; gi < GAMES; gi++) {
     for (const pl of g.players) assert(pl.heldCards.length <= 2 && pl.heldCards.every(h => h.turnsLeft >= 0), 'thẻ để dành sai');
     for (const pl of g.players) {
       assert(pl.pos >= 0 && pl.pos < g.B.size, 'vị trí sai');
-      if (pl.pos >= 40) assert(pl.route && g.B.roads[pl.route.r].tiles.includes(pl.pos), 'ở đường tắt phải có route');
+      if (pl.pos >= 40) assert(pl.route && g.B.ring.tiles[pl.route.k] === pl.pos && pl.route.n >= 1 && pl.route.n <= 20, 'ở vòng trong phải có route');
       if (pl.route) { if (pl.route.k >= 0) seen.road = (seen.road || 0) + 1; }
       assert(pl.loan >= 0 && Number.isFinite(pl.money));
       assert.strictEqual(pl.loan, pl.bankLoans.reduce((x, l) => x + l.amount, 0), 'tổng nợ ngân hàng khớp các khoản');

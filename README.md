@@ -77,14 +77,14 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 ## Luật đã cài
 
 - **Bảng mua đất / nâng cấp:** dừng ở ô mua được thì hiện một bảng gồm các thẻ cấp nhà có hình 3D. Chọn thẻ để xem tiền thuê, tổng tiền và tiền mặt còn lại rồi bấm một nút: mua đất kèm xây luôn (tối đa Nhà phố), mua lại đất người khác, hoặc nâng 1 cấp đất của mình. Cấp chưa chọn được thì mờ và ghi lý do. Nhấn giữ nút 👁 để nhìn bàn cờ phía sau.
-- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60 ô thêm **đường tắt** xuyên giữa bàn, các nhánh gặp nhau ở **bùng binh** giữa bàn (gấu trúc giữ hũ ngồi trên bùng binh; bùng binh không tính là ô). Giữa bàn là **sông Sài Gòn** chảy vòng quanh cù lao bùng binh: mặt nước gợn sóng, ghe chạy, mỗi nhánh đường tắt là một cầu dây văng bắc qua sông (chỉ là trang trí, không đổi luật).
+- **Chọn bàn cờ** (ở đầu phòng chờ, chủ phòng chọn): vòng ngoài luôn là bàn 40 ô chuẩn. Bàn 60 ô thêm **vòng trong** hình vuông 20 ô (6 ô mỗi cạnh tính cả góc), đi theo chiều kim đồng hồ. **Sông Sài Gòn** nằm trong lòng vòng này, có ghe chạy quanh cù lao nơi gấu trúc giữ hũ ngồi (chỉ là trang trí).
 
-  | Bàn | Đường tắt | Nhóm màu | Công ty | Tiền khởi đầu | Qua Bắt đầu |
+  | Bàn | Vòng trong | Nhóm màu | Công ty | Tiền khởi đầu | Qua Bắt đầu |
   |---|---|---|---|---|---|
   | 40 ô | không có | 8 | 3 | 1.500tr | 200tr |
-  | 60 ô | chữ thập: bến 5 ↔ bến 25, bến 15 ↔ bến 35 (mỗi đường 10 ô) | 12 | 5 | 1.700tr | 200tr |
+  | 60 ô | 20 ô, 4 cửa ở 4 bến xe giữa cạnh | 12 | 5 | 1.700tr | 200tr |
 
-  **Tự rẽ:** dừng đúng ô cửa vào (bến xe giữa cạnh) thì lượt sau quân tự đi vào đường tắt, không cần bấm gì. Cửa vào có vạch xanh và biển "ĐƯỜNG TẮT". Chữ thập đi được 2 chiều, ra ở cửa đối diện rồi đi tiếp vòng ngoài. Đi ngang qua cửa thì vẫn đi thẳng, trừ lượt **tung đôi**: đi ngang qua cửa vào thì rẽ luôn vào đường tắt và đi nốt số bước còn lại trên đó (qua nhiều cửa thì rẽ ở cửa đầu tiên). Vừa từ đường tắt ra mà dừng đúng cửa thì không rẽ lại. Ô đường tắt có đất nhóm màu mới (Tím, Xanh ngọc, Đỏ đô, Tím than), công ty, thuế, Cơ hội, Khí vận.
+  **Vào:** dừng đúng bến xe giữa cạnh thì lượt sau quân tự đi vào vòng trong; tung đôi mà đi ngang bến thì rẽ vào luôn (đôi đó chưa cho ra). **Ra:** đổ đôi khi đang ở trong thì ra ở cửa tới, chưa tới cửa thì giữ quyền ra cho lượt sau. Không đổ đôi thì đi đủ 20 ô rồi ra lại bến đã vào. Vừa ra mà dừng đúng bến thì không vào lại. Chơi 1 xúc xắc thì không có đôi nên luôn đi đủ vòng. Ô vòng trong có đất nhóm màu mới (Tím, Xanh ngọc, Đỏ đô, Tím than), công ty, thuế, Cơ hội, Khí vận.
   Thuê bến xe/công ty tính theo tỉ lệ số đang sở hữu trên tổng số của bàn. Thẻ "đi tới ô" trỏ tới ô cùng tên trên bàn đang chơi.
 - Chủ phòng chọn chơi **2 xúc xắc** hoặc **1 xúc xắc** ở phòng chờ.
 - 2 xúc xắc: tung đôi được đi tiếp, tung đôi 3 lần liên tiếp thì vào tù.
@@ -151,7 +151,7 @@ Khi server khởi động lại, các ván đang chơi sẽ mất.
 | `public/thumbs.js` | Ảnh thu nhỏ 3D của công trình và con giáp, chụp từ đúng mô hình trên bàn |
 | `public/install.js`, `public/sw.js`, `public/manifest.webmanifest` | Cài như app, trang báo khi mất mạng |
 | `youtube.js` | Đọc và kiểm tra link YouTube |
-| `board.js` | Bàn 40 ô đường Sài Gòn và bộ sinh bàn 60 ô có đường tắt (`makeBoard`), giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
+| `board.js` | Bàn 40 ô đường Sài Gòn và bộ sinh bàn 60 ô có vòng trong (`makeBoard`), giá, tiền thuê, thẻ Cơ hội/Khí vận, 12 con giáp, tên các cấp nhà |
 | `quiz.js` | Câu hỏi Olympia & nâng tầng (Toán, Lý, Hóa, Văn, Sử lớp 12; gói 40/60/80) và bảng thưởng |
 | `game.js` | Toàn bộ luật chơi. Server giữ trạng thái nên người chơi không gian lận được |
 | `server.js` | Express và Socket.IO: phòng chơi, vào lại khi mất kết nối, chat |
