@@ -112,7 +112,7 @@ Khoá mã hoá lấy từ `RENDER_SERVICE_ID`. Muốn dùng khoá riêng thì đ
 - **🔌 Thẻ Cúp điện:** chọn 1 ô của đối thủ, ô đó không thu tiền thuê tới hết 3 vòng sau. **🌪️ Thẻ Bão:** 1 cạnh bàn ngẫu nhiên đang có nhà bị quét, mọi nhà trên cạnh đó hạ 1 cấp (kể cả nhà người rút), trừ Khách sạn.
 - **🏁 Dừng đúng ô Bắt đầu:** chọn tung thêm 1 lần hoặc nâng miễn phí 1 cấp. Bay tới bằng Du lịch thì không có thưởng này.
 - **✨ Tân trang:** thẻ sửa chữa (Cơ hội/Khí vận) lấy tiền thì nhà của người đó lên 1 bậc tân trang (tối đa 3): bệ viền vàng, dây đèn, hoa → thảm đỏ, sao vàng → vương miện. Chỉ là hình ảnh; bán hết nhà thì mất.
-- **🌸 Mùa trên bàn:** cứ 10 vòng đổi cảnh: Tết, mùa nắng, mùa mưa, Trung thu, Giáng sinh (mùa mở đầu ngẫu nhiên). Chỉ là hình ảnh.
+- **🌸 Mùa trên bàn:** cứ 5 vòng bàn cờ dời sang nơi khác: đường hoa Tết, bãi biển mùa nắng, miền Tây mùa mưa, phố cổ Trung thu, Sài Gòn Giáng sinh (mùa mở đầu ngẫu nhiên). Chỉ là hình ảnh.
 - **🎉 Thẻ Cơ hội "Đi dự Lễ hội":** đi tới ô Lễ hội (đi ngang Bắt đầu nhận lương) và được chọn trò ở đó.
 - **🎲 Xúc xắc khổng lồ** (khi bật Sự kiện mỗi vòng): đầu mỗi vòng có 10% xúc xắc khổng lồ rơi xuống, lăn dọc một cạnh bàn (ưu tiên cạnh có người). Ai đứng ở ô thường trên cạnh đó bị đè bẹp dí và mất 1 lượt.
 - **🎁 Tặng tiền:** bất cứ lúc nào (kể cả lượt người khác), bấm nút 🎁, chọn người và số tiền. Tiền chuyển ngay, người nhận không cần đồng ý. Chỉ tặng được tiền mặt đang có (đang nợ thì không tặng được). Tặng giúp người đang nợ thì họ hết nợ nếu đủ tiền.
@@ -171,5 +171,6 @@ Khoá mã hoá lấy từ `RENDER_SERVICE_ID`. Muốn dùng khoá riêng thì đ
 | `public/` | Giao diện: phòng chờ, nút hành động, ngân hàng, trao đổi, đấu giá, thống kê, nhật ký, chat |
 | `public/reno.js` | Đồ trang hoàng cho nhà đã tân trang (3 bậc) |
 | `public/season3d.js` | 5 mùa quanh bàn cờ: nền, ánh sáng, cây, đồ trang trí, cánh hoa/mưa/tuyết rơi |
+| `public/places3d.js`, `public/city3d.js` | Nơi chốn theo mùa quanh bàn: đường hoa, bãi biển, chợ nổi, phố cổ, khu phố Sài Gòn |
 | `test/rules.js` | Kiểm tra từng luật mới (ô Lễ hội, Olympia, du lịch, mua lại, đấu giá, trao đổi, thắng nhanh, hết giờ, giới hạn, sự kiện, thống kê) |
 | `test/simulate.js` | Mô phỏng nhiều ván với lựa chọn ngẫu nhiên để kiểm tra logic (`npm test`) |

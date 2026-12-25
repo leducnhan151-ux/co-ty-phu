@@ -943,7 +943,7 @@ function setup(opts = {}) {
   assert.deepStrictEqual(v.opts.find(o => o.tile === 1), { tile: 1, act: 'sell', gain: 25 }); assert.strictEqual(v.max, 50 + [1, 3, 6, 8, 37].reduce((a, i) => a + g.B.T[i].price / 2, 0));
   assert.strictEqual(g.handle(A.id, { type: 'raiseAuto' }), null); assert(A.money >= 0 && A.money < 30); assert.strictEqual(g.handle(A.id, { type: 'raiseAuto' }), 'Bạn không nợ');
   A.money = -90000; assert(/vẫn thiếu/.test(g.handle(A.id, { type: 'raiseAuto' }))); A.money = 0;
-  const s0 = g.toJSON().season; g.round = 11; assert.strictEqual(g.toJSON().season, (s0 + 1) % 5); g.round = 10; assert.strictEqual(g.toJSON().season, s0);
+  const s0 = g.toJSON().season; g.round = 6; assert.strictEqual(g.toJSON().season, (s0 + 1) % 5); g.round = 5; assert.strictEqual(g.toJSON().season, s0); g.round = 26; assert.strictEqual(g.toJSON().season, s0);
   console.log('✔ Báo trọn bộ/sắp thắng, tự xoay tiền, đổi mùa'); }
 
 console.log('Tất cả luật OK');

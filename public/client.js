@@ -898,9 +898,9 @@ function fullSetShow(n) {
 }
 
 // Đổi mùa: báo tên mùa
-const SEASON_NAMES = [['🌼', 'Tết về'], ['☀️', 'Mùa nắng, phượng nở đỏ'], ['🌧️', 'Mùa mưa Sài Gòn'], ['🏮', 'Trung thu'], ['🎄', 'Giáng sinh']];
+const SEASON_NAMES = [['🌼', 'Tết về, dạo đường hoa'], ['☀️', 'Mùa nắng, ra biển chơi'], ['🌧️', 'Mùa mưa, về miền Tây đi chợ nổi'], ['🏮', 'Trung thu, rước đèn phố cổ'], ['🎄', 'Giáng sinh, về lại Sài Gòn']];
 function showSeason(g) {
-  if (prevGame && prevGame.season !== g.season) toast(`${SEASON_NAMES[g.season].join(' ')}! Bàn cờ đổi mùa`);
+  if (prevGame && prevGame.season !== g.season) toast(`${SEASON_NAMES[g.season].join(' ')}!`);
 }
 
 // Giấy niêm phong siết nợ: ai bị siết ô nào, giá trị, trừ nợ, thối lại

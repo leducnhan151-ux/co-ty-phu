@@ -20,7 +20,7 @@ const BANK_AUCTION_CUT = 20;     // % giá trúng chia cho người đạp vô m
 const BANK_BUILD_MAX = 3;        // trúng đấu giá của ngân hàng: được xây ngay tới Biệt thự
 const RENO_MAX = 3;            // số bậc tân trang nhà (thẻ sửa chữa)
 const BLACKOUT_ROUNDS = 3;       // thẻ Cúp điện: ô bị cúp không thu tiền thuê thêm 3 vòng nữa
-const SEASON_ROUNDS = 10, SEASONS = 5;   // cứ 10 vòng đổi mùa trên bàn (chỉ là hình ảnh)
+const SEASON_ROUNDS = 5, SEASONS = 5;   // cứ 5 vòng đổi mùa trên bàn (chỉ là hình ảnh)
 const BANK_BUILD_MS = 15000;     // thời gian chọn cấp xây sau khi trúng
 
 const DEFAULT_SETTINGS = {
