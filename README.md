@@ -24,6 +24,12 @@ Mở `http://localhost:3000`. Bạn bè chỉ vào được nếu cùng mạng W
 Gói miễn phí của Render sẽ "ngủ" khi không có người dùng. Lần mở đầu tiên có thể mất khoảng 30–60 giây.
 Khi server khởi động lại, các ván đang chơi sẽ mất.
 
+### Máy chủ khởi động lại thì ván vẫn còn
+
+Máy của mỗi người chơi giữ một bản lưu đã mã hoá, cập nhật khoảng 1,5 giây một lần. Khi máy chủ cập nhật hoặc "ngủ" rồi bật lại, trang tự nối lại và máy chủ dựng lại ván từ bản mới nhất. Ván tạm dừng tới khi mọi người vào lại, tối đa 20 giây. Bản lưu dùng được 3 ngày.
+
+Khoá mã hoá lấy từ `RENDER_SERVICE_ID`. Muốn dùng khoá riêng thì đặt biến môi trường `SAVE_KEY` (chuỗi dài, ngẫu nhiên). Đổi khoá thì các bản lưu cũ hết dùng được. Chạy trên máy nhà thì khoá nằm trong tệp `.savekey`.
+
 ## Cách chơi
 
 1. Một người bấm **Tạo phòng** rồi bấm **Sao chép link mời** và gửi cho 2 người còn lại.
